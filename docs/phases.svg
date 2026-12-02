@@ -12,7 +12,7 @@
 <line x1="340" y1="130" x2="340" y2="140" stroke="#888780" stroke-width="1"/>
 <rect x="40" y="140" width="600" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
 <text x="60" y="160" font-size="14" font-weight="bold" fill="#085041" dominant-baseline="central">3. Facts to graph</text>
-<text x="60" y="178" font-size="12" fill="#0F6E56" dominant-baseline="central">Done when: 29 contracts in Neo4j, extraction scored against CUAD</text>
+<text x="60" y="178" font-size="12" fill="#0F6E56" dominant-baseline="central">Done when: 30 contracts in Neo4j, extraction scored against CUAD</text>
 <line x1="340" y1="190" x2="340" y2="200" stroke="#888780" stroke-width="1"/>
 <rect x="40" y="200" width="600" height="50" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
 <text x="60" y="220" font-size="14" font-weight="bold" fill="#3C3489" dominant-baseline="central">4. Graph to tools</text>

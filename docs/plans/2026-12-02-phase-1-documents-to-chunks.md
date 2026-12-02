@@ -46,8 +46,8 @@
 **Interfaces:**
 - Produces: `select_subset(cuad_dir: Path) -> list[Path]` (sorted PDF paths); `SUBSET_PARTIES: tuple[str, ...]`
 
-- [ ] **Step 1: Setup.** `uv add --dev pytest`. Add the pytest config and the `integration` marker to `pyproject.toml`.
-- [ ] **Step 2: Write the failing test** (skips if `data/raw/CUAD_v1` is missing)
+- [x] **Step 1: Setup.** `uv add --dev pytest`. Add the pytest config and the `integration` marker to `pyproject.toml`.
+- [x] **Step 2: Write the failing test** (skips if `data/raw/CUAD_v1` is missing)
 
 ```python
 def test_subset_has_the_seven_groups():
@@ -59,11 +59,11 @@ def test_subset_has_the_seven_groups():
     assert sum("CARDLYTICS" in n for n in names) == 4
 ```
 
-- [ ] **Step 3: Run it.** `uv run pytest tests/unit/test_subset.py -v` → FAIL (import error).
-- [ ] **Step 4: Implement `select_subset`.** Read `master_clauses.csv`; keep rows whose `Parties` or `Filename` match (case-insensitive) any of `SUBSET_PARTIES = ("bellring", "premier nutrition", "cardlytics", "verticalnet", "federated", "excite", "bravatek", "leju", "yisheng")`. Map each `Filename` to a file under `full_contract_pdf/` by lower-cased stem (the CSV and the folder differ in case and extension).
-- [ ] **Step 5: Run it.** → PASS.
-- [ ] **Review:** print the 30 file names grouped by company. Open question: the CSV gives 4 Leju/Yisheng contracts (the study counted 3, total 29). Keep 30 or drop one?
-- [ ] **Step 6: Commit** `feat(ingestion): select the CUAD subset`
+- [x] **Step 3: Run it.** `uv run pytest tests/unit/test_subset.py -v` → FAIL (import error).
+- [x] **Step 4: Implement `select_subset`.** Read `master_clauses.csv`; keep rows whose `Parties` or `Filename` match (case-insensitive) any of `SUBSET_PARTIES = ("bellring", "premier nutrition", "cardlytics", "verticalnet", "federated", "excite", "bravatek", "leju", "yisheng")`. Map each `Filename` to a file under `full_contract_pdf/` by lower-cased stem (the CSV and the folder differ in case and extension).
+- [x] **Step 5: Run it.** → PASS.
+- [x] **Review:** print the 30 file names grouped by company. Decided: keep all 30 (the CSV gives 4 Leju/Yisheng contracts; the earlier manual count found 3).
+- [x] **Step 6: Commit** `feat(ingestion): select the CUAD subset`
 
 ### Task 2: PDF to Markdown
 
