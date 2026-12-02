@@ -1,0 +1,217 @@
+# Phase 1: Documents to Chunks — Implementation Plan
+
+> Tasks are done one at a time, in order. Each ends with a **Review** step that is checked before the next task starts. Steps use checkboxes (`- [ ]`) to track progress.
+
+**Goal:** A script that takes CUAD contract PDFs, cuts them into chunks, embeds the chunks and stores them in OpenArch, plus a `search_chunks` function that finds them again, optionally filtered by contract.
+
+**Architecture:** Pure functions for each stage (select → parse → chunk → embed → Parquet), a thin HTTP client for the OpenArch REST API, and an `ingest` CLI that chains them per contract. OpenArch does not chunk or embed: it stores the Parquet we upload as a `SysEmbeddings` child of the contract and indexes it in OpenSearch.
+
+**Tech Stack:** Python 3.12, uv, LiteParse, OpenAI (`text-embedding-3-small`), pyarrow, httpx, pydantic-settings, pytest.
+
+**Spec:** `docs/spec.md` (sections 2, 6.5, 9 phase 1, 9.2)
+
+## Global Constraints
+
+- Done when (spec 9, phase 1): the Vitamin Shoppe contract is chunked in OpenArch and `search_chunks` returns its chunks, also filtered by `doc_id`.
+- Embedding model `text-embedding-3-small` called with `dimensions=1024` (the OpenArch index is fixed at 1024). The same model embeds chunks and questions.
+- Configuration only from environment / `.env`: `OPENARCH_URL`, `OPENARCH_USER`, `OPENARCH_PASSWORD`, `OPENAI_API_KEY`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`. No key or password in code or in Git.
+- Personal notes stay in `notes/` (gitignored); data in `data/` (gitignored). Nothing under those two is committed.
+- Package lives in `src/contract_graphrag/`; dependencies added with `uv add` (dev tools with `uv add --dev`); commands run with `uv run`.
+- OpenArch rules (read in its source code):
+  - The contract (`SysFile`) must carry the mixin `SysHasEmbeddings` before it can get an embeddings child.
+  - The embeddings child is a `SysEmbeddings` named `_e_openai1024`; its file goes in `sysemb_embeddings`. The part after `_e_` (`openai1024`) is the embedding type.
+  - Parquet columns: `id` (string), `type` (string), `vector` (list of double), `text` (string), `location` (struct). Upload MIME type: `application/x-parquet`.
+  - A Parquet that OpenArch cannot read is indexed as ZERO rows, with no error returned. Only a count check catches it.
+  - Chunk ids that are valid UUIDs are kept as-is; other ids are rewritten. So chunk ids are UUIDs (uuid5), to keep them stable for the graph phase.
+- Vector search endpoint: `POST /api/query/embeddings` with `{"vector": [...], "embeddingType": "openai1024", "query": "<HXQL>", "limit": k}`; results in `embeddings[]` with `sysembed_id`, `sysembed_docId`, `sysembed_text`, `sysembed_score`.
+- All OpenArch requests: Basic auth and header `HXCS-REPOSITORY: default`. Root folder id `00000000-0000-0000-0000-000000000000`.
+
+## Review Focus
+
+1. A Parquet OpenArch cannot parse → zero chunks indexed, silently. Expected: ingestion checks the indexed count equals the chunk count and fails loudly otherwise (Task 7).
+2. Running ingestion twice → duplicated contracts or chunks. Expected: the second run updates in place; one contract document, same chunk count (Task 8).
+3. A section longer than the cap, or an empty section → oversized or empty chunks. Expected: every chunk has 1 to `max_chars` characters (Task 3).
+4. The `doc_id` filter leaks other contracts. Expected: with two contracts loaded, a filtered search returns only the requested one (Task 8).
+5. Wrong vector size (1536 instead of 1024). Expected: `embed_texts` raises `ValueError` before anything is uploaded (Task 4).
+
+---
+
+### Task 1: Select the subset of contracts
+
+**Files:**
+- Create: `src/contract_graphrag/ingestion/__init__.py`, `src/contract_graphrag/ingestion/subset.py`
+- Test: `tests/unit/test_subset.py`
+- Modify: `pyproject.toml` (pytest config: `testpaths = ["tests"]`, marker `integration`)
+
+**Interfaces:**
+- Produces: `select_subset(cuad_dir: Path) -> list[Path]` (sorted PDF paths); `SUBSET_PARTIES: tuple[str, ...]`
+
+- [ ] **Step 1: Setup.** `uv add --dev pytest`. Add the pytest config and the `integration` marker to `pyproject.toml`.
+- [ ] **Step 2: Write the failing test** (skips if `data/raw/CUAD_v1` is missing)
+
+```python
+def test_subset_has_the_seven_groups():
+    pdfs = select_subset(CUAD_DIR)
+    names = [p.name.upper() for p in pdfs]
+    assert len(pdfs) == 30
+    assert all(p.exists() and p.suffix.lower() == ".pdf" for p in pdfs)
+    assert any("VITAMINSHOPPE" in n for n in names)
+    assert sum("CARDLYTICS" in n for n in names) == 4
+```
+
+- [ ] **Step 3: Run it.** `uv run pytest tests/unit/test_subset.py -v` → FAIL (import error).
+- [ ] **Step 4: Implement `select_subset`.** Read `master_clauses.csv`; keep rows whose `Parties` or `Filename` match (case-insensitive) any of `SUBSET_PARTIES = ("bellring", "premier nutrition", "cardlytics", "verticalnet", "federated", "excite", "bravatek", "leju", "yisheng")`. Map each `Filename` to a file under `full_contract_pdf/` by lower-cased stem (the CSV and the folder differ in case and extension).
+- [ ] **Step 5: Run it.** → PASS.
+- [ ] **Review:** print the 30 file names grouped by company. Open question: the CSV gives 4 Leju/Yisheng contracts (the study counted 3, total 29). Keep 30 or drop one?
+- [ ] **Step 6: Commit** `feat(ingestion): select the CUAD subset`
+
+### Task 2: PDF to Markdown
+
+**Files:**
+- Create: `src/contract_graphrag/ingestion/parse.py`
+- Test: `tests/unit/test_parse.py`
+
+**Interfaces:**
+- Produces: `parse_pdf(pdf_path: Path) -> str` (Markdown)
+
+- [ ] **Step 1: Write the failing test** on the Vitamin Shoppe PDF (skip if data missing): result is longer than 5,000 characters and contains `"Excite"` and `"Vitamin Shoppe"`.
+- [ ] **Step 2: Run it** → FAIL.
+- [ ] **Step 3: Implement** with `LiteParse(output_format="markdown", image_mode="off")`; return `result.text`. Raise `ValueError` naming the file when the text is empty (scanned PDF).
+- [ ] **Step 4: Run it** → PASS.
+- [ ] **Review:** write the Markdown to `data/interim/vitaminshoppe.md` and show the first 60 lines. Decide: do the contract sections come out as `#` headings, as numbered lines (`1. Term`), or both? Task 3 depends on this answer.
+- [ ] **Step 5: Commit** `feat(ingestion): parse PDFs to Markdown with LiteParse`
+
+### Task 3: Markdown to chunks
+
+**Files:**
+- Create: `src/contract_graphrag/ingestion/chunking.py`
+- Test: `tests/unit/test_chunking.py`
+
+**Interfaces:**
+- Produces:
+  - `@dataclass(frozen=True) class Chunk: id: str; index: int; section: str | None; text: str`
+  - `split_into_chunks(markdown: str, contract_key: str, max_chars: int = 3000, overlap: int = 300) -> list[Chunk]`
+  - `chunk_id(contract_key: str, index: int) -> str` = `str(uuid5(CHUNK_NAMESPACE, f"{contract_key}:{index}"))`, with `CHUNK_NAMESPACE = uuid5(NAMESPACE_URL, "contract-graphrag/chunks")`
+
+- [ ] **Step 1: Write the failing tests** on small inline Markdown strings:
+  - `test_splits_on_sections`: two headings → two chunks, each `section` equals its heading.
+  - `test_long_section_is_capped_with_overlap`: one 7,000-char section → ≥3 chunks, all `len(text) <= 3000`, and the last 300 chars of chunk n appear at the start of chunk n+1.
+  - `test_no_empty_chunks`: blank sections produce no chunk.
+  - `test_ids_are_stable_uuids`: same input twice → same ids; ids parse with `uuid.UUID`; indexes are 0..n-1.
+- [ ] **Step 2: Run them** → FAIL.
+- [ ] **Step 3: Implement.** A section starts at a line matching the pattern chosen at the Task 2 review (default: Markdown heading `^#{1,6}\s` or numbered clause `^\d+(\.\d+)*\.?\s+\S`). Sections longer than `max_chars` are cut with a sliding window of `overlap`, preferring to cut at a paragraph break.
+- [ ] **Step 4: Run them** → PASS.
+- [ ] **Review:** run on `data/interim/vitaminshoppe.md`; show the number of chunks, min/avg/max length, and 3 sample chunks with their `section`.
+- [ ] **Step 5: Commit** `feat(ingestion): section-based chunking with size cap`
+
+### Task 4: Configuration and embeddings
+
+**Files:**
+- Create: `src/contract_graphrag/config.py`, `src/contract_graphrag/ingestion/embeddings.py`
+- Test: `tests/unit/test_embeddings.py`
+
+**Interfaces:**
+- Produces:
+  - `class Settings(BaseSettings)`: `openarch_url: str`, `openarch_user: str`, `openarch_password: SecretStr`, `openai_api_key: SecretStr`, `embedding_model: str = "text-embedding-3-small"`, `embedding_dimensions: int = 1024`; reads `.env`. `get_settings() -> Settings` (cached).
+  - `embed_texts(texts: list[str], client: OpenAI, model: str, dimensions: int, batch_size: int = 100) -> list[list[float]]`
+
+- [ ] **Step 1: Setup.** `uv add openai pydantic-settings`.
+- [ ] **Step 2: Write the failing tests** with a fake client object exposing `embeddings.create(...)` (no network, no key):
+  - `test_batches_and_keeps_order`: 250 texts → 3 calls; output order equals input order.
+  - `test_passes_dimensions`: every call received `dimensions=1024` and the model name.
+  - `test_wrong_size_raises`: fake returns 1536-long vectors → `ValueError`.
+- [ ] **Step 3: Run them** → FAIL.
+- [ ] **Step 4: Implement** both files.
+- [ ] **Step 5: Run them** → PASS.
+- [ ] **Review:** explain what `dimensions` does and why query and chunks must use the same model. No real API call yet.
+- [ ] **Step 6: Commit** `feat(ingestion): settings and OpenAI embeddings`
+
+### Task 5: Chunks to Parquet
+
+**Files:**
+- Create: `src/contract_graphrag/ingestion/parquet.py`
+- Test: `tests/unit/test_parquet.py`
+
+**Interfaces:**
+- Consumes: `Chunk` (Task 3)
+- Produces: `EMBEDDING_TYPE = "openai1024"`, `EMBEDDINGS_DOC_NAME = "_e_openai1024"`, `write_embeddings_parquet(chunks: list[Chunk], vectors: list[list[float]], path: Path, embedding_type: str = EMBEDDING_TYPE) -> Path`
+
+- [ ] **Step 1: Setup.** `uv add pyarrow`.
+- [ ] **Step 2: Write the failing tests:**
+  - `test_round_trip`: 3 chunks + 3 random 1024-d vectors → read back with `pyarrow.parquet.read_table`; columns are exactly `id, type, vector, text, location`; values equal the input; `type` is `"openai1024"` on every row.
+  - `test_length_mismatch_raises`: 3 chunks, 2 vectors → `ValueError`.
+- [ ] **Step 3: Run them** → FAIL.
+- [ ] **Step 4: Implement** with an explicit pyarrow schema: `vector` as `list<float64>`; `location` as a nullable struct `{text: struct{page: int32, paragraph: int32}}` written as all nulls (present because OpenArch's reader expects the column).
+- [ ] **Step 5: Run them** → PASS.
+- [ ] **Review:** open the file with pandas and show `df.head()` and `df.dtypes`.
+- [ ] **Step 6: Commit** `feat(ingestion): write embeddings Parquet in the OpenArch schema`
+
+### Task 6: OpenArch client
+
+**Files:**
+- Create: `src/contract_graphrag/openarch.py`
+- Test: `tests/integration/test_openarch.py` (marked `integration`; needs `docker compose -f infra/docker-compose.yml --env-file .env up -d`)
+
+**Interfaces:**
+- Consumes: `Settings` (Task 4), `write_embeddings_parquet`, `EMBEDDINGS_DOC_NAME` (Task 5)
+- Produces: `ROOT_ID`; `class OpenArchClient(base_url, user, password, repository="default", timeout=60.0)` with:
+  - `find_child(parent_id: str, name: str) -> str | None`
+  - `get_or_create(parent_id: str, primary_type: str, name: str, title: str | None = None) -> str`
+  - `get(doc_id: str) -> dict`
+  - `upload(path: Path, mime_type: str) -> str` (upload id)
+  - `set_file(doc_id: str, upload_id: str) -> None` (`sysfile_blob`)
+  - `add_mixin(doc_id: str, mixin: str) -> None` (keeps existing mixins; no-op if present)
+  - `put_embeddings(parent_id: str, upload_id: str) -> str` (creates the `_e_openai1024` child, or replaces its `sysemb_embeddings` if it exists)
+  - `wait_for_indexing(timeout_s: int = 30) -> bool`
+  - `vector_search(vector: list[float], limit: int, doc_id: str | None = None, embedding_type: str = "openai1024") -> list[dict]` (filter: HXQL `SELECT * FROM SysContent WHERE sys_id = '<doc_id>'`)
+  - `OpenArchClient.from_settings(settings) -> OpenArchClient`
+
+- [ ] **Step 1: Setup.** `uv add httpx`.
+- [ ] **Step 2: Write the failing integration test** `test_round_trip_with_random_vectors` (no OpenAI key needed): create folder `test-<uuid4>` under root → `SysFile` with a small PDF → `add_mixin(..., "SysHasEmbeddings")` twice (second is a no-op) → Parquet of 3 chunks with random vectors → `put_embeddings` → `wait_for_indexing` → `vector_search(vectors[0], 3, doc_id)` returns 3 hits, the first hit's `sysembed_id` equals `chunks[0].id`, all hits have `sysembed_docId == doc_id`.
+- [ ] **Step 3: Run it.** `uv run pytest -m integration -v` → FAIL.
+- [ ] **Step 4: Implement** with `httpx.Client` (Basic auth, `HXCS-REPOSITORY` header). Raise on non-2xx with the response body in the message.
+- [ ] **Step 5: Run it** → PASS.
+- [ ] **Review:** map each method to the equivalent Swagger call (steps 1–8 of the manual walkthrough), and show the test folder in OpenSearch Dashboards (`localhost:5601`).
+- [ ] **Step 6: Commit** `feat: OpenArch REST client`
+
+### Task 7: Ingest one contract and search it (phase "done when")
+
+**Requires:** a real `OPENAI_API_KEY` in `.env` from here on.
+
+**Files:**
+- Create: `src/contract_graphrag/ingestion/ingest.py`, `src/contract_graphrag/retrieval/__init__.py`, `src/contract_graphrag/retrieval/search.py`
+- Test: `tests/integration/test_ingest.py`
+
+**Interfaces:**
+- Consumes: everything above
+- Produces:
+  - `@dataclass class IngestResult: doc_id: str; n_chunks: int`
+  - `ingest_contract(pdf_path: Path, folder_id: str, oa: OpenArchClient, openai_client: OpenAI, settings: Settings) -> IngestResult` (contract name and `contract_key` = PDF stem)
+  - `@dataclass class ChunkHit: doc_id: str; chunk_id: str; text: str; score: float`
+  - `search_chunks(query: str, k: int = 5, doc_id: str | None = None, *, oa: OpenArchClient, openai_client: OpenAI, settings: Settings) -> list[ChunkHit]`
+  - CLI: `uv run python -m contract_graphrag.ingestion.ingest [--only SUBSTRING]` (folder `contracts` under root)
+
+- [ ] **Step 1: Write the failing test** `test_vitamin_shoppe_end_to_end`: ingest the Vitamin Shoppe PDF → `n_chunks > 0`; a filtered search for all chunks (`k = n_chunks`) returns exactly `n_chunks` hits (Review Focus 1); `search_chunks("Who sponsors the Vitamin Shoppe area?", k=5, doc_id=...)` returns 5 hits from that `doc_id` and at least one contains "Excite".
+- [ ] **Step 2: Run it** → FAIL.
+- [ ] **Step 3: Implement** `ingest_contract` as: get-or-create contract → upload PDF + `set_file` → `add_mixin` → parse → chunk → embed → Parquet in `data/interim/` → upload + `put_embeddings` → `wait_for_indexing` → count check (raise `RuntimeError` naming the contract if the indexed count differs). Implement `search_chunks` by embedding the query with the same settings and calling `vector_search`.
+- [ ] **Step 4: Run it** → PASS.
+- [ ] **Review:** run the CLI with `--only VITAMIN`, then ask 2 sample questions through `search_chunks` and read the hits. This is the phase-1 "done when".
+- [ ] **Step 5: Commit** `feat: ingest a contract and search its chunks`
+
+### Task 8: All contracts, idempotent
+
+**Files:**
+- Modify: `src/contract_graphrag/ingestion/ingest.py`
+- Test: `tests/integration/test_ingest.py`
+
+**Interfaces:**
+- Produces: `ingest_all(pdfs: list[Path], oa, openai_client, settings) -> list[IngestResult]`; the CLI without `--only` ingests the subset and prints one line per contract plus totals.
+
+- [ ] **Step 1: Write the failing tests:**
+  - `test_rerun_is_idempotent`: ingest Vitamin Shoppe twice → same `doc_id`, one document with that name under the folder, same indexed count.
+  - `test_doc_filter_isolates_contracts`: ingest Vitamin Shoppe and one Cardlytics contract; a search filtered by each `doc_id` returns only hits with that `doc_id` (Review Focus 4).
+- [ ] **Step 2: Run them** → FAIL where behavior is missing.
+- [ ] **Step 3: Implement** `ingest_all`; a failure on one contract is reported and the loop continues; exit code 1 if any failed.
+- [ ] **Step 4: Run them** → PASS.
+- [ ] **Review:** run the full CLI; show the per-contract table (chunks, seconds) and the total cost estimate (tokens × US$ 0.02 / 1M).
+- [ ] **Step 5: Commit** `feat: ingest the full subset`; open the PR `phase/1-documents-to-chunks` → `main`.
