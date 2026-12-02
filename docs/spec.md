@@ -30,7 +30,7 @@ answers better than plain RAG, and every answer cites its sources.
 ### In
 - Data: 20 to 30 contracts from CUAD v1 (PDF), with the CUAD annotations as ground truth.
 - Ingestion as a script: LiteParse (PDF to Markdown), chunking (by contract section,
-  with a size cap) and embedding (OpenAI `text-embedding-3-small`) in our code, chunks and vectors stored in OpenArch, LLM
+  with a size cap) and embedding (OpenAI `text-embedding-3-small` with `dimensions=1024`, the vector size fixed in the OpenArch index) in our code, chunks and vectors stored in OpenArch, LLM
   extraction with a fixed schema, normalization, upsert to Neo4j.
 - Provenance: every relation stores the ID of its source chunk; extracted facts
   whose quote does not appear verbatim in the chunk are discarded.
@@ -258,7 +258,7 @@ Keys never appear in code or in the repository.
 | Variable | Used for |
 |---|---|
 | `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | Chat model used by the agent and by extraction |
-| `EMBEDDING_MODEL`, `OPENAI_API_KEY` | Embedding model for chunks (ingestion) and questions (query time); must be the same in both |
+| `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` (1024), `OPENAI_API_KEY` | Embedding model for chunks (ingestion) and questions (query time); must be the same in both |
 | `OPENARCH_URL` | OpenArch REST API (chunks and vector search) |
 | `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD` | Knowledge graph |
 | `POSTGRES_URL` | Conversation memory (LangGraph checkpointer) |
@@ -357,6 +357,8 @@ downstream (extraction, graph, tools, agent, API) depends on chunks with stable
 IDs. If it fails, the fallback in 9.2 changes the design early, when that is
 still cheap. The API comes after the tools, when it has something real to call.
 
+![Development phases](phases.svg)
+
 | Phase | Build | Done when |
 |---|---|---|
 | 1. Documents to chunks | Docker Compose with OpenArch, Neo4j and Postgres; embedding model via API (`text-embedding-3-small`); script that selects the 29 contracts; LiteParse → chunking by section with a size cap → embedding → Parquet file with `id`, `text`, `vector` per chunk → upload to OpenArch as an embeddings document under the contract | The Vitamin Shoppe contract is chunked in OpenArch and `search_chunks` returns its chunks, also filtered by `doc_id` |
@@ -383,3 +385,12 @@ with filters). If uploading embeddings or filtering by document takes a
 disproportionate effort, chunks and vectors
 move to a Neo4j vector index (the `neo4j-graphrag` VectorRetriever pattern), the
 rest of the design stays the same, and the change is recorded in this spec.
+
+### 9.3 Branching
+
+GitHub Flow: `main` always works; each phase is a short-lived branch
+(`phase/1-documents-to-chunks` ... `phase/8-presentation`), merged into `main`
+by pull request once its "done when" passes and CI is green. Small fixes go on
+their own short branches. `v1.0` is tagged after phase 8.
+
+![Branching](branches.svg)

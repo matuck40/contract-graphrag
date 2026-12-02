@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="560" viewBox="0 0 680 560" font-family="Helvetica, Arial, sans-serif">
+<title>contract-graphrag development phases</title>
+<rect width="680" height="560" fill="#FFFFFF"/>
+<rect x="40" y="20" width="600" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="60" y="40" font-size="14" font-weight="bold" fill="#085041" dominant-baseline="central">1. Documents to chunks</text>
+<text x="60" y="58" font-size="12" fill="#0F6E56" dominant-baseline="central">Done when: one contract is chunked in OpenArch and found by search_chunks</text>
+<line x1="340" y1="70" x2="340" y2="80" stroke="#888780" stroke-width="1"/>
+<rect x="40" y="80" width="600" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="60" y="100" font-size="14" font-weight="bold" fill="#085041" dominant-baseline="central">2. Chunks to facts</text>
+<text x="60" y="118" font-size="12" fill="#0F6E56" dominant-baseline="central">Done when: the Vitamin Shoppe extraction matches the 21 relationships of 4.6</text>
+<line x1="340" y1="130" x2="340" y2="140" stroke="#888780" stroke-width="1"/>
+<rect x="40" y="140" width="600" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="60" y="160" font-size="14" font-weight="bold" fill="#085041" dominant-baseline="central">3. Facts to graph</text>
+<text x="60" y="178" font-size="12" fill="#0F6E56" dominant-baseline="central">Done when: 29 contracts in Neo4j, extraction scored against CUAD</text>
+<line x1="340" y1="190" x2="340" y2="200" stroke="#888780" stroke-width="1"/>
+<rect x="40" y="200" width="600" height="50" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="60" y="220" font-size="14" font-weight="bold" fill="#3C3489" dominant-baseline="central">4. Graph to tools</text>
+<text x="60" y="238" font-size="12" fill="#534AB7" dominant-baseline="central">Done when: the 4 tools return the shapes of section 5</text>
+<line x1="340" y1="250" x2="340" y2="260" stroke="#888780" stroke-width="1"/>
+<rect x="40" y="260" width="600" height="50" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="60" y="280" font-size="14" font-weight="bold" fill="#3C3489" dominant-baseline="central">5. Tools to answers</text>
+<text x="60" y="298" font-size="12" fill="#534AB7" dominant-baseline="central">Done when: POST /ask answers with sources; traces show the tool path</text>
+<line x1="340" y1="310" x2="340" y2="320" stroke="#888780" stroke-width="1"/>
+<rect x="40" y="320" width="600" height="50" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
+<text x="60" y="340" font-size="14" font-weight="bold" fill="#633806" dominant-baseline="central">6. Answers to evidence</text>
+<text x="60" y="358" font-size="12" fill="#854F0B" dominant-baseline="central">Done when: plain RAG vs GraphRAG scored in LangSmith</text>
+<line x1="340" y1="370" x2="340" y2="380" stroke="#888780" stroke-width="1"/>
+<rect x="40" y="380" width="600" height="50" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
+<text x="60" y="400" font-size="14" font-weight="bold" fill="#633806" dominant-baseline="central">7. Delivery</text>
+<text x="60" y="418" font-size="12" fill="#854F0B" dominant-baseline="central">Done when: everything runs on kind with one command and CI is green</text>
+<line x1="340" y1="430" x2="340" y2="440" stroke="#888780" stroke-width="1"/>
+<rect x="40" y="440" width="600" height="50" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
+<text x="60" y="460" font-size="14" font-weight="bold" fill="#633806" dominant-baseline="central">8. Presentation</text>
+<text x="60" y="478" font-size="12" fill="#854F0B" dominant-baseline="central">Done when: README with diagram, how to run and results table</text>
+<rect x="40" y="510" width="14" height="12" rx="2" fill="#E1F5EE" stroke="#0F6E56"/>
+<text x="60" y="520" font-size="12" fill="#444441">Data pipeline</text>
+<rect x="210" y="510" width="14" height="12" rx="2" fill="#EEEDFE" stroke="#534AB7"/>
+<text x="230" y="520" font-size="12" fill="#444441">Agent and API</text>
+<rect x="380" y="510" width="14" height="12" rx="2" fill="#FAEEDA" stroke="#854F0B"/>
+<text x="400" y="520" font-size="12" fill="#444441">Quality and delivery</text>
+<text x="40" y="544" font-size="12" fill="#444441">Each phase starts only after the previous one is done. One branch per phase (section 9.3).</text>
+</svg>
