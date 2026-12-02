@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="680" height="560" viewBox="0 0 680 560" font-family="Helvetica, Arial, sans-serif">
 <title>contract-graphrag development phases</title>
+<style>@media (prefers-color-scheme: dark){[fill="#085041"]{fill:#7EE2B8}[fill="#0F6E56"]{fill:#3FB68B}[fill="#3C3489"]{fill:#C4BEFF}[fill="#444441"]{fill:#C9D1D9}[fill="#534AB7"]{fill:#9D95F0}[fill="#633806"]{fill:#F5C77E}[fill="#854F0B"]{fill:#E3A04A}[fill="#E1F5EE"]{fill:#0F2E25}[fill="#EEEDFE"]{fill:#221F45}[fill="#FAEEDA"]{fill:#3A2A12}[fill="#FFFFFF"]{fill:#0D1117}[stroke="#0F6E56"]{stroke:#3FB68B}[stroke="#534AB7"]{stroke:#9D95F0}[stroke="#854F0B"]{stroke:#E3A04A}[stroke="#888780"]{stroke:#6E7681}}</style>
 <rect width="680" height="560" fill="#FFFFFF"/>
 <rect x="40" y="20" width="600" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
 <text x="60" y="40" font-size="14" font-weight="bold" fill="#085041" dominant-baseline="central">1. Documents to chunks</text>
