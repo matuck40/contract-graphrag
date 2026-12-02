@@ -29,8 +29,9 @@ answers better than plain RAG, and every answer cites its sources.
 
 ### In
 - Data: 20 to 30 contracts from CUAD v1 (PDF), with the CUAD annotations as ground truth.
-- Ingestion as a script: LiteParse (PDF to Markdown), OpenArch (chunks and
-  embeddings), LLM extraction with a fixed schema, normalization, upsert to Neo4j.
+- Ingestion as a script: LiteParse (PDF to Markdown), chunking (by contract section,
+  with a size cap) and embedding (OpenAI `text-embedding-3-small`) in our code, chunks and vectors stored in OpenArch, LLM
+  extraction with a fixed schema, normalization, upsert to Neo4j.
 - Provenance: every relation stores the ID of its source chunk; extracted facts
   whose quote does not appear verbatim in the chunk are discarded.
 - Agent (Deep Agents) with three tools: vector search on OpenArch, prebuilt
@@ -47,8 +48,6 @@ answers better than plain RAG, and every answer cites its sources.
 - Text-to-Cypher: the agent only calls prebuilt queries, which are predictable.
 - Vector search on graph nodes: v1 enters the graph by entity name; node
   embeddings are v2.
-- Keyword search (BM25) and hybrid ranking: tuning for after the first
-  measurement, unless OpenArch already provides it.
 - Per-user permissions: every user sees every document.
 - Async ingestion (Redis, queues): ingestion runs as a one-off script.
 - Conflict rules across documents: the agent shows both versions with their
@@ -129,16 +128,258 @@ is null and `term_text` holds the clause.
 
 ## 5. Agent tools
 
-(to do)
+The agent (Deep Agents on LangGraph) answers a question by choosing, step by
+step, which tool to call next, or deciding it can already answer. There is no
+fixed pipeline. It has four tools: one for text retrieval and three for the
+graph, each starting from a different entry point.
+
+| # | Tool | Starts from | Returns | Pattern |
+|---|---|---|---|---|
+| 1 | `search_chunks(query, k=5, doc_id=None)` | A question | The top-k most relevant chunks: `text`, `chunk_id`, `doc_id`, `score`. With `doc_id`, searches inside one contract only. The question is embedded with the same model used at ingestion, and OpenArch runs a hybrid query (vector plus full text) | Hybrid retrieval (plain RAG), on OpenArch |
+| 2 | `get_graph_context(chunk_ids, hops=2)` | Chunks returned by tool 1 | Graph facts extracted from those chunks and their neighbours up to `hops` relationships away, as short statements, plus the source `chunk_id`s | Vector search followed by graph traversal (equivalent to `VectorCypherRetriever` in `neo4j-graphrag`) |
+| 3 | `filter_contracts(party=None, clause_category=None, side=None, jurisdiction=None, expires_before=None, expires_after=None, limit=20)` | Filters | `count` and a short list of matching contracts (`doc_id`, `title`, counterparty, jurisdiction, `chunk_id` of the matching clause). No contract text | Prebuilt Cypher query |
+| 4 | `get_contract_details(doc_id)` | One known contract | Everything the graph holds about it: properties, parties with roles, clauses with category, verbatim quote, `chunk_id`, and the parties each clause binds or benefits, jurisdiction, amendments in both directions | Prebuilt Cypher query |
+
+`side` in tool 3 is `"BINDS"` or `"BENEFITS"` and only applies with `party`.
+
+### 5.1 How the graph is used
+
+1. Context for retrieved text (tool 2): a chunk about user data gains which
+   contract it belongs to, who signed it and which law governs it.
+2. Counting and aggregation across contracts (tool 3): which contracts share a
+   party, a clause type or a jurisdiction, and how many.
+3. Full picture of one contract (tool 4): all extracted clauses at once, which
+   top-k retrieval cannot guarantee.
+
+### 5.2 Typical paths
+
+| Question | Path |
+|---|---|
+| Who owns the user data in the Vitamin Shoppe agreement? | 1 → answer |
+| How many contracts bind Excite to an anti-assignment clause? | 3 → answer |
+| What obligations does Excite have in contracts governed by California law? | 3 → 4 for each → 1 with `doc_id` if a quote needs context → answer |
+| Vague question with no company name | 1 → 2 → 4 if one contract dominates → answer |
+
+### 5.3 Rules for tool design
+
+- Few tools with clear boundaries; each description says when to use it and when not to.
+- Responses are short and structured (JSON); tool 3 returns a list, never full contracts.
+- Every response carries `chunk_id`s so the final answer can cite its sources.
+- Graph tools are fixed Cypher queries with parameters; the LLM never writes Cypher in v1.
+- Errors are returned as readable messages (for example an unknown `clause_category` lists the valid ones).
+
+### 5.4 What is not a tool
+
+- Conversation memory: LangGraph's checkpointer (`PostgresSaver`) saves and
+  reloads the conversation state for each `thread_id` automatically; the agent
+  never calls it.
+- Step limit: LangGraph's `recursion_limit` caps the number of steps per
+  question so the agent cannot loop indefinitely (value set in section 9).
+
+### 5.5 References
+
+- `neo4j-graphrag` (official Neo4j Python package): VectorRetriever,
+  VectorCypherRetriever, Text2CypherRetriever and ToolsRetriever. Its retrievers
+  are not used directly because the vectors live in OpenArch, not in Neo4j, and
+  Deep Agents already routes between tools; the tools follow the same patterns.
+- Anthropic, "Writing effective tools for agents — with agents" (2025): choosing
+  which tools to build, clear boundaries, meaningful and token-efficient
+  responses, careful descriptions.
 
 ## 6. API
 
-(to do)
+The API is the only way into the system at question time. It is built with
+FastAPI, which validates inputs from type hints and serves interactive docs
+(Swagger) at `/docs`. Ingestion is not exposed: in v1 it runs as a script.
 
-## 7. Evaluation
+### 6.1 Endpoints
 
-(to do)
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/ask` | Ask a question; returns the answer and its sources |
+| `GET` | `/health` | Report whether the API and its dependencies are reachable |
 
-## 8. Plan by day
+### 6.2 `POST /ask`
 
-(to do)
+Request:
+
+```json
+{
+  "question": "How many contracts bind Excite to an anti-assignment clause?",
+  "thread_id": "abc123"
+}
+```
+
+- `question` (string, required, 1 to 2,000 characters).
+- `thread_id` (string, optional). Same `thread_id` = same conversation: the
+  agent sees the previous turns. If absent, the API creates one and returns it.
+
+Response `200`:
+
+```json
+{
+  "answer": "Three contracts: the sponsorship agreements with Vitamin Shoppe, NetGrocer and GSV.",
+  "sources": [
+    {"doc_id": "vitaminshoppe_1999", "chunk_id": "vs_c077", "quote": "Neither party may assign this Agreement..."}
+  ],
+  "thread_id": "abc123"
+}
+```
+
+- `sources` lists every chunk the answer relies on, with the verbatim quote.
+  An answer with no sources says so explicitly.
+
+### 6.3 `GET /health`
+
+Response `200` when everything is reachable, `503` otherwise:
+
+```json
+{"status": "ok", "neo4j": "ok", "openarch": "ok", "postgres": "ok"}
+```
+
+Kubernetes uses it for readiness and liveness probes: traffic is held while a
+dependency is down, and the container is restarted if the API stops responding.
+
+### 6.4 Errors
+
+| Code | When |
+|---|---|
+| `422` | Invalid request (missing or empty `question`); generated by FastAPI |
+| `503` | Neo4j, OpenArch or Postgres unreachable |
+| `504` | The agent exceeded the time limit or the step limit |
+| `500` | Unexpected error; details go to the logs and LangSmith, never to the client |
+
+### 6.5 Configuration
+
+The API reads its dependencies from environment variables: a local `.env`
+file (ignored by Git) in development, a Kubernetes Secret in the cluster.
+Keys never appear in code or in the repository.
+
+| Variable | Used for |
+|---|---|
+| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | Chat model used by the agent and by extraction |
+| `EMBEDDING_MODEL`, `OPENAI_API_KEY` | Embedding model for chunks (ingestion) and questions (query time); must be the same in both |
+| `OPENARCH_URL` | OpenArch REST API (chunks and vector search) |
+| `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD` | Knowledge graph |
+| `POSTGRES_URL` | Conversation memory (LangGraph checkpointer) |
+| `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT` | Traces and evaluation results |
+| `AGENT_TIMEOUT_S`, `AGENT_RECURSION_LIMIT` | Time and step limits per question |
+
+OpenArch does not compute embeddings: the pipeline embeds chunks at ingestion and the API embeds each question with the same model before searching.
+
+## 7. Deployment
+
+### 7.1 Two phases
+
+1. Development: every service runs with Docker Compose (`docker-compose.yml`,
+   one command: `docker compose up`). Fast to change and debug.
+2. Delivery: the same images run on a local Kubernetes cluster once the system
+   works end to end with Compose.
+
+### 7.2 Services and images
+
+| Service | Image | Kubernetes object | State |
+|---|---|---|---|
+| API (FastAPI + agent) | Own image, built from this repository | Deployment + Service | Stateless; can run more than one replica |
+| Ingestion | Same own image, different command | Job (runs once, then exits) | Stateless |
+| OpenArch | Official OpenArch images (as in its Compose file) | Deployment(s) + Service | Stores chunks and vectors: persistent volume |
+| Neo4j | Official `neo4j` image | StatefulSet + Service | Persistent volume |
+| Postgres | Official `postgres` image | StatefulSet + Service | Persistent volume |
+| LLM | External API | none | Outside the cluster |
+
+### 7.3 Local cluster and manifests
+
+- Cluster: kind (Kubernetes in Docker), which also runs in GitHub Actions.
+- Manifests: plain YAML in `k8s/`, applied with `kubectl apply -f k8s/`.
+  No Helm in v1.
+- Secrets: API keys and passwords go into a Kubernetes Secret created from the
+  local `.env`; never committed.
+- Probes: the API Deployment uses `GET /health` for readiness and liveness.
+
+### 7.4 Done when
+
+`kubectl apply -f k8s/` on a fresh kind cluster brings up all services, the
+ingestion Job finishes with the 29 contracts loaded, and `POST /ask` answers
+through a port-forward.
+
+## 8. Testing and evaluation
+
+Tests check that the code does what it was written to do (pass or fail).
+Evaluation measures how good the system is (scores). Both are needed: the LLM
+is not deterministic, so answer quality cannot be a pass/fail test.
+
+### 8.1 Tests (pytest)
+
+| Level | What it covers | Runs against |
+|---|---|---|
+| Unit | Name normalization ("ACME", "Acme Inc." → one entity); Pydantic validation (relationship outside the schema is rejected); verbatim-quote check (a quote not found in its chunk is discarded); date parsing; parameter handling of the prebuilt Cypher queries | Pure Python, no network |
+| Integration | Each graph tool on a small known graph (the Vitamin Shoppe contract loaded as a fixture); `POST /ask` and `GET /health` with the agent mocked, checking status codes and response shape | Neo4j test container; FastAPI test client |
+
+### 8.2 Continuous integration (GitHub Actions)
+
+On every push and pull request:
+
+1. Install dependencies with `uv` and run the unit tests.
+2. Start a Neo4j service container and run the integration tests.
+3. Build the Docker image of the API; on `main`, tag it with the commit hash.
+
+The workflow fails if any step fails. Evaluation does not run on every push
+(it calls the LLM and costs money); it runs on demand.
+
+### 8.3 Evaluation
+
+Three measurements, all recorded in LangSmith as experiments so runs can be compared.
+
+| # | Measures | How | Metric |
+|---|---|---|---|
+| 1 | Extraction quality | Graph contents compared with CUAD annotations, contract by contract: parties, dates, governing law, clause categories found | Precision and recall per field |
+| 2 | Answer quality | Golden set in two groups, single-passage and cross-document; plain RAG (tool 1 only) vs GraphRAG (all tools), same LLM and same questions | Correct answers per group; for counts and lists, exact match |
+| 3 | Source quality | Whether each cited chunk actually contains the evidence for the claim | Share of correct citations |
+
+Golden set: single-passage questions come from CUAD annotations directly
+("What law governs contract X?"); cross-document questions are generated by a
+script that aggregates the annotations ("How many contracts in the subset
+include a non-compete clause binding Excite?"), so their answers are exact.
+Extraction health metrics are reported alongside: duplicate entity rate and
+share of extracted facts discarded by the quote check.
+
+Expected result: both systems close on single-passage questions; GraphRAG
+clearly ahead on cross-document questions.
+
+## 9. Development phases
+
+The work is split into phases, not dates. Each phase ends with a "done when"
+that can be checked; the next phase starts only after it passes.
+
+Order: the phases follow the data flow, from documents to answers, and start
+with OpenArch on purpose. It is the least known component and everything
+downstream (extraction, graph, tools, agent, API) depends on chunks with stable
+IDs. If it fails, the fallback in 9.2 changes the design early, when that is
+still cheap. The API comes after the tools, when it has something real to call.
+
+| Phase | Build | Done when |
+|---|---|---|
+| 1. Documents to chunks | Docker Compose with OpenArch, Neo4j and Postgres; embedding model via API (`text-embedding-3-small`); script that selects the 29 contracts; LiteParse → chunking by section with a size cap → embedding → Parquet file with `id`, `text`, `vector` per chunk → upload to OpenArch as an embeddings document under the contract | The Vitamin Shoppe contract is chunked in OpenArch and `search_chunks` returns its chunks, also filtered by `doc_id` |
+| 2. Chunks to facts | Pydantic models for the schema (section 4); extraction prompt; LLM extraction on one contract; verbatim-quote check; unit tests | The Vitamin Shoppe extraction matches section 4.6 (1 contract, 2 parties, 1 jurisdiction, 4 clauses, 21 relationships) and the tests pass |
+| 3. Facts to graph | Normalization; Neo4j constraints and `MERGE` load; ingestion of the 29 contracts; extraction evaluation (8.3, measurement 1) | Graph loaded; precision and recall per field reported; duplicate rate known |
+| 4. Graph to tools | The four tools (section 5) with their descriptions; integration tests on the fixture graph | Each tool returns the shapes shown in section 5 on the fixture and on the full graph |
+| 5. Tools to answers | Agent (Deep Agents) with the four tools; Postgres checkpointer; FastAPI `/ask` and `/health`; LangSmith tracing | `curl` answers the example questions in 5.2 with sources, and the traces show the tool path |
+| 6. Answers to evidence | Golden set script (single-passage and cross-document); plain RAG baseline; evaluation runs (measurements 2 and 3) | Both systems scored in LangSmith; results table written |
+| 7. Delivery | Dockerfile; GitHub Actions (tests and image build); kind manifests in `k8s/`; ingestion as a Job | Section 7.4 passes on a fresh kind cluster and CI is green |
+| 8. Presentation | README with diagram, how to run and the results table | Repository ready to share |
+
+### 9.1 Defaults
+
+- `AGENT_RECURSION_LIMIT`: 12 steps per question.
+- `AGENT_TIMEOUT_S`: 60 seconds per question.
+- `k` in `search_chunks`: 5, tuned during evaluation (range 3 to 10).
+- `hops` in `get_graph_context`: 2.
+
+### 9.2 Main risk and fallback
+
+OpenArch is new: it does not chunk or embed; it stores chunks and vectors that
+the pipeline uploads (Parquet) and searches them (vector, full text or hybrid,
+with filters). If uploading embeddings or filtering by document takes a
+disproportionate effort, chunks and vectors
+move to a Neo4j vector index (the `neo4j-graphrag` VectorRetriever pattern), the
+rest of the design stays the same, and the change is recorded in this spec.
