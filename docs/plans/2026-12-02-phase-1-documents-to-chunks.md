@@ -68,18 +68,20 @@ def test_subset_has_the_seven_groups():
 ### Task 2: PDF to Markdown
 
 **Files:**
-- Create: `src/contract_graphrag/ingestion/parse.py`
-- Test: `tests/unit/test_parse.py`
+- Create: `src/contract_graphrag/ingestion/parse.py`, `src/contract_graphrag/ingestion/clean.py`
+- Test: `tests/unit/test_parse.py`, `tests/unit/test_clean.py`
 
 **Interfaces:**
-- Produces: `parse_pdf(pdf_path: Path) -> str` (Markdown)
+- Produces: `parse_pdf(pdf_path: Path) -> str` (Markdown); `clean_markdown(text: str) -> str`
 
-- [ ] **Step 1: Write the failing test** on the Vitamin Shoppe PDF (skip if data missing): result is longer than 5,000 characters and contains `"Excite"` and `"Vitamin Shoppe"`.
-- [ ] **Step 2: Run it** → FAIL.
-- [ ] **Step 3: Implement** with `LiteParse(output_format="markdown", image_mode="off")`; return `result.text`. Raise `ValueError` naming the file when the text is empty (scanned PDF).
-- [ ] **Step 4: Run it** → PASS.
-- [ ] **Review:** write the Markdown to `data/interim/vitaminshoppe.md` and show the first 60 lines. Decide: do the contract sections come out as `#` headings, as numbered lines (`1. Term`), or both? Task 3 depends on this answer.
-- [ ] **Step 5: Commit** `feat(ingestion): parse PDFs to Markdown with LiteParse`
+- [x] **Step 1: Write the failing test** on the Vitamin Shoppe PDF (skip if data missing): result is longer than 5,000 characters and contains `"Excite"` and `"Vitamin Shoppe"`.
+- [x] **Step 2: Run it** → FAIL.
+- [x] **Step 3: Implement** with `LiteParse(output_format="markdown", ocr_enabled=False, quiet=True)` (LiteParse runs OCR by default); return `result.text`. Raise `ValueError` naming the file when the text is empty (scanned PDF). An empty page comes back as an empty code fence, so fence lines are ignored in that check.
+- [x] **Step 4: Run it** → PASS.
+- [x] **Review:** write the Markdown to `data/interim/vitaminshoppe.md` and show the first 60 lines. Decided: sections come out as numbered lines with an upper-case title (`1. SPONSORSHIP ON ...`); some contracts (Leju) also have `#` headings. The text carries layout noise: code fences around real text, page numbers, the SEC banner, dash separators, escaped `\*`.
+- [x] **Step 5: Commit** `feat(ingestion): parse PDFs to Markdown with LiteParse`
+- [x] **Step 6 (added after the review): Clean layout noise.** `clean_markdown` drops code-fence lines (keeping their content), page numbers from 1 up, SEC banner lines and dash-only lines; restores `\*` to `*`; collapses runs of blank lines. Contract sentences are never rewritten. Page-number rule checked on all 30 contracts (253 lone numbers, all page numbers except the `0` cells of a Vitamin Shoppe table). Other banners ("Confidential Treatment ...", `<u>` tags) are left for later.
+- [x] **Step 7: Commit** `feat(ingestion): clean layout noise from parsed Markdown`
 
 ### Task 3: Markdown to chunks
 
