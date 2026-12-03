@@ -27,6 +27,9 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Plain `pytest` runs only the fast offline tests; run the others with
+# `pytest -m integration` (the -m given on the command line takes over).
+addopts = "-m 'not integration'"
 markers = [
-    "integration: needs the Docker Compose services running",
+    "integration: needs external services (OpenAI API, Docker Compose)",
 ]

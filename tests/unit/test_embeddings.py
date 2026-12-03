@@ -5,10 +5,14 @@ The real OpenAI client is replaced by a fake one with the same shape
 need no network, no API key and cost nothing.
 """
 
+import math
 from types import SimpleNamespace
 
 import pytest
+from openai import OpenAI
+from pydantic import ValidationError
 
+from contract_graphrag.config import get_settings
 from contract_graphrag.ingestion.embeddings import embed_texts
 
 MODEL = "text-embedding-3-small"
@@ -68,3 +72,44 @@ def test_wrong_size_raises():
 
     with pytest.raises(ValueError, match="1536"):
         embed_texts(["text 0"], client=client, model=MODEL, dimensions=1024)
+
+
+def cosine_similarity(a: list[float], b: list[float]) -> float:
+    """How close two vectors point: 1 = same direction, 0 = unrelated.
+    The same measure OpenArch's vector search uses to rank chunks."""
+    dot = sum(x * y for x, y in zip(a, b))
+    return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
+
+
+@pytest.mark.integration
+def test_real_api_vectors_follow_meaning():
+    # The fake client proves our logic; this test proves the real API works
+    # with our key, model and size. It costs a fraction of a cent.
+    try:
+        settings = get_settings()
+    except ValidationError:
+        pytest.skip("no .env with OPENAI_API_KEY and the OpenArch settings")
+    client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
+
+    question = "Can either party end the agreement early?"
+    termination = "Either party may terminate this Agreement upon 30 days written notice."
+    payment = "Client shall pay Excite a fee of $500,000 per quarter."
+
+    vectors = embed_texts(
+        [question, termination, payment],
+        client=client,
+        model=settings.embedding_model,
+        dimensions=settings.embedding_dimensions,
+    )
+
+    # Shape: one vector per text, 1024 numbers each.
+    assert len(vectors) == 3
+    assert all(len(v) == 1024 for v in vectors)
+
+    # Meaning: the question about ending the agreement is closer to the
+    # termination clause than to the payment clause.
+    to_termination = cosine_similarity(vectors[0], vectors[1])
+    to_payment = cosine_similarity(vectors[0], vectors[2])
+    print(f"\nquestion x termination: {to_termination:.3f}")
+    print(f"question x payment:     {to_payment:.3f}")
+    assert to_termination > to_payment
