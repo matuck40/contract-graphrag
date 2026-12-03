@@ -45,9 +45,11 @@ def test_folder(client):
     The code after `yield` runs when the test ends, even if it failed, so a
     run never leaves fake chunks behind in OpenArch.
     """
-    folder_id = client.get_or_create(ROOT_ID, "SysFolder", f"test-{uuid.uuid4()}")
+    name = f"test-{uuid.uuid4()}"
+    folder_id = client.get_or_create(ROOT_ID, "SysFolder", name)
     yield folder_id
-    client.delete(folder_id)
+    if client.find_child(ROOT_ID, name):  # the test may have deleted it already
+        client.delete(folder_id)
 
 
 @pytest.fixture
@@ -100,10 +102,10 @@ def test_round_trip_with_random_vectors(client, test_folder, tmp_path):
     assert all(h["sysembed_docId"] == doc_id for h in hits)
 
 
-def test_delete_removes_the_chunks_from_search(client, tmp_path):
+def test_delete_removes_the_chunks_from_search(client, test_folder, tmp_path):
     # Deleting a document must also remove its chunks from the search index,
     # not only its record; otherwise deleted contracts would still be found.
-    folder_id = client.get_or_create(ROOT_ID, "SysFolder", f"test-{uuid.uuid4()}")
+    folder_id = test_folder
     doc_id = client.get_or_create(folder_id, "SysFile", "tiny.pdf")
     client.add_mixin(doc_id, "SysHasEmbeddings")
     chunks = [Chunk(chunk_id(f"test-{uuid.uuid4()}", 0), 0, None, "The only chunk.")]

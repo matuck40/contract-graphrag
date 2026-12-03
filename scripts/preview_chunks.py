@@ -41,6 +41,9 @@ def print_report(pdf: Path, text: str, chunks: list[Chunk], show: int) -> None:
     sizes = [len(c.text) for c in chunks]
     print(f"Contract: {pdf.name}")
     print(f"Clean text: {len(text):,} characters")
+    if not chunks:
+        print("Chunks: 0 (no text left after cleaning)")
+        return
     print(f"Chunks: {len(chunks)} | size min {min(sizes)}, "
           f"avg {sum(sizes) // len(sizes)}, max {max(sizes)}\n")
 

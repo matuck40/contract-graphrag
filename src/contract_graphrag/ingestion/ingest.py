@@ -153,7 +153,7 @@ def main() -> None:
     if opts.only:
         pdfs = [p for p in pdfs if opts.only.upper() in p.name.upper()]
     if not pdfs:
-        raise SystemExit(f"No contract matches {opts.only!r}")
+        raise SystemExit(f"No contract matches {opts.only!r}" if opts.only else f"No contract found in {CUAD_DIR}")
 
     # One set of clients for the whole run, built from .env.
     settings = get_settings()

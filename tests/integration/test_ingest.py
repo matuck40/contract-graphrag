@@ -43,6 +43,12 @@ def settings():
     return settings
 
 
+def _all_hits(oa, doc_id: str, settings) -> list[dict]:
+    """Every chunk OpenArch has for this document (vector does not matter)."""
+    probe = [0.0] * (settings.embedding_dimensions - 1) + [1.0]
+    return oa.vector_search(probe, limit=500, doc_id=doc_id)
+
+
 def test_vitamin_shoppe_end_to_end(settings):
     oa = OpenArchClient.from_settings(settings)
     openai_client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
@@ -55,7 +61,7 @@ def test_vitamin_shoppe_end_to_end(settings):
 
     # 2. Every chunk sent is in the index: asking for all of them, filtered
     #    to this contract, returns exactly that many (no silent zero rows).
-    every_chunk = oa.vector_search([0.0] * 1023 + [1.0], limit=result.n_chunks, doc_id=result.doc_id)
+    every_chunk = _all_hits(oa, result.doc_id, settings)
     assert len(every_chunk) == result.n_chunks
 
     # 3. A real question finds real text: Excite is the sponsor in this contract.
@@ -78,12 +84,6 @@ def _pdf(name_part: str) -> Path:
     return pdf
 
 
-def _all_hits(oa, doc_id: str) -> list[dict]:
-    """Every chunk OpenArch has for this document (vector does not matter)."""
-    probe = [0.0] * 1023 + [1.0]
-    return oa.vector_search(probe, limit=500, doc_id=doc_id)
-
-
 # A short name, and a 105-character one: OpenArch cuts names at 100, which
 # once made every rerun of that contract create a new document.
 @pytest.mark.parametrize("name_part", ["VITAMINSHOPPE", "SECONDAMENDMENT"])
@@ -100,7 +100,7 @@ def test_rerun_is_idempotent(settings, name_part):
 
     assert second.doc_id == first.doc_id
     assert second.n_chunks == first.n_chunks
-    assert len(_all_hits(oa, second.doc_id)) == second.n_chunks
+    assert len(_all_hits(oa, second.doc_id, settings)) == second.n_chunks
     oa.wait_for_indexing()
     same_name = oa._call("POST", "/api/query", json={
         "query": f"SELECT * FROM SysContent WHERE sys_parentId = '{folder_id}' AND sys_name = '{document_name(pdf.name)}'"
@@ -119,6 +119,6 @@ def test_doc_filter_isolates_contracts(settings):
     cardlytics = ingest_contract(_pdf("Maintenance Agreement4"), folder_id, oa, openai_client, settings)
 
     for result in (vitamin, cardlytics):
-        hits = _all_hits(oa, result.doc_id)
+        hits = _all_hits(oa, result.doc_id, settings)
         assert len(hits) == result.n_chunks
         assert {h["sysembed_docId"] for h in hits} == {result.doc_id}
