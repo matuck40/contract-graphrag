@@ -111,8 +111,10 @@ def test_subset_has_the_seven_groups():
   - The title of Vitamin Shoppe section 14 is cut mid-sentence ("14. LIMITATION OF LIABILITY EXCEPT UNDER SECTIONS").
   - "EXHIBIT C" appears twice in a row in the Vitamin Shoppe PDF, which gives a 100-character chunk.
   - One Cardlytics file gets the title "SCHEDULE TO" from its own header line.
+  - The overlap window starts exactly 300 characters back, which can fall mid-word: Vitamin Shoppe chunk 2 starts with "ments during the term ...". The full word is in the previous chunk, so no text is lost. To fix later: start the overlap at the next space.
 - [x] **Step 6: Save the chunks.** `preview_chunks.py --save` writes each contract's chunks to `data/interim/chunks/<contract>.json` (id, index, section, text), so they can be read and reviewed without re-running the pipeline. `--all --save` on the 30 contracts: 30 files, 621 chunks.
 - [x] **Step 7: Commit** `feat(ingestion): section-based chunking with size cap`
+- [x] **Step 8 (found with the chunk viewer, Task 5): Titles stop at the first sub-clause number.** "16. MISCELLANEOUS 16.1 GOVERNING LAW." became "16. MISCELLANEOUS"; an all-caps disclaimer no longer turns into a paragraph-long title. 69 titles changed across the 30 contracts, chunk texts unchanged. Remaining: a "#" heading can still be long when LiteParse marks a whole paragraph as a heading (China Real Estate: "RECITALS WHEREAS, SINA Corporation, ...", 139 characters). Commit `fix(ingestion): stop section titles at the first sub-clause number`.
 
 ### Task 4: Configuration and embeddings
 
@@ -147,16 +149,19 @@ def test_subset_has_the_seven_groups():
 - Consumes: `Chunk` (Task 3)
 - Produces: `EMBEDDING_TYPE = "openai1024"`, `EMBEDDINGS_DOC_NAME = "_e_openai1024"`, `write_embeddings_parquet(chunks: list[Chunk], vectors: list[list[float]], path: Path, embedding_type: str = EMBEDDING_TYPE) -> Path`
 
-- [ ] **Step 1: Setup.** `uv add pyarrow`.
-- [ ] **Step 2: Write the failing tests:**
+- [x] **Step 1: Setup.** `uv add pyarrow`.
+- [x] **Step 2: Write the failing tests:**
   - `test_round_trip`: 3 chunks + 3 random 1024-d vectors → read back with `pyarrow.parquet.read_table`; columns are exactly `id, type, vector, text, location`; values equal the input; `type` is `"openai1024"` on every row.
   - `test_length_mismatch_raises`: 3 chunks, 2 vectors → `ValueError`.
-- [ ] **Step 3: Run them** → FAIL.
-- [ ] **Step 4: Implement** with an explicit pyarrow schema: `vector` as `list<float64>`; `location` as a nullable struct `{text: struct{page: int32, paragraph: int32}}` written as all nulls (present because OpenArch's reader expects the column).
-- [ ] **Step 5: Run them** → PASS.
-- [ ] **Review:** open the file with pandas and show `df.head()` and `df.dtypes`.
-- [ ] **Step 6 (requested at the Task 3 review): Chunk viewer.** A script writes a local HTML page (in `data/interim/`, not versioned) listing the contracts and, for each one, its chunks as cards with section title, size and full text, the overlap with the previous chunk highlighted. It reads the saved chunks, so it does not re-run the pipeline.
-- [ ] **Step 7: Commit** `feat(ingestion): write embeddings Parquet in the OpenArch schema`
+- [x] **Step 3: Run them** → FAIL.
+- [x] **Step 4: Implement** with an explicit pyarrow schema: `vector` as `list<float64>`; `location` as a nullable struct `{text: struct{page: int32, paragraph: int32}}` written as all nulls (present because OpenArch's reader expects the column).
+- [x] **Step 5: Run them** → PASS.
+- [x] **Review:** open the file with pyarrow and show the schema and the first rows. pyarrow replaces pandas here: it already reads Parquet (pandas would call it underneath), so no extra dependency is needed. Done on Vitamin Shoppe with random vectors (30 rows, 331 KB, schema as expected), then the file was deleted so no fake vectors are left behind.
+- [x] **Step 6 (requested at the Task 3 review): Chunk viewer.** A script writes a local HTML page (in `data/interim/`, not versioned) listing the contracts and, for each one, its chunks as cards with section title, size and full text, the overlap with the previous chunk highlighted. It reads the saved chunks, so it does not re-run the pipeline. `scripts/view_chunks.py` writes `data/interim/chunks.html`; screenshots in `docs/images/`, shown in the README section "Reviewing the chunks".
+  Found on the page, left for later:
+  - Page breaks split paragraphs: "Client may update" / blank line / "this list in writing ..." (Vitamin Shoppe). A chunk cut can fall on such a false paragraph break.
+  - HTML tags from LiteParse remain in the text, e.g. `67<sup>th</sup>` (Bellring), like the `<u>` tags noted in Task 2.
+- [x] **Step 7: Commit** `feat(ingestion): write embeddings Parquet in the OpenArch schema`
 
 ### Task 6: OpenArch client
 
