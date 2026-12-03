@@ -1,0 +1,170 @@
+# Phase 2: Chunks to Facts — Implementation Plan
+
+> Tasks are done one at a time, in order. Each ends with a **Review** step that is checked before the next task starts. Steps use checkboxes (`- [ ]`) to track progress. Claude writes all code and tests; each piece is explained before moving on.
+
+**Goal:** Turn the chunks of one contract into graph facts (nodes and relationships of spec section 4) with an LLM, keep only facts whose quote appears verbatim in their chunk, and check the result for Vitamin Shoppe against a hand-written ground truth.
+
+**Architecture:** Two LLM passes per contract, both with structured output validated by Pydantic. Pass 1 reads the first chunk (the preamble) and returns the contract header: title, type, dates and the parties with their in-contract aliases. Pass 2 reads every chunk, with the party list from pass 1 in the prompt, and returns clauses, jurisdiction and term facts, each with a verbatim quote. Code then drops facts whose quote is not in the chunk, and merges what is left into one `ContractGraph` (spec 4), which validates node labels, relationship types and allowed triples. Nothing is written to Neo4j in this phase.
+
+**Tech Stack:** Python 3.12, uv, Pydantic v2, OpenAI SDK `responses.parse(text_format=...)`, pytest.
+
+**Spec:** `docs/spec.md` (sections 4, 8.1, 8.3 measurement 1, 9 phase 2)
+
+## Global Constraints
+
+- Done when (spec 9, phase 2): the Vitamin Shoppe extraction matches section 4.6 (1 contract, 2 parties, 1 jurisdiction, 4 clauses, 23 relationships, as corrected by D2) and the tests pass.
+- Node labels: `Contract`, `Party`, `Clause`, `Jurisdiction`. Relationship types: `PARTY_TO {role}`, `HAS_CLAUSE`, `BINDS`, `BENEFITS`, `GOVERNED_BY`, `AMENDS`. Allowed triples exactly as spec 4.4. Anything else is rejected by Pydantic before it leaves the extraction module.
+- Every relationship and every `Clause` carries `chunk_id` (the uuid5 chunk id from phase 1).
+- `Clause.category` is one of the 33 CUAD clause categories: the `master_clauses.csv` columns from `Most Favored Nation` to `Third Party Beneficiary`. The other 8 columns (Document Name, Parties, dates, Renewal Term, Notice Period, Governing Law) feed `Contract`, `Party` and `Jurisdiction`.
+- One `Clause` node per (contract, category) (spec 4.6 counts 4 clauses for 4 categories). `clause_id = uuid5(contract_key + "/" + category)`. `text` holds the first verified quote; `BINDS`/`BENEFITS` are the union over all verified quotes of that category.
+- Facts only from what CUAD annotates (spec 4.5 #12). Redacted text (`[***]`) is never filled in.
+- `expiration_date` only when the text gives a calendar date; otherwise null, and `term_text` always holds the term clause (spec 4.5 #11).
+- `AMENDS` is part of the schema models but is not extracted in this phase (it needs a second contract; phase 3, Federated).
+- `Contract.doc_id` in this phase is the `contract_key` (PDF stem); phase 3 swaps it for the OpenArch document id at load time.
+- Input is `data/interim/chunks/<contract>.json` from phase 1 (`id`, `index`, `section`, `text`); output is `data/interim/facts/<contract>.json`. Both under `data/`, gitignored.
+- Configuration from `.env`: `OPENAI_API_KEY` (already there), new `LLM_MODEL` (decision D1). No key in code or Git.
+- Unit tests use a fake OpenAI client (as in phase 1); the real LLM only runs in tests marked `integration`.
+- Repository in English only; personal notes in `notes/` (gitignored).
+
+## Review Focus
+
+1. The LLM changes whitespace or line breaks inside a quote (the chunks keep PDF line breaks). Expected: the quote check compares after collapsing runs of whitespace, and nothing else is normalized, so a reworded quote is still dropped (Task 3).
+2. A clause names a party by its alias ("Client") or by a name not in the header. Expected: aliases resolve to the header party; an unknown name drops that edge, not the whole clause, and is counted in the report (Task 5).
+3. The LLM returns a category outside the 33, or a relationship outside the allowed triples. Expected: structured output already blocks the first; `ContractGraph` raises `ValidationError` naming the bad triple for the second (Tasks 1, 4).
+4. The same category appears in several chunks (Vitamin Shoppe has 3 Anti-Assignment quotes). Expected: one `Clause` node, edges unioned, no duplicate edge (Task 5).
+5. The LLM call fails or refuses on one chunk. Expected: the error names the chunk id; the CLI reports it and exits 1 instead of writing a partial graph silently (Tasks 4, 6).
+
+## Decisions taken before Task 1
+
+- **D1. Extraction model.** Decided: OpenAI, through the SDK and key already set up in phase 1; the model name lives in `LLM_MODEL`. Cost for one contract (30 chunks) is cents.
+- **D2. The 14 `BINDS`/`BENEFITS` edges of spec 4.6.** CUAD marks 4 categories in Vitamin Shoppe: Anti-Assignment, Cap On Liability, Uncapped Liability (all mutual: 4 edges each = 12) and License Grant. License Grant has two quotes: the User Data license (Client to Excite: 2 edges) and a mutual trademark license (4 edges). 14 counts only the User Data license; the union rule above gives 16, so 23 relationships. Decided: keep the union rule; spec 4.6 corrected to 16 and 23.
+- **D3. What "matches 4.6" means when the LLM finds a clause CUAD did not annotate.** Decided: done when nothing expected is missing; every extra fact is listed and judged by hand at the review (a CUAD omission is kept and noted, an LLM error leads to a prompt fix).
+
+---
+
+### Task 1: Graph schema models
+
+**Files:**
+- Create: `src/contract_graphrag/extraction/__init__.py`, `src/contract_graphrag/extraction/schema.py`
+- Test: `tests/unit/test_schema.py`
+
+**Interfaces:**
+- Produces:
+  - `CLAUSE_CATEGORIES: tuple[str, ...]` (the 33, CSV spelling) and `ClauseCategory = Literal[...]` built from it
+  - `ContractNode(doc_id: str, title: str, contract_type: str | None, agreement_date: date | None, effective_date: date | None, expiration_date: date | None, term_text: str | None, auto_renew: bool | None, notice_period_days: int | None)`
+  - `PartyNode(name: str, aliases: list[str])`, `ClauseNode(clause_id: str, category: ClauseCategory, text: str, chunk_id: str)`, `JurisdictionNode(name: str)`
+  - `Relationship(type: Literal["PARTY_TO","HAS_CLAUSE","BINDS","BENEFITS","GOVERNED_BY","AMENDS"], source: str, target: str, chunk_id: str, role: str | None = None)`; `source`/`target` are node keys (`doc_id`, `name`, `clause_id`)
+  - `ContractGraph(contracts, parties, clauses, jurisdictions: lists of the nodes above, relationships: list[Relationship])` with a model validator that checks every endpoint exists, the (source label, type, target label) is in spec 4.4, `role` is set only and always on `PARTY_TO`, and no relationship is repeated
+  - `ContractGraph.counts() -> dict[str, int]` (per node label and per relationship type)
+  - All models `extra="forbid"`
+- [ ] **Step 1: Write the failing tests:** `test_valid_graph_is_accepted` (a small Vitamin-Shoppe-shaped graph, `counts()` as built); `test_unknown_relationship_type_is_rejected` (`"SIGNED"`); `test_triple_outside_schema_is_rejected` (`Party -GOVERNED_BY-> Contract`); `test_unknown_clause_category_is_rejected`; `test_relationship_to_missing_node_is_rejected`; `test_extra_property_is_rejected` (`Party(name=..., aliases=[], ceo="x")`); `test_party_to_requires_role`; `test_there_are_33_categories`.
+- [ ] **Step 2: Run them** `uv run pytest tests/unit/test_schema.py -v` → FAIL (import error).
+- [ ] **Step 3: Implement** `schema.py` (`uv add pydantic` so the direct dependency is declared).
+- [ ] **Step 4: Run them** → PASS.
+- [ ] **Review:** walk through the model validator against spec 4.4; show one rejected graph's error message.
+- [ ] **Step 5: Commit** `feat(extraction): Pydantic models for the graph schema`
+
+### Task 2: Ground truth for Vitamin Shoppe
+
+**Files:**
+- Create: `tests/fixtures/vitamin_shoppe_expected.json`, `src/contract_graphrag/extraction/compare.py`
+- Test: `tests/unit/test_compare.py`
+
+**Interfaces:**
+- Consumes: `ContractGraph` (Task 1)
+- Produces:
+  - The fixture: a `ContractGraph` in JSON, written by hand from the CUAD annotations (`CUAD_v1.json`) and the phase 1 chunk ids, following decision D2. Also reused by the phase 4 integration tests.
+  - `@dataclass CompareReport(missing: list[str], extra: list[str], counts_actual: dict, counts_expected: dict)`; `missing`/`extra` are readable fact strings such as `"BINDS Anti-Assignment -> Excite, Inc."`
+  - `compare_graphs(actual: ContractGraph, expected: ContractGraph) -> CompareReport`. Compares party names, jurisdiction name, clause categories and (type, category or doc, party) edges, ignoring case and surrounding punctuation. Not compared: quote text, `chunk_id`, `role` wording, dates (reported in the review instead).
+- [ ] **Step 1: Write the failing tests:** `test_fixture_is_a_valid_graph` (loads and validates; counts equal spec 4.6 as fixed by D2); `test_identical_graphs_have_no_differences`; `test_missing_and_extra_edges_are_reported` (drop one `BINDS`, add one `BENEFITS` → one line each).
+- [ ] **Step 2: Run them** → FAIL.
+- [ ] **Step 3: Write the fixture and implement** `compare_graphs`.
+- [ ] **Step 4: Run them** → PASS.
+- [ ] **Review:** the Lucca reads the fixture next to the CUAD quotes and confirms each of the edges; spec 4.6 is updated if D2 changed the numbers.
+- [ ] **Step 5: Commit** `test(extraction): Vitamin Shoppe ground truth and graph comparison`
+
+### Task 3: Verbatim-quote check
+
+**Files:**
+- Create: `src/contract_graphrag/extraction/verify.py`
+- Test: `tests/unit/test_verify.py`
+
+**Interfaces:**
+- Produces: `quote_in_chunk(quote: str, chunk_text: str) -> bool`. True when the quote, after collapsing every run of whitespace to one space and stripping the ends, is a substring of the chunk text normalized the same way. Case, punctuation and quote marks are not normalized. Empty or whitespace-only quote → False.
+- [ ] **Step 1: Write the failing tests:** `test_exact_quote_is_found`; `test_line_breaks_and_double_spaces_are_ignored` (with a real Vitamin Shoppe Governing Law quote, whose CUAD text has long space runs); `test_reworded_quote_is_rejected` (one word changed); `test_quote_from_another_chunk_is_rejected`; `test_empty_quote_is_rejected`; `test_case_change_is_rejected`.
+- [ ] **Step 2: Run them** → FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run them** → PASS.
+- [ ] **Review:** run the check over every CUAD quote of Vitamin Shoppe against its chunks: each annotated quote should be found in some chunk. A miss shows a cleaning or chunking difference from phase 1, recorded here.
+- [ ] **Step 5: Commit** `feat(extraction): verbatim-quote check`
+
+### Task 4: LLM extraction of one chunk
+
+**Files:**
+- Create: `src/contract_graphrag/extraction/facts.py` (LLM output models), `src/contract_graphrag/extraction/prompt.py`, `src/contract_graphrag/extraction/llm.py`
+- Modify: `src/contract_graphrag/config.py` (add `llm_model: str`), `.env.example` (add `LLM_MODEL=`)
+- Test: `tests/unit/test_llm.py`
+
+**Interfaces:**
+- Consumes: `ClauseCategory` (Task 1)
+- Produces:
+  - `facts.py`, what the LLM is allowed to return (strict structured output; every fact has `quote`):
+    - `PartyFact(name: str, role: str, aliases: list[str], quote: str)`
+    - `ContractHeader(title: str, contract_type: str | None, agreement_date: date | None, effective_date: date | None, parties: list[PartyFact], quote: str)`
+    - `ClauseFact(category: ClauseCategory, quote: str, binds: list[str], benefits: list[str])` (party names or aliases)
+    - `JurisdictionFact(name: str, quote: str)`
+    - `TermFact(term_text: str, expiration_date: date | None, auto_renew: bool | None, notice_period_days: int | None, quote: str)`
+    - `ChunkFacts(clauses: list[ClauseFact], jurisdiction: JurisdictionFact | None, term: TermFact | None)`
+  - `prompt.py`: `HEADER_INSTRUCTIONS: str`, `CHUNK_INSTRUCTIONS: str`, `chunk_input(chunk_text: str, parties: list[PartyFact]) -> str`. The instructions state: quote verbatim from the chunk, never fill redactions, only the listed categories, a mutual clause binds and benefits both parties, a party not mentioned gets no edge, return empty lists when the chunk has nothing.
+  - `llm.py`:
+    - `extract_header(chunk: dict, client, settings) -> ContractHeader`
+    - `extract_chunk(chunk: dict, parties: list[PartyFact], client, settings) -> ChunkFacts`
+    - Both call `client.responses.parse(model=settings.llm_model, instructions=..., input=..., text_format=..., temperature=0)` and return `.output_parsed`. A `None` result (refusal) or an API error raises `ExtractionError(f"chunk {chunk['id']}: ...")`.
+- [ ] **Step 1: Write the failing tests** with a fake client whose `responses.parse` records its arguments and returns a canned object: `test_header_is_returned_parsed`; `test_chunk_prompt_lists_the_parties_and_aliases`; `test_model_comes_from_settings`; `test_refusal_raises_with_chunk_id`; `test_api_error_raises_with_chunk_id`.
+- [ ] **Step 2: Run them** → FAIL.
+- [ ] **Step 3: Implement** the three files and the setting.
+- [ ] **Step 4: Run them** → PASS.
+- [ ] **Review:** one real call of `extract_chunk` on the Vitamin Shoppe chunk holding section 15 (assignment) and show the raw `ChunkFacts`. Read the prompt together.
+- [ ] **Step 5: Commit** `feat(extraction): LLM extraction of one chunk with structured output`
+
+### Task 5: Merge one contract into a graph
+
+**Files:**
+- Create: `src/contract_graphrag/extraction/build.py`
+- Test: `tests/unit/test_build.py`
+
+**Interfaces:**
+- Consumes: `facts.py` models (Task 4), `quote_in_chunk` (Task 3), `ContractGraph` (Task 1)
+- Produces:
+  - `@dataclass BuildReport(kept: int, discarded_quotes: list[str], unknown_parties: list[str])`
+  - `build_contract_graph(contract_key: str, chunks: list[dict], header: ContractHeader, facts: dict[str, ChunkFacts]) -> tuple[ContractGraph, BuildReport]` (`facts` keyed by chunk id). Steps: drop every fact whose quote fails `quote_in_chunk` against its own chunk (header against the first chunk); resolve party mentions through names and aliases from the header (case-insensitive); one `Clause` per category with first quote and edges unioned; first verified jurisdiction and term win; build the nodes and relationships with their `chunk_id`.
+- [ ] **Step 1: Write the failing tests** with hand-made facts (no LLM): `test_fact_with_unverified_quote_is_discarded`; `test_alias_resolves_to_party`; `test_unknown_party_drops_only_that_edge`; `test_same_category_in_two_chunks_gives_one_clause_with_union_of_edges`; `test_every_relationship_has_the_chunk_id_of_its_fact`; `test_clause_id_is_stable_across_runs`.
+- [ ] **Step 2: Run them** → FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run them** → PASS.
+- [ ] **Review:** trace the union rule on the Vitamin Shoppe License Grant case by hand (D2).
+- [ ] **Step 5: Commit** `feat(extraction): merge chunk facts into a contract graph`
+
+### Task 6: Extract Vitamin Shoppe (phase "done when")
+
+**Files:**
+- Create: `src/contract_graphrag/extraction/extract.py` (CLI)
+- Test: `tests/integration/test_extract.py`
+
+**Interfaces:**
+- Consumes: everything above
+- Produces:
+  - `extract_contract(chunks_path: Path, client, settings) -> tuple[ContractGraph, BuildReport]`: header from the first chunk, `extract_chunk` on every chunk, `build_contract_graph`.
+  - CLI: `uv run python -m contract_graphrag.extraction.extract --only SUBSTRING` writes `data/interim/facts/<contract>.json` and prints `counts()`, the `BuildReport` and the token use. Exit 1 on any `ExtractionError`, with no output file written.
+- [ ] **Step 1: Write the failing test** `test_vitamin_shoppe_matches_ground_truth` (marked `integration`, real LLM): `compare_graphs(actual, fixture).missing == []`, node counts equal the fixture, `extra` printed for the review.
+- [ ] **Step 2: Run it** `uv run pytest -m integration tests/integration/test_extract.py -v` → FAIL (import error).
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run it** → PASS (twice, to see whether the LLM is stable at `temperature=0`).
+- [ ] **Review:** run the CLI with `--only VITAMIN`; show counts, the compare report and the discarded quotes; judge each extra fact (D3). Record the share of discarded facts (spec 8.3 extraction health) and the cost.
+- [ ] **Step 5: Commit** `feat(extraction): extract one contract end to end`
+
+### Before the PR
+
+- [ ] Reviewer subagent reads the branch diff without our conclusions; findings brought to the Lucca, agreed ones fixed with a test first and recorded here.
+- [ ] README: a short "Phase 2" section (how to run the extraction, the Vitamin Shoppe result); phases diagram updated.
+- [ ] Push and open the PR `phase/2-chunks-to-facts` → `main` only after the Lucca says yes.
