@@ -299,7 +299,7 @@ OpenArch does not compute embeddings: the pipeline embeds chunks at ingestion an
 ### 7.4 Done when
 
 `kubectl apply -f k8s/` on a fresh kind cluster brings up all services, the
-ingestion Job finishes with the 29 contracts loaded, and `POST /ask` answers
+ingestion Job finishes with the 30 contracts loaded, and `POST /ask` answers
 through a port-forward.
 
 ## 8. Testing and evaluation
@@ -361,9 +361,9 @@ still cheap. The API comes after the tools, when it has something real to call.
 
 | Phase | Build | Done when |
 |---|---|---|
-| 1. Documents to chunks | Docker Compose with OpenArch, Neo4j and Postgres; embedding model via API (`text-embedding-3-small`); script that selects the 29 contracts; LiteParse → chunking by section with a size cap → embedding → Parquet file with `id`, `text`, `vector` per chunk → upload to OpenArch as an embeddings document under the contract | The Vitamin Shoppe contract is chunked in OpenArch and `search_chunks` returns its chunks, also filtered by `doc_id` |
+| 1. Documents to chunks | Docker Compose with OpenArch, Neo4j and Postgres; embedding model via API (`text-embedding-3-small`); script that selects the 30 contracts; LiteParse → chunking by section with a size cap → embedding → Parquet file with `id`, `text`, `vector` per chunk → upload to OpenArch as an embeddings document under the contract | The Vitamin Shoppe contract is chunked in OpenArch and `search_chunks` returns its chunks, also filtered by `doc_id` |
 | 2. Chunks to facts | Pydantic models for the schema (section 4); extraction prompt; LLM extraction on one contract; verbatim-quote check; unit tests | The Vitamin Shoppe extraction matches section 4.6 (1 contract, 2 parties, 1 jurisdiction, 4 clauses, 21 relationships) and the tests pass |
-| 3. Facts to graph | Normalization; Neo4j constraints and `MERGE` load; ingestion of the 29 contracts; extraction evaluation (8.3, measurement 1) | Graph loaded; precision and recall per field reported; duplicate rate known |
+| 3. Facts to graph | Normalization; Neo4j constraints and `MERGE` load; ingestion of the 30 contracts; extraction evaluation (8.3, measurement 1) | Graph loaded; precision and recall per field reported; duplicate rate known |
 | 4. Graph to tools | The four tools (section 5) with their descriptions; integration tests on the fixture graph | Each tool returns the shapes shown in section 5 on the fixture and on the full graph |
 | 5. Tools to answers | Agent (Deep Agents) with the four tools; Postgres checkpointer; FastAPI `/ask` and `/health`; LangSmith tracing | `curl` answers the example questions in 5.2 with sources, and the traces show the tool path |
 | 6. Answers to evidence | Golden set script (single-passage and cross-document); plain RAG baseline; evaluation runs (measurements 2 and 3) | Both systems scored in LangSmith; results table written |

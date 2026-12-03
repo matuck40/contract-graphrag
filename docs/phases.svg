@@ -1,9 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="680" height="560" viewBox="0 0 680 560" font-family="Helvetica, Arial, sans-serif">
 <title>contract-graphrag development phases</title>
+<style>@media (prefers-color-scheme: dark){[fill="#085041"]{fill:#7EE2B8}[fill="#0F6E56"]{fill:#3FB68B}[fill="#3C3489"]{fill:#C4BEFF}[fill="#444441"]{fill:#C9D1D9}[fill="#534AB7"]{fill:#9D95F0}[fill="#633806"]{fill:#F5C77E}[fill="#854F0B"]{fill:#E3A04A}[fill="#E1F5EE"]{fill:#0F2E25}[fill="#EEEDFE"]{fill:#221F45}[fill="#FAEEDA"]{fill:#3A2A12}[fill="#FFFFFF"]{fill:#0D1117}[stroke="#0F6E56"]{stroke:#3FB68B}[stroke="#534AB7"]{stroke:#9D95F0}[stroke="#854F0B"]{stroke:#E3A04A}[stroke="#888780"]{stroke:#6E7681}}</style>
 <rect width="680" height="560" fill="#FFFFFF"/>
 <rect x="40" y="20" width="600" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
 <text x="60" y="40" font-size="14" font-weight="bold" fill="#085041" dominant-baseline="central">1. Documents to chunks</text>
 <text x="60" y="58" font-size="12" fill="#0F6E56" dominant-baseline="central">Done when: one contract is chunked in OpenArch and found by search_chunks</text>
+<rect x="548" y="33" width="80" height="24" rx="12" fill="#0F6E56"/>
+<text x="588" y="45" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">✓ Done</text>
 <line x1="340" y1="70" x2="340" y2="80" stroke="#888780" stroke-width="1"/>
 <rect x="40" y="80" width="600" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
 <text x="60" y="100" font-size="14" font-weight="bold" fill="#085041" dominant-baseline="central">2. Chunks to facts</text>
@@ -11,7 +14,7 @@
 <line x1="340" y1="130" x2="340" y2="140" stroke="#888780" stroke-width="1"/>
 <rect x="40" y="140" width="600" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
 <text x="60" y="160" font-size="14" font-weight="bold" fill="#085041" dominant-baseline="central">3. Facts to graph</text>
-<text x="60" y="178" font-size="12" fill="#0F6E56" dominant-baseline="central">Done when: 29 contracts in Neo4j, extraction scored against CUAD</text>
+<text x="60" y="178" font-size="12" fill="#0F6E56" dominant-baseline="central">Done when: 30 contracts in Neo4j, extraction scored against CUAD</text>
 <line x1="340" y1="190" x2="340" y2="200" stroke="#888780" stroke-width="1"/>
 <rect x="40" y="200" width="600" height="50" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
 <text x="60" y="220" font-size="14" font-weight="bold" fill="#3C3489" dominant-baseline="central">4. Graph to tools</text>

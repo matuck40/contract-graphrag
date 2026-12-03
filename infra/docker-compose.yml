@@ -21,6 +21,14 @@ services:
       NUXEO_MONGODB_DBNAME: openarch
     ports:
       - "8080:8080"
+    volumes:
+      # Uploaded files (contract PDFs, embeddings Parquet) are kept under
+      # this folder (in .../nxserver/data/binaries); without a volume they
+      # would be lost whenever the container is re-created, while MongoDB
+      # and OpenSearch would still point to them. The folder is mounted at
+      # this level because it already exists in the image, owned by the
+      # OpenArch user, so the new volume gets the right owner.
+      - openarch-data:/deployments/nxserver/data
 
   # --- MongoDB: document records (metadata, permissions, file references)
   mongodb:
@@ -106,6 +114,7 @@ services:
       - postgres-data:/var/lib/postgresql/data
 
 volumes:
+  openarch-data:
   mongodb-data:
   opensearch-data:
   neo4j-data:

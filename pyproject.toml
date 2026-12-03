@@ -7,7 +7,13 @@ authors = [
     { name = "Matuck" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "httpx>=0.29.0",
+    "liteparse>=2.21.5",
+    "openai>=3.62.2",
+    "pyarrow>=26.0.1",
+    "pydantic-settings>=2.16.3",
+]
 
 [project.scripts]
 contract-graphrag = "contract_graphrag:main"
@@ -15,3 +21,17 @@ contract-graphrag = "contract_graphrag:main"
 [build-system]
 requires = ["uv_build>=0.12.24,<0.13.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Plain `pytest` runs only the fast offline tests; run the others with
+# `pytest -m integration` (the -m given on the command line takes over).
+addopts = "-m 'not integration'"
+markers = [
+    "integration: needs external services (OpenAI API, Docker Compose)",
+]
