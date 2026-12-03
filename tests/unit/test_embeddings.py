@@ -103,6 +103,35 @@ def test_unchanged_chunks_are_not_re_embedded(tmp_path):
     assert [len(c["input"]) for c in fourth.embeddings.calls] == [3]
 
 
+def test_repeated_texts_are_embedded_once(tmp_path):
+    # Two chunks can have the same text (it happens in the real subset):
+    # the API gets it once, and both chunks get the vector.
+    client = fake_client()
+    vectors = embed_texts_cached(
+        ["text 1", "text 2", "text 1"], client=client, model=MODEL, dimensions=1024,
+        cache_path=tmp_path / "cache.json",
+    )
+    assert [c["input"] for c in client.embeddings.calls] == [["text 1", "text 2"]]
+    assert [v[0] for v in vectors] == [1.0, 2.0, 1.0]
+
+
+def test_a_failed_write_keeps_the_old_cache(tmp_path, monkeypatch):
+    # The cache is written to a temporary file that then replaces the old
+    # one. If the program stops while writing (Ctrl-C, crash), the old cache
+    # must still be readable, or every later run would fail.
+    cache = tmp_path / "cache.json"
+    embed_texts_cached(["text 0"], client=fake_client(), model=MODEL, dimensions=1024, cache_path=cache)
+    before = cache.read_text()
+
+    def crash(*args):
+        raise KeyboardInterrupt  # stands in for Ctrl-C during the write
+
+    monkeypatch.setattr("contract_graphrag.ingestion.embeddings.os.replace", crash)
+    with pytest.raises(KeyboardInterrupt):
+        embed_texts_cached(["text 5"], client=fake_client(), model=MODEL, dimensions=1024, cache_path=cache)
+    assert cache.read_text() == before
+
+
 def cosine_similarity(a: list[float], b: list[float]) -> float:
     """How close two vectors point: 1 = same direction, 0 = unrelated.
     The same measure OpenArch's vector search uses to rank chunks."""

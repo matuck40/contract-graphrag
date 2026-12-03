@@ -8,6 +8,7 @@ and for the questions, otherwise their vectors cannot be compared.
 
 import hashlib
 import json
+import os
 from pathlib import Path
 
 from openai import OpenAI
@@ -79,8 +80,12 @@ def embed_texts_cached(
         new_vectors = embed_texts(missing, client, model, dimensions, batch_size)
         for text, vector in zip(missing, new_vectors):
             cache[_cache_key(model, dimensions, text)] = vector
+        # Written to a temporary file first, which then replaces the cache
+        # in one step: a stop halfway (Ctrl-C) never leaves a broken cache.
         cache_path.parent.mkdir(parents=True, exist_ok=True)
-        cache_path.write_text(json.dumps(cache), encoding="utf-8")
+        temporary = cache_path.with_name(cache_path.name + ".tmp")
+        temporary.write_text(json.dumps(cache), encoding="utf-8")
+        os.replace(temporary, cache_path)
 
     # Every text now has a vector in the cache: return them in input order.
     return [cache[k] for k in keys]
