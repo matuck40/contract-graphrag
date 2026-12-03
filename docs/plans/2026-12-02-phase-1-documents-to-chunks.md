@@ -95,16 +95,24 @@ def test_subset_has_the_seven_groups():
   - `split_into_chunks(markdown: str, contract_key: str, max_chars: int = 3000, overlap: int = 300) -> list[Chunk]`
   - `chunk_id(contract_key: str, index: int) -> str` = `str(uuid5(CHUNK_NAMESPACE, f"{contract_key}:{index}"))`, with `CHUNK_NAMESPACE = uuid5(NAMESPACE_URL, "contract-graphrag/chunks")`
 
-- [ ] **Step 1: Write the failing tests** on small inline Markdown strings:
-  - `test_splits_on_sections`: two headings → two chunks, each `section` equals its heading.
+- [x] **Step 1: Write the failing tests** on small inline Markdown strings shaped like the real CUAD output (5 tests):
+  - `test_splits_on_numbered_sections`: preamble chunk with `section=None`, then one chunk per section; the title is glued to the first clause ("1. SPONSORSHIP ON THE WEBCRAWLER HEALTH CHANNEL a) Client will ...").
+  - `test_subclauses_stay_inside_their_section`: "1.1", "1.17." and "a)" do not start sections.
+  - `test_markdown_headings_also_start_sections`: "#" headings (Leju) start sections.
   - `test_long_section_is_capped_with_overlap`: one 7,000-char section → ≥3 chunks, all `len(text) <= 3000`, and the last 300 chars of chunk n appear at the start of chunk n+1.
-  - `test_no_empty_chunks`: blank sections produce no chunk.
-  - `test_ids_are_stable_uuids`: same input twice → same ids; ids parse with `uuid.UUID`; indexes are 0..n-1.
-- [ ] **Step 2: Run them** → FAIL.
-- [ ] **Step 3: Implement.** A section starts at a line matching the pattern chosen at the Task 2 review (default: Markdown heading `^#{1,6}\s` or numbered clause `^\d+(\.\d+)*\.?\s+\S`). Sections longer than `max_chars` are cut with a sliding window of `overlap`, preferring to cut at a paragraph break.
-- [ ] **Step 4: Run them** → PASS.
-- [ ] **Review:** run on `data/interim/vitaminshoppe.md`; show the number of chunks, min/avg/max length, and 3 sample chunks with their `section`.
-- [ ] **Step 5: Commit** `feat(ingestion): section-based chunking with size cap`
+  - `test_ids_are_stable_and_no_chunk_is_empty`: same input twice → same ids; ids parse with `uuid.UUID`; indexes are 0..n-1; no blank chunk; another `contract_key` gives other ids.
+- [x] **Step 2: Run them** → FAIL.
+- [x] **Step 3: Implement.** A section starts at a "#" heading or at a numbered line with an upper-case title (`N. TITLE`, the title ending at the first word with a lower-case letter). Sections longer than `max_chars` are cut with a sliding window of `overlap`, preferring to cut at a paragraph break.
+- [x] **Step 4: Run them** → PASS.
+- [x] **Review:** `scripts/preview_chunks.py CONTRACT [--show N]` runs parse → clean → chunking on one contract and prints the chunk table. Vitamin Shoppe: 30 chunks, min 100 / avg 1,872 / max 2,980 characters.
+- [x] **Step 5 (added after the review): Attachments start sections.** A line with EXHIBIT / SCHEDULE / ANNEX / APPENDIX / ATTACHMENT plus an identifier ("EXHIBIT B", "Schedule C-1") starts a section titled e.g. `EXHIBIT B`. SEC filing labels ("Exhibit 10.26", "Exhibit 28 (h) ...") and mentions inside a sentence ("Exhibit A as amended ...") are excluded. Checked on all 30 contracts: 621 chunks, none over 3,000 characters, none empty, no duplicate ids. In Vitamin Shoppe, "16. GENERAL" went from 8 chunks to 2.
+  Known limitations, found by Claude Code while reviewing the chunk output on all 30 contracts, accepted for now:
+  - Vitamin Shoppe sections 4 and 12 are not detected (unusual title shapes) and stay inside the previous section.
+  - The title of Vitamin Shoppe section 14 is cut mid-sentence ("14. LIMITATION OF LIABILITY EXCEPT UNDER SECTIONS").
+  - "EXHIBIT C" appears twice in a row in the Vitamin Shoppe PDF, which gives a 100-character chunk.
+  - One Cardlytics file gets the title "SCHEDULE TO" from its own header line.
+- [x] **Step 6: Save the chunks.** `preview_chunks.py --save` writes each contract's chunks to `data/interim/chunks/<contract>.json` (id, index, section, text), so they can be read and reviewed without re-running the pipeline. `--all --save` on the 30 contracts: 30 files, 621 chunks.
+- [x] **Step 7: Commit** `feat(ingestion): section-based chunking with size cap`
 
 ### Task 4: Configuration and embeddings
 
@@ -146,7 +154,8 @@ def test_subset_has_the_seven_groups():
 - [ ] **Step 4: Implement** with an explicit pyarrow schema: `vector` as `list<float64>`; `location` as a nullable struct `{text: struct{page: int32, paragraph: int32}}` written as all nulls (present because OpenArch's reader expects the column).
 - [ ] **Step 5: Run them** → PASS.
 - [ ] **Review:** open the file with pandas and show `df.head()` and `df.dtypes`.
-- [ ] **Step 6: Commit** `feat(ingestion): write embeddings Parquet in the OpenArch schema`
+- [ ] **Step 6 (requested at the Task 3 review): Chunk viewer.** A script writes a local HTML page (in `data/interim/`, not versioned) listing the contracts and, for each one, its chunks as cards with section title, size and full text, the overlap with the previous chunk highlighted. It reads the saved chunks, so it does not re-run the pipeline.
+- [ ] **Step 7: Commit** `feat(ingestion): write embeddings Parquet in the OpenArch schema`
 
 ### Task 6: OpenArch client
 
