@@ -26,6 +26,7 @@ it to the "_e_openai1024" child -> OpenArch copies each chunk into the
 OpenSearch index in the background -> wait_for_indexing -> vector_search.
 """
 
+import hashlib
 import json
 from pathlib import Path
 from urllib.parse import quote
@@ -37,6 +38,27 @@ from contract_graphrag.ingestion.parquet import EMBEDDING_TYPE, EMBEDDINGS_DOC_N
 
 # The root folder of the repository: everything is created under it.
 ROOT_ID = "00000000-0000-0000-0000-000000000000"
+
+# OpenArch cuts document names longer than this. A cut name no longer matches
+# the full name we look it up by, so every run would create a new document.
+MAX_NAME_LENGTH = 100
+
+
+def document_name(name: str) -> str:
+    """The name to give OpenArch: `name` itself if it fits, else a shorter one.
+
+    A long name keeps its beginning (readable) and its extension, with 8
+    characters of the full name's hash in between, so the result is the same
+    on every run and two long names never end up the same.
+    """
+    if len(name) <= MAX_NAME_LENGTH:
+        return name
+    stem, dot, extension = name.rpartition(".")
+    if not dot:  # no extension
+        stem, extension = name, ""
+    digest = hashlib.sha256(name.encode("utf-8")).hexdigest()[:8]
+    ending = f"-{digest}{dot}{extension}"
+    return stem[: MAX_NAME_LENGTH - len(ending)] + ending
 
 
 class OpenArchError(RuntimeError):

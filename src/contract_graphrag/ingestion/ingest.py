@@ -5,10 +5,14 @@ This module chains every stage built so far, for one contract at a time:
     subset -> parse -> clean -> chunking -> embeddings -> parquet -> openarch
 
 Run it from the repository root (needs Docker Compose and OPENAI_API_KEY):
+    uv run python -m contract_graphrag.ingestion.ingest              # all 30
     uv run python -m contract_graphrag.ingestion.ingest --only VITAMIN
+Running it again is safe: documents are updated in place, chunks replaced,
+and unchanged chunk texts are not sent to OpenAI again (embedding cache).
 """
 
 import argparse
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,14 +22,15 @@ from openai import OpenAI
 from contract_graphrag.config import Settings, get_settings
 from contract_graphrag.ingestion.chunking import split_into_chunks
 from contract_graphrag.ingestion.clean import clean_markdown
-from contract_graphrag.ingestion.embeddings import embed_texts
+from contract_graphrag.ingestion.embeddings import embed_texts_cached
 from contract_graphrag.ingestion.parquet import write_embeddings_parquet
 from contract_graphrag.ingestion.parse import parse_pdf
 from contract_graphrag.ingestion.subset import select_subset
-from contract_graphrag.openarch import ROOT_ID, OpenArchClient
+from contract_graphrag.openarch import ROOT_ID, OpenArchClient, document_name
 
 CUAD_DIR = Path("data/raw/CUAD_v1")
 PARQUET_DIR = Path("data/interim/parquet")
+EMBEDDING_CACHE = Path("data/interim/embedding_cache.json")  # text hash -> vector
 CONTRACTS_FOLDER = "contracts"  # folder under the OpenArch root
 
 
@@ -35,6 +40,7 @@ class IngestResult:
 
     doc_id: str  # the contract's document id (filter searches with it)
     n_chunks: int
+    n_chars: int = 0  # total characters embedded (for the cost estimate)
 
 
 def ingest_contract(
@@ -60,12 +66,14 @@ def ingest_contract(
     # 1. Our side: text, cleaned, cut into chunks.
     chunks = split_into_chunks(clean_markdown(parse_pdf(pdf_path)), contract_key=contract_key)
 
-    # 2. One vector per chunk, from OpenAI (the only paid step).
-    vectors = embed_texts(
+    # 2. One vector per chunk, from OpenAI (the only paid step); texts
+    #    already embedded in an earlier run come from the local cache.
+    vectors = embed_texts_cached(
         [c.text for c in chunks],
         client=openai_client,
         model=settings.embedding_model,
         dimensions=settings.embedding_dimensions,
+        cache_path=EMBEDDING_CACHE,
     )
 
     # 3. The Parquet, written locally (kept in data/interim for review).
@@ -73,7 +81,9 @@ def ingest_contract(
 
     # 4-6. OpenArch, all together: the contract document with its PDF, the
     # right to have embeddings, then the Parquet attached to it.
-    doc_id = oa.get_or_create(folder_id, "SysFile", pdf_path.name)
+    # document_name: OpenArch cuts names over 100 characters, so a long file
+    # name is shortened the same way on every run (or reruns would duplicate).
+    doc_id = oa.get_or_create(folder_id, "SysFile", document_name(pdf_path.name))
     oa.set_file(doc_id, oa.upload(pdf_path, "application/pdf"))
     oa.add_mixin(doc_id, "SysHasEmbeddings")
     oa.put_embeddings(doc_id, oa.upload(parquet, "application/x-parquet"))
@@ -88,7 +98,31 @@ def ingest_contract(
         raise RuntimeError(
             f"{pdf_path.name}: sent {len(chunks)} chunks but OpenArch indexed {indexed}"
         )
-    return IngestResult(doc_id=doc_id, n_chunks=len(chunks))
+    return IngestResult(doc_id=doc_id, n_chunks=len(chunks), n_chars=sum(len(c.text) for c in chunks))
+
+
+def ingest_all(
+    pdfs: list[Path], oa: OpenArchClient, openai_client: OpenAI, settings: Settings
+) -> tuple[list[IngestResult], list[tuple[Path, str]]]:
+    """Ingest every PDF; a failing contract is reported and the rest go on.
+
+    Returns the results of the contracts that went in, and (pdf, error)
+    for those that failed.
+    """
+    folder_id = oa.get_or_create(ROOT_ID, "SysFolder", CONTRACTS_FOLDER)
+    results: list[IngestResult] = []
+    failures: list[tuple[Path, str]] = []
+    for pdf in pdfs:
+        start = time.perf_counter()
+        try:
+            result = ingest_contract(pdf, folder_id, oa, openai_client, settings)
+        except Exception as error:  # any failure: note it, keep going
+            failures.append((pdf, f"{type(error).__name__}: {error}"))
+            print(f"FAILED       {time.perf_counter() - start:5.1f}s  {pdf.name}: {error}")
+            continue
+        results.append(result)
+        print(f"{result.n_chunks:>4} chunks  {time.perf_counter() - start:5.1f}s  {pdf.name}")
+    return results, failures
 
 
 def main() -> None:
@@ -107,13 +141,19 @@ def main() -> None:
     settings = get_settings()
     oa = OpenArchClient.from_settings(settings)
     openai_client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
-    folder_id = oa.get_or_create(ROOT_ID, "SysFolder", CONTRACTS_FOLDER)
 
-    # One line per contract: chunks, seconds, name.
-    for pdf in pdfs:
-        start = time.perf_counter()
-        result = ingest_contract(pdf, folder_id, oa, openai_client, settings)
-        print(f"{result.n_chunks:>4} chunks  {time.perf_counter() - start:5.1f}s  {pdf.name}")
+    results, failures = ingest_all(pdfs, oa, openai_client, settings)
+
+    # Totals. Cost estimate: about 4 characters per token, US$ 0.02 per
+    # million tokens (text-embedding-3-small); cached texts cost nothing,
+    # so this is the cost of a run with an empty cache.
+    chars = sum(r.n_chars for r in results)
+    print(f"\n{len(results)} contracts, {sum(r.n_chunks for r in results)} chunks, "
+          f"{len(failures)} failed; full-run cost about US$ {chars / 4 / 1e6 * 0.02:.4f}")
+    for pdf, error in failures:
+        print(f"  FAILED {pdf.name}: {error}")
+    # Exit code 1 tells a script or CI that something went wrong.
+    sys.exit(1 if failures else 0)
 
 
 if __name__ == "__main__":

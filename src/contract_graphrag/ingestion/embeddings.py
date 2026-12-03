@@ -6,6 +6,10 @@ in OpenArch compares. The same model and size must be used for the chunks
 and for the questions, otherwise their vectors cannot be compared.
 """
 
+import hashlib
+import json
+from pathlib import Path
+
 from openai import OpenAI
 
 
@@ -38,3 +42,45 @@ def embed_texts(
                 )
             vectors.append(item.embedding)
     return vectors
+
+
+def _cache_key(model: str, dimensions: int, text: str) -> str:
+    """A short fingerprint of (model, size, text): same inputs, same key.
+
+    The model and size are part of the key, so changing either never reuses
+    an old vector. The text (not the chunk id) is the key because chunk ids
+    are positional: a chunk added early shifts every later id, while the
+    texts, and so their vectors, stay the same.
+    """
+    return hashlib.sha256(f"{model}|{dimensions}|{text}".encode("utf-8")).hexdigest()
+
+
+def embed_texts_cached(
+    texts: list[str],
+    client: OpenAI,
+    model: str,
+    dimensions: int,
+    cache_path: Path,
+    batch_size: int = 100,
+) -> list[list[float]]:
+    """Like embed_texts, but only texts never embedded before go to the API.
+
+    Vectors are kept in a JSON file (key -> vector). Re-running ingestion on
+    unchanged contracts then makes no API call; a changed chunk costs one.
+    """
+    cache: dict[str, list[float]] = {}
+    if cache_path.exists():
+        cache = json.loads(cache_path.read_text(encoding="utf-8"))
+
+    keys = [_cache_key(model, dimensions, t) for t in texts]
+    # Texts missing from the cache, each once even if repeated.
+    missing = list(dict.fromkeys(t for t, k in zip(texts, keys) if k not in cache))
+    if missing:
+        new_vectors = embed_texts(missing, client, model, dimensions, batch_size)
+        for text, vector in zip(missing, new_vectors):
+            cache[_cache_key(model, dimensions, text)] = vector
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(json.dumps(cache), encoding="utf-8")
+
+    # Every text now has a vector in the cache: return them in input order.
+    return [cache[k] for k in keys]

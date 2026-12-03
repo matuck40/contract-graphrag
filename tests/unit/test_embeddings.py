@@ -13,7 +13,7 @@ from openai import OpenAI
 from pydantic import ValidationError
 
 from contract_graphrag.config import get_settings
-from contract_graphrag.ingestion.embeddings import embed_texts
+from contract_graphrag.ingestion.embeddings import embed_texts, embed_texts_cached
 
 MODEL = "text-embedding-3-small"
 
@@ -72,6 +72,35 @@ def test_wrong_size_raises():
 
     with pytest.raises(ValueError, match="1536"):
         embed_texts(["text 0"], client=client, model=MODEL, dimensions=1024)
+
+
+
+def test_unchanged_chunks_are_not_re_embedded(tmp_path):
+    # The cache keeps one vector per (model, dimensions, text): a second run
+    # over the same texts must not call the API at all.
+    cache = tmp_path / "embedding_cache.json"
+    texts = [f"text {i}" for i in range(3)]
+
+    first = fake_client()
+    vectors = embed_texts_cached(texts, client=first, model=MODEL, dimensions=1024, cache_path=cache)
+    assert [len(c["input"]) for c in first.embeddings.calls] == [3]
+
+    second = fake_client()
+    again = embed_texts_cached(texts, client=second, model=MODEL, dimensions=1024, cache_path=cache)
+    assert second.embeddings.calls == []  # everything came from the cache
+    assert again == vectors
+
+    # One text changed: only that one is sent, and the order is kept.
+    third = fake_client()
+    changed = ["text 0", "text 7", "text 2"]
+    result = embed_texts_cached(changed, client=third, model=MODEL, dimensions=1024, cache_path=cache)
+    assert [c["input"] for c in third.embeddings.calls] == [["text 7"]]
+    assert [v[0] for v in result] == [0.0, 7.0, 2.0]
+
+    # Another model never reuses these vectors.
+    fourth = fake_client()
+    embed_texts_cached(texts, client=fourth, model="another-model", dimensions=1024, cache_path=cache)
+    assert [len(c["input"]) for c in fourth.embeddings.calls] == [3]
 
 
 def cosine_similarity(a: list[float], b: list[float]) -> float:

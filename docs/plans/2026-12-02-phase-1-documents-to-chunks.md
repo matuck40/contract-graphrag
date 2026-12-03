@@ -26,6 +26,8 @@
   - Indexed chunks are keyed by id across ALL documents (found at the Task 6 review): a second document with the same chunk ids takes them over, silently, and deleting it removes them from the index. Chunk ids must therefore be unique across contracts: `contract_key` is the PDF file name, unique in the subset; tests use a random key per run.
   - Uploaded files (PDF, Parquet) are stored inside the `openarch-app` container (`/deployments/nxserver/data/nxserver/data/binaries`, named by the SHA-256 of their content), first with no volume (they survived a restart but not a re-created container, while MongoDB and OpenSearch kept pointing to them). Fixed at the Task 6 review: volume `openarch-data` on `/deployments/nxserver/data` (mounted at that level because the folder exists in the image owned by the OpenArch user; a volume on the deeper `binaries` folder was owned by root and uploads failed with 500). Checked: a PDF survives `up --force-recreate`.
   - Lookups by path (`GET /api/documents/path/...`) see a new document at once; HXQL queries (`POST /api/query`) only after indexing. `find_child` uses the path.
+  - Document names are cut at 100 characters (found at the Task 8 review, not in the source): one subset file name has 105, so the lookup by full name missed and every rerun created a new document (with a numeric suffix), which took the chunks over. Fixed with `document_name()` in `openarch.py`: a long name keeps its beginning and extension plus 8 characters of its hash, the same on every run.
+  - HXQL queries (`POST /api/query`) return 10 documents unless the body has `"limit"`; `totalCount` gives the full number.
 - Vector search endpoint: `POST /api/query/embeddings` with `{"vector": [...], "embeddingType": "openai1024", "query": "<HXQL>", "limit": k}`; results in `embeddings[]` with `sysembed_id`, `sysembed_docId`, `sysembed_text`, `sysembed_score`.
 - All OpenArch requests: Basic auth and header `HXCS-REPOSITORY: default`. Root folder id `00000000-0000-0000-0000-000000000000`.
 
@@ -225,15 +227,15 @@ def test_subset_has_the_seven_groups():
 - Test: `tests/integration/test_ingest.py`
 
 **Interfaces:**
-- Produces: `ingest_all(pdfs: list[Path], oa, openai_client, settings) -> list[IngestResult]`; the CLI without `--only` ingests the subset and prints one line per contract plus totals.
+- Produces: `ingest_all(pdfs: list[Path], oa, openai_client, settings) -> tuple[list[IngestResult], list[tuple[Path, str]]]` (results, and (pdf, error) for the failures, so `main` can print them and set the exit code); the CLI without `--only` ingests the subset and prints one line per contract plus totals.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_rerun_is_idempotent`: ingest Vitamin Shoppe twice → same `doc_id`, one document with that name under the folder, same indexed count.
   - `test_doc_filter_isolates_contracts`: ingest Vitamin Shoppe and one Cardlytics contract; a search filtered by each `doc_id` returns only hits with that `doc_id` (Review Focus 4).
   - `test_unchanged_chunks_are_not_re_embedded` (added at the Task 6 review): with a fake OpenAI client, embed the same texts twice → the second run makes no API call; change one text → only that text is sent.
-- [ ] **Step 1b (added at the Task 6 review): Embedding cache.** Store vectors in `data/interim/` keyed by a hash of the chunk text plus model and dimensions (so a model change never reuses old vectors). Only new or changed texts go to OpenAI. The key is the text, not the chunk id, because ids are positional: a chunk added early shifts every later id while their texts stay the same. OpenArch still receives the whole Parquet of a contract (it cannot update one chunk), so the saving is on OpenAI calls only.
-- [ ] **Step 2: Run them** → FAIL where behavior is missing.
-- [ ] **Step 3: Implement** `ingest_all`; a failure on one contract is reported and the loop continues; exit code 1 if any failed.
-- [ ] **Step 4: Run them** → PASS.
-- [ ] **Review:** run the full CLI; show the per-contract table (chunks, seconds) and the total cost estimate (tokens × US$ 0.02 / 1M).
+- [x] **Step 1b (added at the Task 6 review): Embedding cache.** Store vectors in `data/interim/` keyed by a hash of the chunk text plus model and dimensions (so a model change never reuses old vectors). Only new or changed texts go to OpenAI. The key is the text, not the chunk id, because ids are positional: a chunk added early shifts every later id while their texts stay the same. OpenArch still receives the whole Parquet of a contract (it cannot update one chunk), so the saving is on OpenAI calls only.
+- [x] **Step 2: Run them** → FAIL where behavior is missing.
+- [x] **Step 3: Implement** `ingest_all`; a failure on one contract is reported and the loop continues; exit code 1 if any failed.
+- [x] **Step 4: Run them** → PASS.
+- [x] **Review:** run the full CLI; show the per-contract table (chunks, seconds) and the total cost estimate (tokens × US$ 0.02 / 1M). Done: 30 contracts, 621 chunks, 0 failed, about 2 s per contract, full-run cost about US$ 0.006 (620 distinct texts in the cache: two chunks share a text). A second run made no OpenAI call (cache file unchanged) and took about 0.9 s per contract, but it found 32 documents: one contract duplicated by the 100-character name cut (see the OpenArch rules) and a leftover from a manual test. Fixed with `document_name()`, `test_rerun_is_idempotent` now also runs on that long-name contract; the `contracts` folder was deleted and rebuilt, and two runs in a row both gave 30 documents, no repeated name, 621 chunks. OpenSearch Dashboards shows 621 hits in `nuxeo_embeddings` (screenshot in the README, `docs/images/opensearch-all-chunks.png`).
 - [ ] **Step 5: Commit** `feat: ingest the full subset`; open the PR `phase/1-documents-to-chunks` → `main`.

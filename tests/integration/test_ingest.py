@@ -20,7 +20,7 @@ from pydantic import ValidationError
 from contract_graphrag.config import get_settings
 from contract_graphrag.ingestion.ingest import ingest_contract
 from contract_graphrag.ingestion.subset import select_subset
-from contract_graphrag.openarch import ROOT_ID, OpenArchClient
+from contract_graphrag.openarch import ROOT_ID, OpenArchClient, document_name
 from contract_graphrag.retrieval.search import search_chunks
 
 pytestmark = pytest.mark.integration
@@ -70,3 +70,55 @@ def test_vitamin_shoppe_end_to_end(settings):
     assert len(hits) == 5
     assert all(h.doc_id == result.doc_id for h in hits)
     assert any("Excite" in h.text for h in hits)
+
+
+def _pdf(name_part: str) -> Path:
+    """The one subset PDF whose file name contains name_part."""
+    [pdf] = [p for p in select_subset(CUAD_DIR) if name_part in p.name]
+    return pdf
+
+
+def _all_hits(oa, doc_id: str) -> list[dict]:
+    """Every chunk OpenArch has for this document (vector does not matter)."""
+    probe = [0.0] * 1023 + [1.0]
+    return oa.vector_search(probe, limit=500, doc_id=doc_id)
+
+
+# A short name, and a 105-character one: OpenArch cuts names at 100, which
+# once made every rerun of that contract create a new document.
+@pytest.mark.parametrize("name_part", ["VITAMINSHOPPE", "SECONDAMENDMENT"])
+def test_rerun_is_idempotent(settings, name_part):
+    # Ingesting the same contract twice must update it in place: same
+    # document, one document with that name, same number of chunks.
+    oa = OpenArchClient.from_settings(settings)
+    openai_client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
+    folder_id = oa.get_or_create(ROOT_ID, "SysFolder", "contracts")
+    pdf = _pdf(name_part)
+
+    first = ingest_contract(pdf, folder_id, oa, openai_client, settings)
+    second = ingest_contract(pdf, folder_id, oa, openai_client, settings)
+
+    assert second.doc_id == first.doc_id
+    assert second.n_chunks == first.n_chunks
+    assert len(_all_hits(oa, second.doc_id)) == second.n_chunks
+    oa.wait_for_indexing()
+    same_name = oa._call("POST", "/api/query", json={
+        "query": f"SELECT * FROM SysContent WHERE sys_parentId = '{folder_id}' AND sys_name = '{document_name(pdf.name)}'"
+    }).json()["documents"]
+    assert len(same_name) == 1
+
+
+def test_doc_filter_isolates_contracts(settings):
+    # With two contracts in the index, a search filtered by one contract
+    # returns only that contract's chunks (Review Focus 4).
+    oa = OpenArchClient.from_settings(settings)
+    openai_client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
+    folder_id = oa.get_or_create(ROOT_ID, "SysFolder", "contracts")
+
+    vitamin = ingest_contract(_pdf("VITAMINSHOPPE"), folder_id, oa, openai_client, settings)
+    cardlytics = ingest_contract(_pdf("Maintenance Agreement4"), folder_id, oa, openai_client, settings)
+
+    for result in (vitamin, cardlytics):
+        hits = _all_hits(oa, result.doc_id)
+        assert len(hits) == result.n_chunks
+        assert {h["sysembed_docId"] for h in hits} == {result.doc_id}
