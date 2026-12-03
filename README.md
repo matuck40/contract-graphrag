@@ -26,5 +26,22 @@ highlighted:
 
 ![Chunk viewer: overlap between two chunks](docs/images/chunk-viewer-overlap.png)
 
+## Ingesting the contracts
+
+With Docker Compose running (`infra/`) and the keys in `.env` (see
+`.env.example`), one command sends the 30 contracts to OpenArch: each PDF,
+its chunks and their OpenAI embeddings, ready for vector search.
+
+```bash
+uv run python -m contract_graphrag.ingestion.ingest              # all 30
+uv run python -m contract_graphrag.ingestion.ingest --only VITAMIN
+```
+
+Running it again is safe: documents are updated in place, and chunk texts
+already embedded are not sent to OpenAI again. After a run, OpenSearch
+Dashboards (http://localhost:5601) shows the 621 chunks in the index:
+
+![OpenSearch Dashboards: the 621 chunks of the 30 contracts](docs/images/opensearch-all-chunks.png)
+
 Contract text from [CUAD v1](https://www.atticusprojectai.org/cuad) (The Atticus
 Project), licensed under CC BY 4.0.
