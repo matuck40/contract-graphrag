@@ -20,7 +20,7 @@ from pathlib import Path
 from openai import OpenAI
 
 from contract_graphrag.config import Settings, get_settings
-from contract_graphrag.ingestion.chunking import split_into_chunks
+from contract_graphrag.ingestion.chunking import Chunk, split_into_chunks
 from contract_graphrag.ingestion.clean import clean_markdown
 from contract_graphrag.ingestion.embeddings import embed_texts_cached
 from contract_graphrag.ingestion.parquet import write_embeddings_parquet
@@ -53,11 +53,13 @@ def ingest_contract(
     """Put one contract in OpenArch with its chunks, ready to be searched.
 
     Our side runs first (parse, chunks, OpenAI, Parquet), OpenArch only at
-    the end: if anything on our side fails, OpenArch is left untouched,
-    never with a contract that has a PDF but no chunks.
+    the end: if anything on our side fails, OpenArch is left untouched. A
+    failure in the OpenArch steps themselves can still leave a contract with
+    its PDF but without (new) chunks; the check at the end reports it, and
+    running again fixes it.
     Running it again updates the same document and replaces its chunks.
-    Raises RuntimeError if OpenArch indexed a different number of chunks
-    than were sent (an unreadable Parquet is indexed as zero rows, silently).
+    Raises RuntimeError if the contract gives no chunks, or if OpenArch's
+    index does not hold exactly the chunks sent (see check_indexed).
     """
     # The PDF file name is both the document name in OpenArch and the key of
     # the chunk ids; it must be unique, since chunk ids are global in OpenArch.
@@ -65,6 +67,9 @@ def ingest_contract(
 
     # 1. Our side: text, cleaned, cut into chunks.
     chunks = split_into_chunks(clean_markdown(parse_pdf(pdf_path)), contract_key=contract_key)
+    if not chunks:
+        # Would go in as a contract with a PDF and nothing to search.
+        raise RuntimeError(f"{pdf_path.name}: no text left after cleaning, no chunks")
 
     # 2. One vector per chunk, from OpenAI (the only paid step); texts
     #    already embedded in an earlier run come from the local cache.
@@ -88,17 +93,30 @@ def ingest_contract(
     oa.add_mixin(doc_id, "SysHasEmbeddings")
     oa.put_embeddings(doc_id, oa.upload(parquet, "application/x-parquet"))
 
-    # 7-8. Wait for OpenArch to index the Parquet, then count what it
-    # indexed. Asking for more hits than chunks also catches leftovers.
-    # Any non-zero vector works here: only the number of hits matters.
-    oa.wait_for_indexing()
-    probe = [0.0] * (settings.embedding_dimensions - 1) + [1.0]
-    indexed = len(oa.vector_search(probe, limit=len(chunks) + 10, doc_id=doc_id))
-    if indexed != len(chunks):
-        raise RuntimeError(
-            f"{pdf_path.name}: sent {len(chunks)} chunks but OpenArch indexed {indexed}"
-        )
+    # 7-8. Wait for OpenArch to index the Parquet, then check what it holds.
+    check_indexed(oa, doc_id, chunks, settings.embedding_dimensions)
     return IngestResult(doc_id=doc_id, n_chunks=len(chunks), n_chars=sum(len(c.text) for c in chunks))
+
+
+def check_indexed(oa: OpenArchClient, doc_id: str, chunks: list[Chunk], dimensions: int) -> None:
+    """Raise RuntimeError unless OpenArch's index holds exactly these chunks.
+
+    OpenArch returns no error for a Parquet it cannot read: it indexes zero
+    rows, or, on a rerun, leaves the previous run's chunks in place. Those
+    have the same ids and often the same count (ids are positional), so the
+    count alone is not enough: each chunk's text is compared too.
+    """
+    if not oa.wait_for_indexing():
+        raise RuntimeError(f"{doc_id}: OpenArch indexing did not finish in time")
+    # Any non-zero vector works: every chunk of the document is asked for,
+    # plus 10, so leftovers from an earlier, longer version show up too.
+    probe = [0.0] * (dimensions - 1) + [1.0]
+    hits = oa.vector_search(probe, limit=len(chunks) + 10, doc_id=doc_id)
+    if len(hits) != len(chunks):
+        raise RuntimeError(f"{doc_id}: sent {len(chunks)} chunks but OpenArch indexed {len(hits)}")
+    indexed = {h["sysembed_id"]: h["sysembed_text"] for h in hits}
+    if indexed != {c.id: c.text for c in chunks}:
+        raise RuntimeError(f"{doc_id}: the index still has the previous chunks, not the ones sent")
 
 
 def ingest_all(
