@@ -24,6 +24,9 @@ The full design is in [docs/spec.md](docs/spec.md).
 | 5. Tools to answers | Agent, conversation memory, `POST /ask` | Planned |
 | 6. Answers to evidence | Golden set, plain RAG baseline, evaluation | Planned |
 | 7. Delivery | Docker image, CI, local Kubernetes | Planned |
+| 8. Presentation | Results table, final README | Planned |
+
+![Development phases](docs/phases.svg)
 
 ## How phase 1 works
 
