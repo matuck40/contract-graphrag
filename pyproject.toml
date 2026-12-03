@@ -9,6 +9,8 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "liteparse>=2.21.5",
+    "openai>=3.62.2",
+    "pydantic-settings>=2.16.3",
 ]
 
 [project.scripts]

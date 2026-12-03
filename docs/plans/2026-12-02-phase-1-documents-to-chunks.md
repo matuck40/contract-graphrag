@@ -125,16 +125,17 @@ def test_subset_has_the_seven_groups():
   - `class Settings(BaseSettings)`: `openarch_url: str`, `openarch_user: str`, `openarch_password: SecretStr`, `openai_api_key: SecretStr`, `embedding_model: str = "text-embedding-3-small"`, `embedding_dimensions: int = 1024`; reads `.env`. `get_settings() -> Settings` (cached).
   - `embed_texts(texts: list[str], client: OpenAI, model: str, dimensions: int, batch_size: int = 100) -> list[list[float]]`
 
-- [ ] **Step 1: Setup.** `uv add openai pydantic-settings`.
-- [ ] **Step 2: Write the failing tests** with a fake client object exposing `embeddings.create(...)` (no network, no key):
+- [x] **Step 1: Setup.** `uv add openai pydantic-settings`.
+- [x] **Step 2: Write the failing tests** with a fake client object exposing `embeddings.create(...)` (no network, no key):
   - `test_batches_and_keeps_order`: 250 texts → 3 calls; output order equals input order.
-  - `test_passes_dimensions`: every call received `dimensions=1024` and the model name.
+  - `test_passes_model_and_dimensions`: every call received `dimensions=1024` and the model name.
   - `test_wrong_size_raises`: fake returns 1536-long vectors → `ValueError`.
-- [ ] **Step 3: Run them** → FAIL.
-- [ ] **Step 4: Implement** both files.
-- [ ] **Step 5: Run them** → PASS.
-- [ ] **Review:** explain what `dimensions` does and why query and chunks must use the same model. No real API call yet.
-- [ ] **Step 6: Commit** `feat(ingestion): settings and OpenAI embeddings`
+- [x] **Step 3: Run them** → FAIL.
+- [x] **Step 4: Implement** both files.
+- [x] **Step 5: Run them** → PASS.
+- [x] **Review:** explain what `dimensions` does and why query and chunks must use the same model. No real API call yet: the chunks are embedded for real in Task 7. `get_settings()` checked on the real `.env` (secrets print as `**********`, `EMBEDDING_DIMENSIONS` read as an int).
+- [x] **Step 6 (added after the review): `.env.example`.** Template with every variable name and only public defaults, no secrets, so a fresh clone knows which values to fill in.
+- [x] **Step 7: Commit** `feat(ingestion): settings and OpenAI embeddings`
 
 ### Task 5: Chunks to Parquet
 
