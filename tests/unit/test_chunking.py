@@ -46,6 +46,18 @@ def test_subclauses_stay_inside_their_section():
     assert chunks[0].section == "1. TERM"
 
 
+def test_title_stops_at_the_first_subclause_number():
+    # Real CUAD shapes: the first sub-clause follows the section title on the
+    # same line, also in upper case. The title must not swallow it.
+    text = (
+        "16. MISCELLANEOUS 16.1 GOVERNING LAW. This Agreement shall be governed by the laws.\n"
+        "\n"
+        "9. DISCLAIMER OF WARRANTY 9.1. DISCLAIMER OF WARRANTIES. EXCEPT AS SET FORTH HEREIN\n"
+    )
+    chunks = split_into_chunks(text, contract_key="test")
+    assert [c.section for c in chunks] == ["16. MISCELLANEOUS", "9. DISCLAIMER OF WARRANTY"]
+
+
 def test_markdown_headings_also_start_sections():
     # Some contracts (Leju) come out of LiteParse with "#" headings.
     text = (

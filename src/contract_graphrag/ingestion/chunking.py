@@ -20,7 +20,9 @@ _MARKDOWN_HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$")
 # "1. SPONSORSHIP ON THE WEBCRAWLER HEALTH CHANNEL a) Client will ..." it is
 # "SPONSORSHIP ON THE WEBCRAWLER HEALTH CHANNEL". Sub-clauses such as "1.1"
 # or "1.17." do not match: after the first number comes a digit, not a space.
-_UPPER_WORD = r"[A-Z0-9][^\sa-z]*(?=\s|$)"
+# The title also ends before a sub-clause number on the same line, so in
+# "16. MISCELLANEOUS 16.1 GOVERNING LAW." it is "MISCELLANEOUS".
+_UPPER_WORD = r"(?!\d+\.\d)[A-Z0-9][^\sa-z]*(?=\s|$)"
 _NUMBERED_HEADING = re.compile(rf"^(\d+)\.\s+({_UPPER_WORD}(?:\s+{_UPPER_WORD})*)")
 
 # An attachment at the end of a contract: "EXHIBIT B", "# SCHEDULE A",
