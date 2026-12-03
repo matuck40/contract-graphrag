@@ -211,12 +211,12 @@ def test_subset_has_the_seven_groups():
   - `search_chunks(query: str, k: int = 5, doc_id: str | None = None, *, oa: OpenArchClient, openai_client: OpenAI, settings: Settings) -> list[ChunkHit]`
   - CLI: `uv run python -m contract_graphrag.ingestion.ingest [--only SUBSTRING]` (folder `contracts` under root)
 
-- [ ] **Step 1: Write the failing test** `test_vitamin_shoppe_end_to_end`: ingest the Vitamin Shoppe PDF → `n_chunks > 0`; a filtered search for all chunks (`k = n_chunks`) returns exactly `n_chunks` hits (Review Focus 1); `search_chunks("Who sponsors the Vitamin Shoppe area?", k=5, doc_id=...)` returns 5 hits from that `doc_id` and at least one contains "Excite".
-- [ ] **Step 2: Run it** → FAIL.
-- [ ] **Step 3: Implement** `ingest_contract` as: get-or-create contract → upload PDF + `set_file` → `add_mixin` → parse → chunk → embed → Parquet in `data/interim/` → upload + `put_embeddings` → `wait_for_indexing` → count check (raise `RuntimeError` naming the contract if the indexed count differs). Implement `search_chunks` by embedding the query with the same settings and calling `vector_search`.
-- [ ] **Step 4: Run it** → PASS.
-- [ ] **Review:** run the CLI with `--only VITAMIN`, then ask 2 sample questions through `search_chunks` and read the hits. This is the phase-1 "done when".
-- [ ] **Step 5: Commit** `feat: ingest a contract and search its chunks`
+- [x] **Step 1: Write the failing test** `test_vitamin_shoppe_end_to_end`: ingest the Vitamin Shoppe PDF → `n_chunks > 0`; a filtered search for all chunks (`k = n_chunks`) returns exactly `n_chunks` hits (Review Focus 1); `search_chunks("Who sponsors the Vitamin Shoppe area?", k=5, doc_id=...)` returns 5 hits from that `doc_id` and at least one contains "Excite".
+- [x] **Step 2: Run it** → FAIL.
+- [x] **Step 3: Implement** `ingest_contract` as: parse → chunk → embed → Parquet in `data/interim/` → get-or-create contract → upload PDF + `set_file` → `add_mixin` → upload + `put_embeddings` → `wait_for_indexing` → count check (raise `RuntimeError` naming the contract if the indexed count differs). Implement `search_chunks` by embedding the query with the same settings and calling `vector_search`. Order changed at the review: our side first, OpenArch only at the end, so a failure in parsing or OpenAI never leaves a contract with a PDF but no chunks. The count check is a vector search filtered by `doc_id` with `limit = chunks + 10` (OpenArch has no count call); the filter is what makes it a per-contract count.
+- [x] **Step 4: Run it** → PASS.
+- [x] **Review:** run the CLI with `--only VITAMIN`, then ask 2 sample questions through `search_chunks` and read the hits. This is the phase-1 "done when". Done: `--only VITAMIN` → 30 chunks in 2.4 s; the index holds exactly 30 (no leftovers after re-ingesting). "How can the agreement be terminated?" → "9. TERM AND TERMINATION" first. "Who sponsors the Vitamin Shoppe area?" → the preamble naming Excite is second, after the Exhibit D list of competitors: vector search finds what is similar, not always what answers; to be measured in the evaluation. Chunks seen in OpenSearch Dashboards (Discover, index pattern `nuxeo_embeddings`).
+- [x] **Step 5: Commit** `feat: ingest a contract and search its chunks`
 
 ### Task 8: All contracts, idempotent
 
