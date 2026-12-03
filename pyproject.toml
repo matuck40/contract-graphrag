@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "httpx>=0.29.0",
     "liteparse>=2.21.5",
     "openai>=3.62.2",
     "pyarrow>=26.0.1",

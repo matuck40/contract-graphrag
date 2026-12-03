@@ -23,6 +23,9 @@
   - Parquet columns: `id` (string), `type` (string), `vector` (list of double), `text` (string), `location` (struct). Upload MIME type: `application/x-parquet`.
   - A Parquet that OpenArch cannot read is indexed as ZERO rows, with no error returned. Only a count check catches it.
   - Chunk ids that are valid UUIDs are kept as-is; other ids are rewritten. So chunk ids are UUIDs (uuid5), to keep them stable for the graph phase.
+  - Indexed chunks are keyed by id across ALL documents (found at the Task 6 review): a second document with the same chunk ids takes them over, silently, and deleting it removes them from the index. Chunk ids must therefore be unique across contracts: `contract_key` is the PDF file name, unique in the subset; tests use a random key per run.
+  - Uploaded files (PDF, Parquet) are stored inside the `openarch-app` container (`/deployments/nxserver/data/nxserver/data/binaries`, named by the SHA-256 of their content), first with no volume (they survived a restart but not a re-created container, while MongoDB and OpenSearch kept pointing to them). Fixed at the Task 6 review: volume `openarch-data` on `/deployments/nxserver/data` (mounted at that level because the folder exists in the image owned by the OpenArch user; a volume on the deeper `binaries` folder was owned by root and uploads failed with 500). Checked: a PDF survives `up --force-recreate`.
+  - Lookups by path (`GET /api/documents/path/...`) see a new document at once; HXQL queries (`POST /api/query`) only after indexing. `find_child` uses the path.
 - Vector search endpoint: `POST /api/query/embeddings` with `{"vector": [...], "embeddingType": "openai1024", "query": "<HXQL>", "limit": k}`; results in `embeddings[]` with `sysembed_id`, `sysembed_docId`, `sysembed_text`, `sysembed_score`.
 - All OpenArch requests: Basic auth and header `HXCS-REPOSITORY: default`. Root folder id `00000000-0000-0000-0000-000000000000`.
 
@@ -183,13 +186,13 @@ def test_subset_has_the_seven_groups():
   - `vector_search(vector: list[float], limit: int, doc_id: str | None = None, embedding_type: str = "openai1024") -> list[dict]` (filter: HXQL `SELECT * FROM SysContent WHERE sys_id = '<doc_id>'`)
   - `OpenArchClient.from_settings(settings) -> OpenArchClient`
 
-- [ ] **Step 1: Setup.** `uv add httpx`.
-- [ ] **Step 2: Write the failing integration test** `test_round_trip_with_random_vectors` (no OpenAI key needed): create folder `test-<uuid4>` under root → `SysFile` with a small PDF → `add_mixin(..., "SysHasEmbeddings")` twice (second is a no-op) → Parquet of 3 chunks with random vectors → `put_embeddings` → `wait_for_indexing` → `vector_search(vectors[0], 3, doc_id)` returns 3 hits, the first hit's `sysembed_id` equals `chunks[0].id`, all hits have `sysembed_docId == doc_id`.
-- [ ] **Step 3: Run it.** `uv run pytest -m integration -v` → FAIL.
-- [ ] **Step 4: Implement** with `httpx.Client` (Basic auth, `HXCS-REPOSITORY` header). Raise on non-2xx with the response body in the message.
-- [ ] **Step 5: Run it** → PASS.
-- [ ] **Review:** map each method to the equivalent Swagger call (steps 1–8 of the manual walkthrough), and show the test folder in OpenSearch Dashboards (`localhost:5601`).
-- [ ] **Step 6: Commit** `feat: OpenArch REST client`
+- [x] **Step 1: Setup.** `uv add httpx`.
+- [x] **Step 2: Write the failing integration test** (in `tests/integration/test_openarch.py`, with a `test_folder` fixture that deletes its folder after the test, and a second test `test_delete_removes_the_chunks_from_search`) `test_round_trip_with_random_vectors` (no OpenAI key needed): create folder `test-<uuid4>` under root → `SysFile` with a small PDF → `add_mixin(..., "SysHasEmbeddings")` twice (second is a no-op) → Parquet of 3 chunks with random vectors → `put_embeddings` → `wait_for_indexing` → `vector_search(vectors[0], 3, doc_id)` returns 3 hits, the first hit's `sysembed_id` equals `chunks[0].id`, all hits have `sysembed_docId == doc_id`.
+- [x] **Step 3: Run it.** `uv run pytest -m integration -v` → FAIL.
+- [x] **Step 4: Implement** with `httpx.Client` (Basic auth, `HXCS-REPOSITORY` header). Raise on non-2xx with the response body in the message.
+- [x] **Step 5: Run it** → PASS.
+- [x] **Review:** map each method to the equivalent Swagger call (steps 1–8 of the manual walkthrough), and show the test folder in OpenSearch Dashboards (`localhost:5601`). Done: the method-to-endpoint table is at the top of `openarch.py`; the API was first explored by hand from its OpenAPI description (`/v3/api-docs`). Dashboards skipped: the index (`nuxeo_embeddings`) was read directly and the tests prove chunks go in and out; real chunks are looked at in Task 7. Findings recorded in the OpenArch rules at the top: chunk ids are global, files needed a volume, path lookups vs HXQL. Added `delete(doc_id)`.
+- [x] **Step 6: Commit** `feat: OpenArch REST client`
 
 ### Task 7: Ingest one contract and search it (phase "done when")
 
@@ -227,6 +230,8 @@ def test_subset_has_the_seven_groups():
 - [ ] **Step 1: Write the failing tests:**
   - `test_rerun_is_idempotent`: ingest Vitamin Shoppe twice → same `doc_id`, one document with that name under the folder, same indexed count.
   - `test_doc_filter_isolates_contracts`: ingest Vitamin Shoppe and one Cardlytics contract; a search filtered by each `doc_id` returns only hits with that `doc_id` (Review Focus 4).
+  - `test_unchanged_chunks_are_not_re_embedded` (added at the Task 6 review): with a fake OpenAI client, embed the same texts twice → the second run makes no API call; change one text → only that text is sent.
+- [ ] **Step 1b (added at the Task 6 review): Embedding cache.** Store vectors in `data/interim/` keyed by a hash of the chunk text plus model and dimensions (so a model change never reuses old vectors). Only new or changed texts go to OpenAI. The key is the text, not the chunk id, because ids are positional: a chunk added early shifts every later id while their texts stay the same. OpenArch still receives the whole Parquet of a contract (it cannot update one chunk), so the saving is on OpenAI calls only.
 - [ ] **Step 2: Run them** → FAIL where behavior is missing.
 - [ ] **Step 3: Implement** `ingest_all`; a failure on one contract is reported and the loop continues; exit code 1 if any failed.
 - [ ] **Step 4: Run them** → PASS.
