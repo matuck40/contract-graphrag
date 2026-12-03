@@ -28,6 +28,7 @@ OpenSearch index in the background -> wait_for_indexing -> vector_search.
 
 import hashlib
 import json
+import uuid
 from pathlib import Path
 from urllib.parse import quote
 
@@ -115,8 +116,10 @@ class OpenArchClient:
         ago is found at once.
         """
         parent_path = self.get(parent_id)["sys_path"].rstrip("/")
-        # quote() encodes spaces, commas, parentheses... found in contract names.
-        response = self._http.get(f"/api/documents/path{parent_path}/{quote(name)}")
+        # quote() encodes spaces, commas, parentheses... found in contract
+        # names; safe="" also encodes "/", which would otherwise be read as
+        # a deeper folder.
+        response = self._http.get(f"/api/documents/path{parent_path}/{quote(name, safe='')}")
         if response.status_code == 404:
             return None
         if response.status_code >= 400:
@@ -221,5 +224,9 @@ class OpenArchClient:
         """
         body = {"vector": vector, "embeddingType": embedding_type, "limit": limit}
         if doc_id is not None:
+            # doc_id goes inside the query text, and it may come from an LLM
+            # (the agent's tools). Only a real UUID gets in: uuid.UUID raises
+            # ValueError on anything else, e.g. "x' OR sys_id <> 'x".
+            doc_id = str(uuid.UUID(doc_id))
             body["query"] = f"SELECT * FROM SysContent WHERE sys_id = '{doc_id}'"
         return self._call("POST", "/api/query/embeddings", json=body).json()["embeddings"]
