@@ -30,13 +30,17 @@ _NUMBERED_HEADING = re.compile(rf"^(\d+)\.\s+({_UPPER_WORD}(?:\s+{_UPPER_WORD})*
 # (optionally "-number") or a whole number. Excluded, as seen in the 30 CUAD
 # contracts: SEC filing labels with a decimal ("Exhibit 10.26", first line of
 # many filings) and mentions inside a sentence that happen to start a line,
-# where a lower-case word follows ("Exhibit A as amended from time to time").
+# where a lower-case word or a comma/semicolon follows ("Exhibit A as amended
+# from time to time", "Exhibit A, attached hereto"). Short English words are
+# not identifiers ("SCHEDULE OF PAYMENTS", "# SCHEDULE TO Software License").
+_NOT_IDENTIFIERS = r"(?:TO|OF|IN|ON|AT|BY|FOR|AND|THE|OR)\b"
 _ATTACHMENT_HEADING = re.compile(
     # (?i:...) ignores case for the keyword only; the rest stays case-sensitive.
     r"^\s*#*\s*(?i:(EXHIBIT|SCHEDULE|ANNEX|APPENDIX|ATTACHMENT))\s+"
-    r"([A-Z]{1,3}(?:-\d+)?|\d+)"  # identifier: A, B, C-1, 1, 2 ...
+    rf"(?!{_NOT_IDENTIFIERS})"
+    r"([A-Z]{1,3}(?:-\d+)?|\d+)\b"  # identifier, a whole word: A, B, C-1, 1, 2 ...
     r"(?!\.?\d)"  # not a decimal filing label such as 10.26 or 2.01
-    r"(?![.:]?\s+[a-z])"  # not followed by a lower-case word
+    r"(?![,;]|[.:]?\s+[a-z])"  # not followed by a comma, semicolon or lower-case word
 )
 
 # SEC filing labels at the top of a filing ("Exhibit 10.26", "# Exhibit 10.12",

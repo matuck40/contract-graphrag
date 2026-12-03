@@ -104,3 +104,47 @@ def test_ids_are_stable_and_no_chunk_is_empty():
     # Another contract with the same text gets different ids.
     other = split_into_chunks(text, contract_key="netgrocer")
     assert {c.id for c in first}.isdisjoint(c.id for c in other)
+
+
+def test_attachments_start_sections_but_filing_labels_do_not():
+    text = (
+        "Exhibit 10.26\n"  # SEC filing label: not a section
+        "SPONSORSHIP AGREEMENT between Excite and Client.\n"
+        "\n"
+        "1. TERM\nOne year.\n"
+        "\n"
+        "EXHIBIT A Severity Levels\nLevel 1 means down.\n"
+        "\n"
+        "# SCHEDULE C-1\nPrices.\n"
+    )
+    chunks = split_into_chunks(text, contract_key="test")
+    assert [c.section for c in chunks] == [None, "1. TERM", "EXHIBIT A", "SCHEDULE C-1"]
+
+
+def test_words_and_mentions_are_not_attachment_identifiers():
+    text = (
+        "1. TERM\n"
+        # Mentions inside a sentence that happen to start a line.
+        "Exhibit A, attached hereto, lists the prices.\n"
+        "Exhibit A; the Licensee shall pay.\n"
+        "\n"
+        # An English word after the keyword is not an identifier like A or B.
+        "SCHEDULE OF PAYMENTS\nTen dollars.\n"
+        "\n"
+        "# SCHEDULE TO Software License Agreement\nTerms.\n"
+        "\n"
+        # The identifier is a whole word: not "ABC" out of "ABCD".
+        "EXHIBIT ABCD\nText.\n"
+    )
+    sections = [c.section for c in split_into_chunks(text, contract_key="test")]
+    assert sections == ["1. TERM", "SCHEDULE TO Software License Agreement"]
+
+
+def test_long_text_without_paragraph_breaks_is_still_capped():
+    # No blank line to cut at: the text is cut hard at the cap.
+    text = "1. LONG CLAUSE\n" + "word " * 1400  # about 7,000 characters
+    chunks = split_into_chunks(text, contract_key="test", max_chars=3000, overlap=300)
+    assert len(chunks) == 3
+    assert all(len(c.text) <= 3000 for c in chunks)
+    for prev, nxt in zip(chunks, chunks[1:]):
+        assert nxt.text[:300] == prev.text[-300:]
