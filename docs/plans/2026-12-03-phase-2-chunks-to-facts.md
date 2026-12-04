@@ -76,12 +76,28 @@
   - The fixture: a `ContractGraph` in JSON, written by hand from the CUAD annotations (`CUAD_v1.json`) and the phase 1 chunk ids, following decision D2. Also reused by the phase 4 integration tests.
   - `@dataclass CompareReport(missing: list[str], extra: list[str], counts_actual: dict, counts_expected: dict)`; `missing`/`extra` are readable fact strings such as `"BINDS Anti-Assignment -> Excite, Inc."`
   - `compare_graphs(actual: ContractGraph, expected: ContractGraph) -> CompareReport`. Compares party names, jurisdiction name, clause categories and (type, category or doc, party) edges, ignoring case and surrounding punctuation. Not compared: quote text, `chunk_id`, `role` wording, dates (reported in the review instead).
+- [x] **Fixture first (2026-12-04):** `tests/fixtures/vitamin_shoppe_expected.json` written from the CUAD quotes; `clause_id(contract_key, category)` added to `schema.py` (uuid5 of `"key:category"`, same pattern as the chunk ids); `tests/unit/test_ground_truth.py` checks validity, the spec 4.6 counts (8 BINDS + 8 BENEFITS, 23 relationships) and the clause ids. License Grant edges point to chunk 12 (mutual trademark license); the User Data license (chunk 14) adds no new edge.
 - [ ] **Step 1: Write the failing tests:** `test_fixture_is_a_valid_graph` (loads and validates; counts equal spec 4.6 as fixed by D2); `test_identical_graphs_have_no_differences`; `test_missing_and_extra_edges_are_reported` (drop one `BINDS`, add one `BENEFITS` → one line each).
 - [ ] **Step 2: Run them** → FAIL.
 - [ ] **Step 3: Write the fixture and implement** `compare_graphs`.
 - [ ] **Step 4: Run them** → PASS.
 - [ ] **Review:** the Lucca reads the fixture next to the CUAD quotes and confirms each of the edges; spec 4.6 is updated if D2 changed the numbers.
 - [ ] **Step 5: Commit** `test(extraction): Vitamin Shoppe ground truth and graph comparison`
+
+### Task 2b: Fix the semicolon in the phase 1 chunks (added 2026-12-04)
+
+Found by checking every CUAD quote of the 30 contracts against our chunks: only 693/758 (91.4%) appear verbatim, because LiteParse output has U+037E GREEK QUESTION MARK instead of ";" (368 times) and leftover `<u>` tags. Replacing both gives 756/758 (99.7%); of the 2 left, one quote spans two chunks and one is a table heading. Without this fix the quote check (Task 3) would drop true facts. Decided: fix it inside phase 2 (decision B), not on a separate branch.
+
+**Files:**
+- Modify: `src/contract_graphrag/ingestion/clean.py`
+- Test: `tests/unit/test_clean.py`
+
+- [ ] **Step 1: Write the failing tests:** `test_greek_question_mark_becomes_semicolon`; `test_underline_tags_are_removed` (`<u>("Company")</u>` -> `("Company")`); `test_cjk_punctuation_is_kept` (a narrow replace, not full NFKC, which would rewrite the Leju contracts' full-width punctuation).
+- [ ] **Step 2: Run them** -> FAIL.
+- [ ] **Step 3: Implement** in `clean_markdown`.
+- [ ] **Step 4: Run them** -> PASS; re-save the chunks (`preview_chunks.py --all --save`) and re-ingest (`ingest` CLI); chunk ids stay the same (positional), changed texts are re-embedded.
+- [ ] **Review:** rerun the CUAD quote check: 756/758 expected.
+- [ ] **Step 5: Commit** `fix(ingestion): restore semicolons and drop underline tags`
 
 ### Task 3: Verbatim-quote check
 

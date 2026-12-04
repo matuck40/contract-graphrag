@@ -13,6 +13,7 @@ Neo4j. Neo4j itself does not enforce triples (spec 4.4).
 from collections import Counter
 from datetime import date
 from typing import Literal, get_args
+from uuid import NAMESPACE_URL, uuid5
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -71,6 +72,19 @@ ALLOWED_TRIPLES: frozenset[tuple[str, str, str]] = frozenset(
         ("Contract", "AMENDS", "Contract"),
     }
 )
+
+
+CLAUSE_NAMESPACE = uuid5(NAMESPACE_URL, "contract-graphrag/clauses")
+
+
+def clause_id(contract_key: str, category: str) -> str:
+    """Stable id of the one Clause node per (contract, category).
+
+    Same idea as the chunk ids of phase 1: a uuid5 of a readable key, so
+    re-running the extraction gives the same id and the graph load can MERGE
+    on it instead of creating a duplicate clause.
+    """
+    return str(uuid5(CLAUSE_NAMESPACE, f"{contract_key}:{category}"))
 
 
 class _Strict(BaseModel):
