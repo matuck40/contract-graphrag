@@ -92,11 +92,11 @@ Found by checking every CUAD quote of the 30 contracts against our chunks: only 
 - Modify: `src/contract_graphrag/ingestion/clean.py`
 - Test: `tests/unit/test_clean.py`
 
-- [ ] **Step 1: Write the failing tests:** `test_greek_question_mark_becomes_semicolon`; `test_underline_tags_are_removed` (`<u>("Company")</u>` -> `("Company")`); `test_cjk_punctuation_is_kept` (a narrow replace, not full NFKC, which would rewrite the Leju contracts' full-width punctuation).
-- [ ] **Step 2: Run them** -> FAIL.
-- [ ] **Step 3: Implement** in `clean_markdown`.
-- [ ] **Step 4: Run them** -> PASS; re-save the chunks (`preview_chunks.py --all --save`) and re-ingest (`ingest` CLI); chunk ids stay the same (positional), changed texts are re-embedded.
-- [ ] **Review:** rerun the CUAD quote check: 756/758 expected.
+- [x] **Step 1: Write the failing tests:** `test_greek_question_mark_becomes_semicolon`; `test_underline_tags_are_removed` (`<u>("Company")</u>` -> `("Company")`); `test_cjk_punctuation_is_kept` (a narrow replace, not full NFKC, which would rewrite the Leju contracts' full-width punctuation).
+- [x] **Step 2: Run them** -> FAIL.
+- [x] **Step 3: Implement** in `clean_markdown`.
+- [x] **Step 4: Run them** -> PASS; re-save the chunks (`preview_chunks.py --all --save`) and re-ingest (`ingest` CLI); chunk ids stay the same (positional), changed texts are re-embedded.
+- [x] **Review:** rerun the CUAD quote check: 756/758 expected. Done: 756/758 (99.7%) on the new chunks, the same 2 left. Found while re-saving: removing `<u>` tags shortens the text, so cut points inside long sections moved in 10 contracts and 3 contracts lost one chunk each (Cardlytics 84→83, China Real Estate 28→27, Leju 29→28): 621 → 618 chunks. The semicolon swap alone never moved a cut (same length). Ids stay positional, so earlier ids are kept and only each shortened contract's last id is gone; safe now because no graph references chunk ids yet. Vitamin Shoppe: 3 chunks changed (semicolon only), same 30 ids, ground truth unaffected (it holds no U+037E). Re-ingest: 30 contracts, 618 chunks, 0 failed, every `check_indexed` passed. README updated to 618.
 - [ ] **Step 5: Commit** `fix(ingestion): restore semicolons and drop underline tags`
 
 ### Task 3: Verbatim-quote check

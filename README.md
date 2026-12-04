@@ -54,7 +54,7 @@ results and runs the vector search.
  search_chunks("How can the agreement be terminated?", doc_id=...)
 ```
 
-Ingesting the 30 contracts gives **621 chunks** in about 1 minute (about
+Ingesting the 30 contracts gives **618 chunks** in about 1 minute (about
 2 seconds per contract). A full run costs under US$ 0.01 in OpenAI calls; a
 second run makes no OpenAI call at all, because every chunk text is already
 in the cache.
@@ -136,10 +136,11 @@ is highlighted:
 ![Chunk viewer: overlap between two chunks](docs/images/chunk-viewer-overlap.png)
 
 **The chunks, once indexed.** OpenSearch Dashboards
-(http://localhost:5601, index `nuxeo_embeddings`) shows the 621 chunks with
-their contract and text:
+(http://localhost:5601, index `nuxeo_embeddings`) shows the chunks with
+their contract and text (the screenshot is from phase 1, with 621 chunks; the
+semicolon fix of phase 2 brought the count to 618):
 
-![OpenSearch Dashboards: the 621 chunks of the 30 contracts](docs/images/opensearch-all-chunks.png)
+![OpenSearch Dashboards: the chunks of the 30 contracts (phase 1)](docs/images/opensearch-all-chunks.png)
 
 ## Tests
 
