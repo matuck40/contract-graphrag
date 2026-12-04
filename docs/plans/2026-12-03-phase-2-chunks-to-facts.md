@@ -107,11 +107,11 @@ Found by checking every CUAD quote of the 30 contracts against our chunks: only 
 
 **Interfaces:**
 - Produces: `quote_in_chunk(quote: str, chunk_text: str) -> bool`. True when the quote, after collapsing every run of whitespace to one space and stripping the ends, is a substring of the chunk text normalized the same way. Case, punctuation and quote marks are not normalized. Empty or whitespace-only quote → False.
-- [ ] **Step 1: Write the failing tests:** `test_exact_quote_is_found`; `test_line_breaks_and_double_spaces_are_ignored` (with a real Vitamin Shoppe Governing Law quote, whose CUAD text has long space runs); `test_reworded_quote_is_rejected` (one word changed); `test_quote_from_another_chunk_is_rejected`; `test_empty_quote_is_rejected`; `test_case_change_is_rejected`.
-- [ ] **Step 2: Run them** → FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run them** → PASS.
-- [ ] **Review:** run the check over every CUAD quote of Vitamin Shoppe against its chunks: each annotated quote should be found in some chunk. A miss shows a cleaning or chunking difference from phase 1, recorded here.
+- [x] **Step 1: Write the failing tests:** `test_exact_quote_is_found`; `test_line_breaks_and_double_spaces_are_ignored` (with a real Vitamin Shoppe Governing Law quote, whose CUAD text has long space runs); `test_reworded_quote_is_rejected` (one word changed); `test_quote_from_another_chunk_is_rejected`; `test_empty_quote_is_rejected`; `test_case_change_is_rejected`; plus the regression guard `test_ground_truth_quotes_are_in_their_chunks` (skipped when `data/` is missing).
+- [x] **Step 2: Run them** → FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run them** → PASS.
+- [x] **Review:** run the check over every CUAD quote of Vitamin Shoppe against its chunks: each annotated quote should be found in some chunk. A miss shows a cleaning or chunking difference from phase 1, recorded here. Done: 16/16 found; a paraphrase of the chunk 20 assignment sentence ("can" for "may") is rejected.
 - [ ] **Step 5: Commit** `feat(extraction): verbatim-quote check`
 
 ### Task 4: LLM extraction of one chunk
@@ -152,9 +152,10 @@ Found by checking every CUAD quote of the 30 contracts against our chunks: only 
 **Interfaces:**
 - Consumes: `facts.py` models (Task 4), `quote_in_chunk` (Task 3), `ContractGraph` (Task 1)
 - Produces:
-  - `@dataclass BuildReport(kept: int, discarded_quotes: list[str], unknown_parties: list[str])`
+  - `@dataclass BuildReport(kept: int, discarded_quotes: list[str], unknown_parties: list[str], value_mismatches: list[str])`
   - `build_contract_graph(contract_key: str, chunks: list[dict], header: ContractHeader, facts: dict[str, ChunkFacts]) -> tuple[ContractGraph, BuildReport]` (`facts` keyed by chunk id). Steps: drop every fact whose quote fails `quote_in_chunk` against its own chunk (header against the first chunk); resolve party mentions through names and aliases from the header (case-insensitive); one `Clause` per category with first quote and edges unioned; first verified jurisdiction and term win; build the nodes and relationships with their `chunk_id`.
-- [ ] **Step 1: Write the failing tests** with hand-made facts (no LLM): `test_fact_with_unverified_quote_is_discarded`; `test_alias_resolves_to_party`; `test_unknown_party_drops_only_that_edge`; `test_same_category_in_two_chunks_gives_one_clause_with_union_of_edges`; `test_every_relationship_has_the_chunk_id_of_its_fact`; `test_clause_id_is_stable_across_runs`.
+- **Value check (added 2026-12-04):** a verified quote is not enough, since the LLM can cite a real sentence and conclude something else ("governed by ... the State of Texas" as proof of `GOVERNED_BY California`). So the extracted value must also appear inside its own quote, compared like `quote_in_chunk` (whitespace only): the jurisdiction name in the governing-law quote; for each `BINDS`/`BENEFITS` edge, the party's name or one of its aliases in the clause quote, or a mutual phrase ("each party", "either party", "neither party", case-insensitive) that names both parties. A failing edge is dropped and listed in `BuildReport.value_mismatches`.
+- [ ] **Step 1: Write the failing tests** with hand-made facts (no LLM): `test_jurisdiction_not_in_its_quote_is_discarded` (Texas quote, California value); `test_party_named_only_by_mutual_phrase_is_kept`; `test_fact_with_unverified_quote_is_discarded`; `test_alias_resolves_to_party`; `test_unknown_party_drops_only_that_edge`; `test_same_category_in_two_chunks_gives_one_clause_with_union_of_edges`; `test_every_relationship_has_the_chunk_id_of_its_fact`; `test_clause_id_is_stable_across_runs`.
 - [ ] **Step 2: Run them** → FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run them** → PASS.
