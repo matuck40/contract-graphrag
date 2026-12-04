@@ -57,12 +57,12 @@
   - `ContractGraph(contracts, parties, clauses, jurisdictions: lists of the nodes above, relationships: list[Relationship])` with a model validator that checks every endpoint exists, the (source label, type, target label) is in spec 4.4, `role` is set only and always on `PARTY_TO`, and no relationship is repeated
   - `ContractGraph.counts() -> dict[str, int]` (per node label and per relationship type)
   - All models `extra="forbid"`
-- [ ] **Step 1: Write the failing tests:** `test_valid_graph_is_accepted` (a small Vitamin-Shoppe-shaped graph, `counts()` as built); `test_unknown_relationship_type_is_rejected` (`"SIGNED"`); `test_triple_outside_schema_is_rejected` (`Party -GOVERNED_BY-> Contract`); `test_unknown_clause_category_is_rejected`; `test_relationship_to_missing_node_is_rejected`; `test_extra_property_is_rejected` (`Party(name=..., aliases=[], ceo="x")`); `test_party_to_requires_role`; `test_there_are_33_categories`.
-- [ ] **Step 2: Run them** `uv run pytest tests/unit/test_schema.py -v` → FAIL (import error).
-- [ ] **Step 3: Implement** `schema.py` (`uv add pydantic` so the direct dependency is declared).
-- [ ] **Step 4: Run them** → PASS.
-- [ ] **Review:** walk through the model validator against spec 4.4; show one rejected graph's error message.
-- [ ] **Step 5: Commit** `feat(extraction): Pydantic models for the graph schema`
+- [x] **Step 1: Write the failing tests:** `test_valid_graph_is_accepted` (a small Vitamin-Shoppe-shaped graph, `counts()` as built); `test_unknown_relationship_type_is_rejected` (`"SIGNED"`); `test_triple_outside_schema_is_rejected` (`Party -GOVERNED_BY-> Contract`); `test_unknown_clause_category_is_rejected`; `test_relationship_to_missing_node_is_rejected`; `test_extra_property_is_rejected` (`Party(name=..., aliases=[], ceo="x")`); `test_party_to_requires_role`; `test_there_are_33_categories`.
+- [x] **Step 2: Run them** `uv run pytest tests/unit/test_schema.py -v` → FAIL (import error).
+- [x] **Step 3: Implement** `schema.py` (`uv add pydantic` so the direct dependency is declared).
+- [x] **Step 4: Run them** → PASS.
+- [x] **Review:** walk through the model validator against spec 4.4; show one rejected graph's error message. Done: the 33 categories equal the CUAD CSV columns; `Excite -GOVERNED_BY-> Contract` fails with "triple not allowed by the schema: Party -GOVERNED_BY-> Contract". Added tests for role only on `PARTY_TO` and for repeated relationships; a node key used twice is also rejected.
+- [x] **Step 5: Commit** `feat(extraction): Pydantic models for the graph schema`
 
 ### Task 2: Ground truth for Vitamin Shoppe
 
