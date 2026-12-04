@@ -77,10 +77,10 @@
   - `@dataclass CompareReport(missing: list[str], extra: list[str], counts_actual: dict, counts_expected: dict)`; `missing`/`extra` are readable fact strings such as `"BINDS Anti-Assignment -> Excite, Inc."`
   - `compare_graphs(actual: ContractGraph, expected: ContractGraph) -> CompareReport`. Compares party names, jurisdiction name, clause categories and (type, category or doc, party) edges, ignoring case and surrounding punctuation. Not compared: quote text, `chunk_id`, `role` wording, dates (reported in the review instead).
 - [x] **Fixture first (2026-12-04):** `tests/fixtures/vitamin_shoppe_expected.json` written from the CUAD quotes; `clause_id(contract_key, category)` added to `schema.py` (uuid5 of `"key:category"`, same pattern as the chunk ids); `tests/unit/test_ground_truth.py` checks validity, the spec 4.6 counts (8 BINDS + 8 BENEFITS, 23 relationships) and the clause ids. License Grant edges point to chunk 12 (mutual trademark license); the User Data license (chunk 14) adds no new edge.
-- [ ] **Step 1: Write the failing tests:** `test_fixture_is_a_valid_graph` (loads and validates; counts equal spec 4.6 as fixed by D2); `test_identical_graphs_have_no_differences`; `test_missing_and_extra_edges_are_reported` (drop one `BINDS`, add one `BENEFITS` → one line each).
-- [ ] **Step 2: Run them** → FAIL.
-- [ ] **Step 3: Write the fixture and implement** `compare_graphs`.
-- [ ] **Step 4: Run them** → PASS.
+- [x] **Step 1: Write the failing tests:** `test_fixture_is_a_valid_graph` (loads and validates; counts equal spec 4.6 as fixed by D2); `test_identical_graphs_have_no_differences`; `test_missing_and_extra_edges_are_reported` (drop one `BINDS`, add one `BENEFITS` → one line each).
+- [x] **Step 2: Run them** → FAIL.
+- [x] **Step 3: Write the fixture and implement** `compare_graphs`. Tests as written (`tests/unit/test_compare.py`): identical graphs, a missing `BINDS`, an extra Exclusivity clause, case and punctuation in names, ids/quotes/roles ignored.
+- [x] **Step 4: Run them** → PASS.
 - [ ] **Review:** the Lucca reads the fixture next to the CUAD quotes and confirms each of the edges; spec 4.6 is updated if D2 changed the numbers.
 - [ ] **Step 5: Commit** `test(extraction): Vitamin Shoppe ground truth and graph comparison`
 
@@ -131,7 +131,7 @@ Found by checking every CUAD quote of the 30 contracts against our chunks: only 
     - `JurisdictionFact(name: str, quote: str)`
     - `TermFact(term_text: str, expiration_date: date | None, auto_renew: bool | None, notice_period_days: int | None, quote: str)`
     - `ChunkFacts(clauses: list[ClauseFact], jurisdiction: JurisdictionFact | None, term: TermFact | None)`
-  - `prompt.py`: `HEADER_INSTRUCTIONS: str`, `CHUNK_INSTRUCTIONS: str`, `chunk_input(chunk_text: str, parties: list[PartyFact]) -> str`. The instructions state: quote verbatim from the chunk, never fill redactions, only the listed categories, a mutual clause binds and benefits both parties, a party not mentioned gets no edge, return empty lists when the chunk has nothing.
+  - `prompt.py`: `HEADER_INSTRUCTIONS: str`, `CHUNK_INSTRUCTIONS: str`, `chunk_input(chunk_text: str, parties: list[PartyFact]) -> str`. The instructions state: quote verbatim from the chunk, never fill redactions, only the listed categories, a mutual clause binds and benefits both parties, a party not mentioned gets no edge, return empty lists when the chunk has nothing. Names: a jurisdiction by its short name ("California", not "State of California") and a party by its full legal name from the preamble, because `compare_graphs` treats a different name as one missing plus one extra fact on the node and on every edge that points to it (found at the Task 2 review).
   - `llm.py`:
     - `extract_header(chunk: dict, client, settings) -> ContractHeader`
     - `extract_chunk(chunk: dict, parties: list[PartyFact], client, settings) -> ChunkFacts`
