@@ -136,11 +136,11 @@ Found by checking every CUAD quote of the 30 contracts against our chunks: only 
     - `extract_header(chunk: dict, client, settings) -> ContractHeader`
     - `extract_chunk(chunk: dict, parties: list[PartyFact], client, settings) -> ChunkFacts`
     - Both call `client.responses.parse(model=settings.llm_model, instructions=..., input=..., text_format=..., temperature=0)` and return `.output_parsed`. A `None` result (refusal) or an API error raises `ExtractionError(f"chunk {chunk['id']}: ...")`.
-- [ ] **Step 1: Write the failing tests** with a fake client whose `responses.parse` records its arguments and returns a canned object: `test_header_is_returned_parsed`; `test_chunk_prompt_lists_the_parties_and_aliases`; `test_model_comes_from_settings`; `test_refusal_raises_with_chunk_id`; `test_api_error_raises_with_chunk_id`.
-- [ ] **Step 2: Run them** → FAIL.
-- [ ] **Step 3: Implement** the three files and the setting.
-- [ ] **Step 4: Run them** → PASS.
-- [ ] **Review:** one real call of `extract_chunk` on the Vitamin Shoppe chunk holding section 15 (assignment) and show the raw `ChunkFacts`. Read the prompt together.
+- [x] **Step 1: Write the failing tests** with a fake client whose `responses.parse` records its arguments and returns a canned object: `test_header_is_returned_parsed`; `test_chunk_prompt_lists_the_parties_and_aliases`; `test_model_comes_from_settings`; `test_refusal_raises_with_chunk_id`; `test_api_error_raises_with_chunk_id`.
+- [x] **Step 2: Run them** → FAIL.
+- [x] **Step 3: Implement** the three files and the setting.
+- [x] **Step 4: Run them** → PASS.
+- [x] **Review:** one real call of `extract_chunk` on the Vitamin Shoppe chunk holding section 15 (assignment) and show the raw `ChunkFacts`. Read the prompt together. Done (2026-12-04): model chosen by a probe call on the Vitamin Shoppe governing-law chunk: `gpt-5.4-mini` and `gpt-4.1-mini` both accept structured output with `temperature=0` and answered the same; `gpt-5.4-mini` kept as the `llm_model` default (also in `.env.example`). Deviation: the functions take `model: str` instead of `settings`, like `embed_texts` in phase 1, so tests need no `.env`. Real run: header on chunk 0 gives the two parties with roles Excite/Client and the 1998-09-23 dates; chunk 20 gives Anti-Assignment binding and benefiting both (named by alias) and jurisdiction "California"; every quote passes `quote_in_chunk`. Tests also check that the instructions list all 33 categories.
 - [ ] **Step 5: Commit** `feat(extraction): LLM extraction of one chunk with structured output`
 
 ### Task 5: Merge one contract into a graph
@@ -177,6 +177,7 @@ Found by checking every CUAD quote of the 30 contracts against our chunks: only 
 - [ ] **Step 2: Run it** `uv run pytest -m integration tests/integration/test_extract.py -v` → FAIL (import error).
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run it** → PASS (twice, to see whether the LLM is stable at `temperature=0`).
+- **Known before the run (found at the Task 4 review, 2026-12-05):** on Vitamin Shoppe chunk 1 the model returned 6 clauses where CUAD annotates none: Price Restrictions, Revenue/Profit Sharing and License Grant on sentences that are not about prices, revenue or licenses, and Exclusivity and Revenue/Profit Sharing twice despite "one entry per category". Every quote was verbatim, so the quote check keeps them: the error is classification, not citation. These will show up as `extra`; first prompt changes to try: a one-line definition per category, "return nothing when unsure", and counter-examples. Also seen: at `temperature=0` the quote for the same clause came out longer on a second run, so runs are not fully repeatable.
 - [ ] **Review:** run the CLI with `--only VITAMIN`; show counts, the compare report and the discarded quotes; judge each extra fact (D3). Record the share of discarded facts (spec 8.3 extraction health) and the cost.
 - [ ] **Step 5: Commit** `feat(extraction): extract one contract end to end`
 
