@@ -1,0 +1,191 @@
+"""Merge one contract's chunk facts into a checked graph.
+
+What: take the header (pass 1) and the facts of every chunk (pass 2), keep
+only the facts that pass three checks, translate party mentions into the
+parties of the header, and build the nodes and relationships of a
+ContractGraph (schema.py), which validates the result.
+
+The three checks, in order:
+1. Format: the LLM's answer already fits facts.py (structured output).
+2. Quote: the fact's quote is written in its own chunk (verify.py).
+3. Value: the extracted value is named inside its own quote, so a real
+   sentence cannot prove a different fact ("governed by ... the State of
+   Texas" as proof of California). Party mentions count by name, alias or a
+   mutual phrase ("either party"); this check ignores case, because many
+   clauses are written in capitals ("EITHER PARTY", "CLIENT").
+
+Why one Clause per category: spec 4.6 counts clauses by category; when a
+category appears in several chunks, the first verified quote is kept as the
+clause text and the BINDS/BENEFITS edges are the union of all of them.
+"""
+
+import re
+from dataclasses import dataclass, field
+
+from contract_graphrag.extraction.facts import ChunkFacts, ClauseFact, ContractHeader, PartyFact
+from contract_graphrag.extraction.schema import (
+    ClauseNode,
+    ContractGraph,
+    ContractNode,
+    JurisdictionNode,
+    PartyNode,
+    Relationship,
+    clause_id,
+)
+from contract_graphrag.extraction.verify import quote_in_chunk
+
+# Phrases that name both parties of a mutual clause.
+MUTUAL_PHRASES = ("each party", "either party", "neither party", "both parties", "the parties")
+
+
+@dataclass
+class BuildReport:
+    kept: int = 0  # facts that passed every check
+    discarded_quotes: list[str] = field(default_factory=list)  # quote not in its chunk
+    unknown_parties: list[str] = field(default_factory=list)  # mention not in the header
+    value_mismatches: list[str] = field(default_factory=list)  # value not in its quote
+
+
+def _plain(text: str) -> str:
+    """Lower case, whitespace collapsed: the form used by the value check."""
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def _names_in_quote(quote: str, names: list[str]) -> bool:
+    """True if any of the names is written inside the quote (case ignored)."""
+    plain = _plain(quote)
+    return any(_plain(name) in plain for name in names if name.strip())
+
+
+class _Merger:
+    """Holds the state of one contract while its facts are merged."""
+
+    def __init__(self, contract_key: str, header: ContractHeader):
+        self.key = contract_key
+        self.header = header
+        self.report = BuildReport()
+        self.parties: list[PartyFact] = []
+        self.lookup: dict[str, PartyFact] = {}  # plain name or alias -> party
+        self.jurisdiction: tuple[str, str] | None = None  # (name, chunk id)
+        self.term = None  # (TermFact, chunk id)
+        self.clauses: dict[str, ClauseNode] = {}  # category -> node
+        self.clause_edges: dict[tuple[str, str, str], str] = {}  # (type, category, party) -> chunk id
+
+    def add_parties(self, first_chunk: dict) -> None:
+        for party in self.header.parties:
+            if not quote_in_chunk(party.quote, first_chunk["text"]):
+                self.report.discarded_quotes.append(f"party {party.name}: quote not in chunk {first_chunk['id']}")
+                continue
+            if not _names_in_quote(party.quote, [party.name]):
+                self.report.value_mismatches.append(f"party {party.name}: name not in its quote")
+                continue
+            self.parties.append(party)
+            for name in [party.name, party.role, *party.aliases]:
+                self.lookup[_plain(name)] = party
+            self.report.kept += 1
+
+    def add_chunk(self, chunk: dict, facts: ChunkFacts) -> None:
+        text, cid = chunk["text"], chunk["id"]
+
+        law = facts.jurisdiction
+        if law is not None and self.jurisdiction is None:
+            if not quote_in_chunk(law.quote, text):
+                self.report.discarded_quotes.append(f"jurisdiction {law.name}: quote not in chunk {cid}")
+            elif not _names_in_quote(law.quote, [law.name]):
+                self.report.value_mismatches.append(f"jurisdiction {law.name}: not named in its quote ({cid})")
+            else:
+                self.jurisdiction = (law.name, cid)
+                self.report.kept += 1
+
+        term = facts.term
+        if term is not None and self.term is None:
+            if quote_in_chunk(term.quote, text) and quote_in_chunk(term.term_text, text):
+                self.term = (term, cid)
+                self.report.kept += 1
+            else:
+                self.report.discarded_quotes.append(f"term: quote not in chunk {cid}")
+
+        for clause in facts.clauses:
+            self._add_clause(clause, text, cid)
+
+    def _add_clause(self, clause: ClauseFact, text: str, cid: str) -> None:
+        if not quote_in_chunk(clause.quote, text):
+            self.report.discarded_quotes.append(f"clause {clause.category}: quote not in chunk {cid}")
+            return
+        self.report.kept += 1
+        if clause.category not in self.clauses:
+            self.clauses[clause.category] = ClauseNode(
+                clause_id=clause_id(self.key, clause.category),
+                category=clause.category,
+                text=clause.quote,
+                chunk_id=cid,
+            )
+        mutual = any(phrase in _plain(clause.quote) for phrase in MUTUAL_PHRASES)
+        for rel_type, mentions in (("BINDS", clause.binds), ("BENEFITS", clause.benefits)):
+            for mention in mentions:
+                party = self.lookup.get(_plain(mention))
+                if party is None:
+                    self.report.unknown_parties.append(mention)
+                    continue
+                if not mutual and not _names_in_quote(clause.quote, [party.name, party.role, *party.aliases]):
+                    self.report.value_mismatches.append(
+                        f"{rel_type} {clause.category} -> {party.name}: party not named in the quote ({cid})"
+                    )
+                    continue
+                # setdefault: the first chunk that proves an edge is its source.
+                self.clause_edges.setdefault((rel_type, clause.category, party.name), cid)
+
+    def graph(self, first_chunk_id: str) -> ContractGraph:
+        term, _ = self.term if self.term else (None, None)
+        contract = ContractNode(
+            doc_id=self.key,
+            title=self.header.title,
+            contract_type=self.header.contract_type,
+            agreement_date=self.header.agreement_date,
+            effective_date=self.header.effective_date,
+            expiration_date=term.expiration_date if term else None,
+            term_text=term.term_text if term else None,
+            auto_renew=term.auto_renew if term else None,
+            notice_period_days=term.notice_period_days if term else None,
+        )
+        rels = [
+            Relationship(type="PARTY_TO", source=p.name, target=self.key, chunk_id=first_chunk_id, role=p.role)
+            for p in self.parties
+        ]
+        jurisdictions = []
+        if self.jurisdiction:
+            name, cid = self.jurisdiction
+            jurisdictions.append(JurisdictionNode(name=name))
+            rels.append(Relationship(type="GOVERNED_BY", source=self.key, target=name, chunk_id=cid))
+        for node in self.clauses.values():
+            rels.append(Relationship(type="HAS_CLAUSE", source=self.key, target=node.clause_id, chunk_id=node.chunk_id))
+        for (rel_type, category, party), cid in self.clause_edges.items():
+            rels.append(
+                Relationship(type=rel_type, source=self.clauses[category].clause_id, target=party, chunk_id=cid)
+            )
+        return ContractGraph(  # schema.py checks every node, edge and triple here
+            contracts=[contract],
+            parties=[PartyNode(name=p.name, aliases=p.aliases) for p in self.parties],
+            clauses=list(self.clauses.values()),
+            jurisdictions=jurisdictions,
+            relationships=rels,
+        )
+
+
+def build_contract_graph(
+    contract_key: str,
+    chunks: list[dict],
+    header: ContractHeader,
+    facts: dict[str, ChunkFacts],
+) -> tuple[ContractGraph, BuildReport]:
+    """The checked graph of one contract and a report of what was dropped.
+
+    `chunks` in contract order (the first one is the preamble the header was
+    read from); `facts` maps each chunk id to what pass 2 returned for it.
+    """
+    merger = _Merger(contract_key, header)
+    merger.add_parties(chunks[0])
+    for chunk in chunks:
+        if chunk["id"] in facts:
+            merger.add_chunk(chunk, facts[chunk["id"]])
+    return merger.graph(chunks[0]["id"]), merger.report

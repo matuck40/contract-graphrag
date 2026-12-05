@@ -155,12 +155,12 @@ Found by checking every CUAD quote of the 30 contracts against our chunks: only 
   - `@dataclass BuildReport(kept: int, discarded_quotes: list[str], unknown_parties: list[str], value_mismatches: list[str])`
   - `build_contract_graph(contract_key: str, chunks: list[dict], header: ContractHeader, facts: dict[str, ChunkFacts]) -> tuple[ContractGraph, BuildReport]` (`facts` keyed by chunk id). Steps: drop every fact whose quote fails `quote_in_chunk` against its own chunk (header against the first chunk); resolve party mentions through names and aliases from the header (case-insensitive); one `Clause` per category with first quote and edges unioned; first verified jurisdiction and term win; build the nodes and relationships with their `chunk_id`.
 - **Value check (added 2026-12-04):** a verified quote is not enough, since the LLM can cite a real sentence and conclude something else ("governed by ... the State of Texas" as proof of `GOVERNED_BY California`). So the extracted value must also appear inside its own quote, compared like `quote_in_chunk` (whitespace only): the jurisdiction name in the governing-law quote; for each `BINDS`/`BENEFITS` edge, the party's name or one of its aliases in the clause quote, or a mutual phrase ("each party", "either party", "neither party", case-insensitive) that names both parties. A failing edge is dropped and listed in `BuildReport.value_mismatches`.
-- [ ] **Step 1: Write the failing tests** with hand-made facts (no LLM): `test_jurisdiction_not_in_its_quote_is_discarded` (Texas quote, California value); `test_party_named_only_by_mutual_phrase_is_kept`; `test_fact_with_unverified_quote_is_discarded`; `test_alias_resolves_to_party`; `test_unknown_party_drops_only_that_edge`; `test_same_category_in_two_chunks_gives_one_clause_with_union_of_edges`; `test_every_relationship_has_the_chunk_id_of_its_fact`; `test_clause_id_is_stable_across_runs`.
-- [ ] **Step 2: Run them** → FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run them** → PASS.
-- [ ] **Review:** trace the union rule on the Vitamin Shoppe License Grant case by hand (D2).
-- [ ] **Step 5: Commit** `feat(extraction): merge chunk facts into a contract graph`
+- [x] **Step 1: Write the failing tests** with hand-made facts (no LLM): `test_jurisdiction_not_in_its_quote_is_discarded` (Texas quote, California value); `test_party_named_only_by_mutual_phrase_is_kept`; `test_fact_with_unverified_quote_is_discarded`; `test_alias_resolves_to_party`; `test_unknown_party_drops_only_that_edge`; `test_same_category_in_two_chunks_gives_one_clause_with_union_of_edges`; `test_every_relationship_has_the_chunk_id_of_its_fact`; `test_clause_id_is_stable_across_runs`.
+- [x] **Step 2: Run them** → FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run them** → PASS.
+- [x] **Review:** trace the union rule on the Vitamin Shoppe License Grant case by hand (D2). Done (2026-12-05): the facts a perfect LLM would return (ground-truth clauses named by alias, the California sentence, plus the one-way User Data license of chunk 14) built on the real chunks give `compare_graphs` missing [] and extra [], the same counts as the fixture, and a clean report (8 facts kept). License Grant keeps the chunk 12 quote; chunk 14 adds no edge. Deviation: the value check ignores case (clauses in capitals, "EITHER PARTY"), while the quote check still does not; added tests for a party not named in its clause quote and for the first verified jurisdiction winning; mutual phrases also include "both parties" and "the parties".
+- [x] **Step 5: Commit** `feat(extraction): merge chunk facts into a contract graph`
 
 ### Task 6: Extract Vitamin Shoppe (phase "done when")
 
