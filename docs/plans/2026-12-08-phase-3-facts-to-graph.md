@@ -35,7 +35,7 @@
 
 - **D1. Canonical party name.** Parties match on a key: lower case, punctuation dropped, a trailing legal suffix dropped (`inc`, `incorporated`, `corp`, `corporation`, `co`, `company`, `llc`, `ltd`, `limited`, `lp`, `plc`). The node `name` is the spelling seen most often in that group (ties: first in contract-file order); the other spellings go to `aliases`. In-contract aliases like "Client" are not copied to the shared node: they mean a different party in each contract (spec 4.5 #8) and `build.py` already resolved them.
 - **D2. Jurisdiction name.** Drop "the laws of", "the State of", "the Commonwealth of", "State of"; map the 50 US state abbreviations ("NY" → "New York"); otherwise keep the text with collapsed spaces in title case.
-- **D3. `AMENDS` from file names.** CUAD names amendments after their base agreement (`..._AMENDMENT`, `..._SECONDAMENDMENT`). The load links `X_SECONDAMENDMENT -AMENDS-> X_AMENDMENT -AMENDS-> X`. `_POWEROF` (power of attorney) is not an amendment. No LLM; `chunk_id` of the edge is the newer contract's first chunk.
+- **D3. `AMENDS` from file names.** CUAD names amendments after their base agreement (`..._AMENDMENT`, `..._SECONDAMENDMENT`). The load links every amendment to its base agreement: `X_AMENDMENT -AMENDS-> X` and `X_SECONDAMENDMENT -AMENDS-> X` (spec 4.3: "Federated Second Amendment amends the Services Agreement"; corrected from a chain at Task 2). `_POWEROF` (power of attorney) is not an amendment. No LLM; `chunk_id` of the edge is the newer contract's first chunk.
 - **D4. Duplicate rate.** After the load: Party pairs whose keys are close (`difflib.SequenceMatcher` ratio ≥ 0.85, or one key contains the other) are duplicate candidates. Rate = parties in a candidate pair / all parties. The pairs are listed in the report for a human verdict.
 - **D5. Where measurement 1 is recorded.** Spec 8.3 says LangSmith. LangSmith arrives with the agent (measurements 2 and 3); this phase writes the report to `docs/evaluation/phase-3-extraction.md` (committed) and `data/interim/evaluation.json`.
 
@@ -54,12 +54,12 @@
   - `jurisdiction_name(text: str) -> str` (D2)
   - `normalize_graphs(graphs: dict[str, ContractGraph]) -> dict[str, ContractGraph]`: keyed by `contract_key`, same order; party and jurisdiction names replaced by their canonical form in nodes **and** in relationship `source`/`target`; each result re-validated as `ContractGraph`
 
-- [ ] **Step 1: Write the failing tests:** `test_party_key_ignores_case_punctuation_and_suffix` (`"Excite, Inc."`, `"EXCITE INC"`, `"Excite Inc"` → `"excite"`); `test_party_key_keeps_every_word` (`"Federated Securities Corp."` ≠ `"Federated Investors, Inc."`); `test_jurisdiction_name` (`"the laws of the State of New York"`, `"NY"`, `"New York"` → `"New York"`; `"England and Wales"` unchanged); `test_one_party_across_two_contracts` (two graphs with `"Excite, Inc."` ×2 and `"EXCITE INC"` ×1 → name `"Excite, Inc."`, aliases `["EXCITE INC"]`, edges point to the new name); `test_in_contract_aliases_are_not_shared` (`"Client"` alias absent from the output node); `test_vitamin_fixture_is_unchanged_in_counts` (`tests/fixtures/vitamin_shoppe_expected.json` normalized alone keeps `counts()`).
-- [ ] **Step 2: Run them** `uv run pytest tests/unit/test_normalize.py -v` → FAIL (import error).
-- [ ] **Step 3: Implement** `normalize.py`.
-- [ ] **Step 4: Run them** → PASS; full `uv run pytest` green.
-- [ ] **Review:** show the before/after names on the Vitamin Shoppe graph and one two-contract example.
-- [ ] **Step 5: Commit** `feat(graph): normalize party and jurisdiction names across contracts`
+- [x] **Step 1: Write the failing tests:** `test_party_key_ignores_case_punctuation_and_suffix` (`"Excite, Inc."`, `"EXCITE INC"`, `"Excite Inc"` → `"excite"`); `test_party_key_keeps_every_word` (`"Federated Securities Corp."` ≠ `"Federated Investors, Inc."`); `test_jurisdiction_name` (`"the laws of the State of New York"`, `"NY"`, `"New York"` → `"New York"`; `"England and Wales"` unchanged); `test_one_party_across_two_contracts` (two graphs with `"Excite, Inc."` ×2 and `"EXCITE INC"` ×1 → name `"Excite, Inc."`, aliases `["EXCITE INC"]`, edges point to the new name); `test_in_contract_aliases_are_not_shared` (`"Client"` alias absent from the output node); `test_vitamin_fixture_is_unchanged_in_counts` (`tests/fixtures/vitamin_shoppe_expected.json` normalized alone keeps `counts()`).
+- [x] **Step 2: Run them** `uv run pytest tests/unit/test_normalize.py -v` → FAIL (import error).
+- [x] **Step 3: Implement** `normalize.py`.
+- [x] **Step 4: Run them** → PASS; full `uv run pytest` green.
+- [x] **Review:** show the before/after names on the Vitamin Shoppe graph and one two-contract example. Done: Vitamin keeps its 2 parties and California; in-contract aliases ("Excite", "Client") leave the shared node and stay in the PARTY_TO role; "Federated Securities Corp." and "Federated Investors, Inc." stay apart.
+- [x] **Step 5: Commit** `feat(graph): normalize party and jurisdiction names across contracts`
 
 ### Task 2: `AMENDS` edges from file names
 
@@ -70,12 +70,12 @@
 **Interfaces:**
 - Produces: `amendment_links(contract_keys: list[str]) -> list[tuple[str, str]]`, pairs `(newer_key, amended_key)` (D3)
 
-- [ ] **Step 1: Write the failing tests:** `test_federated_chain` (the four real Federated keys → `[(…_AMENDMENT, base), (…_SECONDAMENDMENT, …_AMENDMENT)]`); `test_power_of_attorney_is_not_an_amendment`; `test_amendment_without_its_base_is_skipped` (no base key in the list → no pair).
-- [ ] **Step 2: Run them** → FAIL.
-- [ ] **Step 3: Implement** `amends.py`.
-- [ ] **Step 4: Run them** → PASS.
-- [ ] **Review:** run it on the 30 real file names and show the pairs.
-- [ ] **Step 5: Commit** `feat(graph): AMENDS links between CUAD amendments`
+- [x] **Step 1: Write the failing tests:** `test_federated_chain` (the four real Federated keys → `[(…_AMENDMENT, base), (…_SECONDAMENDMENT, base)]`); `test_power_of_attorney_is_not_an_amendment`; `test_amendment_without_its_base_is_skipped` (no base key in the list → no pair).
+- [x] **Step 2: Run them** → FAIL.
+- [x] **Step 3: Implement** `amends.py`.
+- [x] **Step 4: Run them** → PASS.
+- [x] **Review:** run it on the 30 real file names and show the pairs. Done: exactly the two Federated amendments point to the Services Agreement; _POWEROF is left out.
+- [x] **Step 5: Commit** `feat(graph): AMENDS links between CUAD amendments`
 
 ### Task 3: Neo4j load with constraints and MERGE
 
