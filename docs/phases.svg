@@ -10,7 +10,9 @@
 <line x1="340" y1="70" x2="340" y2="80" stroke="#888780" stroke-width="1"/>
 <rect x="40" y="80" width="600" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
 <text x="60" y="100" font-size="14" font-weight="bold" fill="#085041" dominant-baseline="central">2. Chunks to facts</text>
-<text x="60" y="118" font-size="12" fill="#0F6E56" dominant-baseline="central">Done when: the Vitamin Shoppe extraction matches the 23 relationships of 4.6</text>
+<text x="60" y="118" font-size="12" fill="#0F6E56" dominant-baseline="central">Done when: the Vitamin Shoppe extraction misses none of the 23 facts of 4.6</text>
+<rect x="548" y="93" width="80" height="24" rx="12" fill="#0F6E56"/>
+<text x="588" y="105" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">✓ Done</text>
 <line x1="340" y1="130" x2="340" y2="140" stroke="#888780" stroke-width="1"/>
 <rect x="40" y="140" width="600" height="50" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
 <text x="60" y="160" font-size="14" font-weight="bold" fill="#085041" dominant-baseline="central">3. Facts to graph</text>

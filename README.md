@@ -18,7 +18,7 @@ The full design is in [docs/spec.md](docs/spec.md).
 | Phase | What it builds | Status |
 |---|---|---|
 | 1. Documents to chunks | PDF → chunks → embeddings → OpenArch, vector search | **Done** |
-| 2. Chunks to facts | LLM extraction into a fixed schema, verbatim-quote check | Planned |
+| 2. Chunks to facts | LLM extraction into a fixed schema, verbatim-quote check | **Done** |
 | 3. Facts to graph | Normalization, Neo4j load, extraction evaluation | Planned |
 | 4. Graph to tools | Prebuilt Cypher queries as agent tools | Planned |
 | 5. Tools to answers | Agent, conversation memory, `POST /ask` | Planned |
@@ -32,6 +32,8 @@ The full design is in [docs/spec.md](docs/spec.md).
 
 Our code does the parsing, chunking and embedding; OpenArch stores the
 results and runs the vector search.
+
+![Phase 1: what each ingestion file does and what comes out](docs/ingestion-flow.svg)
 
 ```
  30 CUAD contracts (PDF)
@@ -58,6 +60,42 @@ Ingesting the 30 contracts gives **618 chunks** in about 1 minute (about
 2 seconds per contract). A full run costs under US$ 0.01 in OpenAI calls; a
 second run makes no OpenAI call at all, because every chunk text is already
 in the cache.
+
+## How phase 2 works
+
+An LLM reads every chunk and returns facts in a fixed shape; our code keeps
+only the facts it can prove and merges them into one graph per contract.
+
+![Phase 2: what each extraction file does and what comes out](docs/extraction-files.svg)
+
+- **Two passes.** Pass 1 reads the first chunk (the preamble) for the title,
+  dates and parties with their aliases ("Client" is Vitamin Shoppe). Pass 2
+  reads every chunk, given that party list, for clauses (the 33 CUAD
+  categories, sent with CUAD's own definitions), the governing law and the
+  term. Both use OpenAI structured output (`gpt-5.4-mini`, `temperature=0`):
+  the answer must fit a Pydantic model.
+- **Every fact carries a quote, and is kept only if the quote proves it.**
+  The quote must be written in its own chunk, word for word, and the value
+  must be named inside the quote, as whole words: a real sentence about Texas
+  cannot prove `GOVERNED_BY California`. Dropped facts are listed with the
+  reason, never lost in silence.
+- **One graph per contract**, validated by the schema as it is built: 4 node
+  labels, 6 relationship types, and only the 6 allowed triples. Every edge
+  keeps the id of the chunk that proves it.
+
+![Phase 2: what the data is after each step](docs/extraction-data-flow.svg)
+
+**Result on the test contract (Vitamin Shoppe).** Every fact of the
+hand-written ground truth is found (4 clauses, 23 relationships) in each of
+the three integration-test runs. The model also returns extra clauses;
+judged one by one against CUAD's own definitions, several are real clauses
+that CUAD's annotators marked "No", and the rest are wrong, a few per run
+with the current prompt. Precision is measured over all 30 contracts in
+phase 3. A run makes 31 LLM calls and costs about
+US$ 0.075 per contract.
+
+More diagrams: [the three checks](docs/extraction-flow.svg) and
+[what each fact becomes, on real data](docs/build-example.svg).
 
 ## Running it
 
@@ -117,6 +155,18 @@ for hit in hits:
 
 Pass `doc_id=` to search a single contract.
 
+**6. Extract facts.** Reads the chunks saved by
+`scripts/preview_chunks.py --all --save` (see below) and writes one graph per
+contract to `data/interim/facts/`:
+
+```bash
+uv run python -m contract_graphrag.extraction.extract --only VITAMIN
+```
+
+It prints the counts per node label and relationship type, every dropped
+fact with its reason, and the tokens used. If the LLM fails on any chunk, the
+contract is reported as failed and gets no graph, and the run goes on.
+
 ## Looking at the results
 
 **The chunks, before they are sent.** A local page shows every chunk of the
@@ -152,7 +202,13 @@ uv run pytest -m integration   # needs Docker running, .env and the CUAD data
 The unit tests use fake OpenAI and OpenArch clients. The integration tests
 run the real pipeline on a few contracts, check that a rerun changes nothing,
 and that a search filtered by one contract never returns another's chunks.
-They cost a fraction of a cent, since embeddings come from the cache.
+The ingestion ones cost a fraction of a cent, since embeddings come from the
+cache; the extraction one makes 31 LLM calls (about US$ 0.075) and fails if
+any fact of the Vitamin Shoppe ground truth is missing.
+
+One unit test is a safety net for the extraction rules: it rebuilds the
+ground truth from the facts a perfect LLM would return, on the real chunks,
+and fails if any rule drops a true fact.
 
 ## Design notes
 
@@ -163,6 +219,12 @@ They cost a fraction of a cent, since embeddings come from the cache.
   chunk ids are global across documents; an unreadable Parquet is indexed as
   zero rows with no error (hence the check after each contract); document
   names are cut at 100 characters.
+- **One clause node per category and contract**, with a stable id; when a
+  category shows up in several chunks, the first proven quote is kept and
+  the parties it binds or benefits are the union of all of them.
+- **The ground truth is checked for what is missing, not for what is extra**
+  (phase 2 plan, D3): CUAD itself misses clauses, so an extra fact is judged
+  by hand rather than failed.
 - **Known limitations**: some layout noise remains in the text
   ("Confidential Treatment" banners, paragraphs split by page breaks), and an
   overlap can start in the middle of a word.
@@ -172,11 +234,12 @@ They cost a fraction of a cent, since embeddings come from the cache.
 ```
 src/contract_graphrag/
   ingestion/     subset, parse, clean, chunking, embeddings, parquet, ingest
+  extraction/    schema, facts, prompt, llm, verify, build, compare, extract
   openarch.py    OpenArch REST client
   retrieval/     search_chunks
   config.py      settings read from .env
 scripts/         chunk preview and viewer
-tests/           unit/ and integration/
+tests/           unit/, integration/ and fixtures/ (the hand-written ground truth)
 infra/           docker-compose.yml
 docs/            spec, plans, images
 ```
