@@ -1,0 +1,175 @@
+# Phase 3: Facts to Graph — Implementation Plan
+
+> Tasks are done one at a time, in order. Each ends with a **Review** step that is checked before the next task starts. Steps use checkboxes (`- [ ]`) to track progress. Claude writes all code and tests; each piece is explained before moving on (dev-com-lucca plugin: `modo-dev` + `professor`).
+
+**Goal:** Load the graphs of the 30 contracts into Neo4j as one connected graph (the same company or law is one node across contracts), and measure the extraction against the CUAD annotations.
+
+**Architecture:** Phase 2 writes one `ContractGraph` per contract to `data/interim/facts/`. Phase 3 adds a load step: read all graphs, normalize party and jurisdiction names across contracts, swap each contract's placeholder `doc_id` for its OpenArch document id, add `AMENDS` edges, then write to Neo4j with uniqueness constraints and `MERGE`, so a rerun updates instead of duplicating. A separate evaluation script compares the graphs with `master_clauses.csv` and writes a report.
+
+**Tech Stack:** Python 3.12, uv, Pydantic v2, official `neo4j` Python driver (new dependency), Neo4j 5 from `infra/docker-compose.yml`, pytest.
+
+**Spec:** `docs/spec.md` (sections 4, 8.1, 8.3 measurement 1, 9 phase 3)
+
+## Global Constraints
+
+- Done when (spec 9, phase 3): "Graph loaded; precision and recall per field reported; duplicate rate known".
+- Node keys and constraints exactly as spec 4.2: `Contract.doc_id`, `Party.name`, `Clause.clause_id`, `Jurisdiction.name`, each with a Neo4j uniqueness constraint. Neo4j enforces only these; triples stay enforced by `ContractGraph` (spec 4.4).
+- Nothing reaches Neo4j without passing `ContractGraph` validation again after normalization.
+- Every relationship keeps its `chunk_id`; `PARTY_TO` keeps `role` (spec 4.3, 4.5 #7, #9).
+- Relationship types are never built from data into Cypher text: one fixed query per type from `RelationshipType`.
+- `Contract.doc_id` in Neo4j is the OpenArch document id (spec 4.2), the same id `search_chunks` filters by.
+- Neo4j settings from `.env`: `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD` (already in `.env.example`). No password in code or Git.
+- Paid LLM calls (the 29 missing extractions, about US$ 2.20) run only after the user says yes.
+- Unit tests offline; anything needing Neo4j, OpenArch or OpenAI is marked `integration`.
+- Repository in English only; personal notes in `notes/` (gitignored).
+
+## Review Focus
+
+1. The same company written differently across contracts ("Excite, Inc." / "EXCITE INC" / "Excite Inc"). Expected: one `Party` node; the other spellings kept in `aliases` (Task 1).
+2. Two different companies whose names differ only by a legal suffix are rare but real ("Federated Securities Corp." vs "Federated Investors, Inc."). Expected: only the suffix and punctuation are ignored, never a word, so they stay two nodes and show up as candidates in the duplicate report (Tasks 1, 7).
+3. Loading the same contract twice, or after re-extracting it with fewer clauses. Expected: same node and edge counts after the second load; clauses the new extraction no longer has are gone (Task 3).
+4. A contract whose OpenArch document is missing (OpenArch reset, phase 1 not run). Expected: the load stops before writing anything and names the contract (Task 4).
+5. A CUAD answer that is empty, or a date written as "9/23/98" vs "1998-09-23". Expected: an empty answer is "no fact" (counts for precision, not recall); dates compare as dates (Task 6).
+
+## Decisions taken before Task 1 (proposed; the user confirms at the plan review)
+
+- **D1. Canonical party name.** Parties match on a key: lower case, punctuation dropped, a trailing legal suffix dropped (`inc`, `incorporated`, `corp`, `corporation`, `co`, `company`, `llc`, `ltd`, `limited`, `lp`, `plc`). The node `name` is the spelling seen most often in that group (ties: first in contract-file order); the other spellings go to `aliases`. In-contract aliases like "Client" are not copied to the shared node: they mean a different party in each contract (spec 4.5 #8) and `build.py` already resolved them.
+- **D2. Jurisdiction name.** Drop "the laws of", "the State of", "the Commonwealth of", "State of"; map the 50 US state abbreviations ("NY" → "New York"); otherwise keep the text with collapsed spaces in title case.
+- **D3. `AMENDS` from file names.** CUAD names amendments after their base agreement (`..._AMENDMENT`, `..._SECONDAMENDMENT`). The load links `X_SECONDAMENDMENT -AMENDS-> X_AMENDMENT -AMENDS-> X`. `_POWEROF` (power of attorney) is not an amendment. No LLM; `chunk_id` of the edge is the newer contract's first chunk.
+- **D4. Duplicate rate.** After the load: Party pairs whose keys are close (`difflib.SequenceMatcher` ratio ≥ 0.85, or one key contains the other) are duplicate candidates. Rate = parties in a candidate pair / all parties. The pairs are listed in the report for a human verdict.
+- **D5. Where measurement 1 is recorded.** Spec 8.3 says LangSmith. LangSmith arrives with the agent (measurements 2 and 3); this phase writes the report to `docs/evaluation/phase-3-extraction.md` (committed) and `data/interim/evaluation.json`.
+
+---
+
+### Task 1: Name normalization across contracts
+
+**Files:**
+- Create: `src/contract_graphrag/graph/__init__.py`, `src/contract_graphrag/graph/normalize.py`
+- Test: `tests/unit/test_normalize.py`
+
+**Interfaces:**
+- Consumes: `ContractGraph`, `PartyNode`, `JurisdictionNode`, `Relationship` from `extraction/schema.py`
+- Produces:
+  - `party_key(name: str) -> str` (D1)
+  - `jurisdiction_name(text: str) -> str` (D2)
+  - `normalize_graphs(graphs: dict[str, ContractGraph]) -> dict[str, ContractGraph]`: keyed by `contract_key`, same order; party and jurisdiction names replaced by their canonical form in nodes **and** in relationship `source`/`target`; each result re-validated as `ContractGraph`
+
+- [ ] **Step 1: Write the failing tests:** `test_party_key_ignores_case_punctuation_and_suffix` (`"Excite, Inc."`, `"EXCITE INC"`, `"Excite Inc"` → `"excite"`); `test_party_key_keeps_every_word` (`"Federated Securities Corp."` ≠ `"Federated Investors, Inc."`); `test_jurisdiction_name` (`"the laws of the State of New York"`, `"NY"`, `"New York"` → `"New York"`; `"England and Wales"` unchanged); `test_one_party_across_two_contracts` (two graphs with `"Excite, Inc."` ×2 and `"EXCITE INC"` ×1 → name `"Excite, Inc."`, aliases `["EXCITE INC"]`, edges point to the new name); `test_in_contract_aliases_are_not_shared` (`"Client"` alias absent from the output node); `test_vitamin_fixture_is_unchanged_in_counts` (`tests/fixtures/vitamin_shoppe_expected.json` normalized alone keeps `counts()`).
+- [ ] **Step 2: Run them** `uv run pytest tests/unit/test_normalize.py -v` → FAIL (import error).
+- [ ] **Step 3: Implement** `normalize.py`.
+- [ ] **Step 4: Run them** → PASS; full `uv run pytest` green.
+- [ ] **Review:** show the before/after names on the Vitamin Shoppe graph and one two-contract example.
+- [ ] **Step 5: Commit** `feat(graph): normalize party and jurisdiction names across contracts`
+
+### Task 2: `AMENDS` edges from file names
+
+**Files:**
+- Create: `src/contract_graphrag/graph/amends.py`
+- Test: `tests/unit/test_amends.py`
+
+**Interfaces:**
+- Produces: `amendment_links(contract_keys: list[str]) -> list[tuple[str, str]]`, pairs `(newer_key, amended_key)` (D3)
+
+- [ ] **Step 1: Write the failing tests:** `test_federated_chain` (the four real Federated keys → `[(…_AMENDMENT, base), (…_SECONDAMENDMENT, …_AMENDMENT)]`); `test_power_of_attorney_is_not_an_amendment`; `test_amendment_without_its_base_is_skipped` (no base key in the list → no pair).
+- [ ] **Step 2: Run them** → FAIL.
+- [ ] **Step 3: Implement** `amends.py`.
+- [ ] **Step 4: Run them** → PASS.
+- [ ] **Review:** run it on the 30 real file names and show the pairs.
+- [ ] **Step 5: Commit** `feat(graph): AMENDS links between CUAD amendments`
+
+### Task 3: Neo4j load with constraints and MERGE
+
+**Files:**
+- Create: `src/contract_graphrag/graph/neo4j_load.py`
+- Modify: `src/contract_graphrag/config.py` (add `neo4j_uri: str = "bolt://localhost:7687"`, `neo4j_user: str = "neo4j"`, `neo4j_password: SecretStr`), `pyproject.toml` (`uv add neo4j`)
+- Test: `tests/unit/test_neo4j_rows.py`, `tests/integration/test_neo4j_load.py`
+
+**Interfaces:**
+- Consumes: `ContractGraph`
+- Produces:
+  - `CONSTRAINTS: list[str]` (4 × `CREATE CONSTRAINT … IF NOT EXISTS … REQUIRE … IS UNIQUE`)
+  - `graph_to_rows(graph: ContractGraph) -> dict[str, list[dict]]`: keys `"Contract"`, `"Party"`, `"Clause"`, `"Jurisdiction"` and each relationship type; values are plain dicts ready for `UNWIND $rows` (dates as ISO strings)
+  - `create_constraints(driver) -> None`
+  - `load_contract(driver, graph: ContractGraph) -> None`: in one transaction, delete the contract's `Clause` nodes and its outgoing edges, then `MERGE` nodes (`SET n += row`) and `MERGE` each edge by type (`SET r.chunk_id`, `r.role`); shared `Party`/`Jurisdiction` nodes are never deleted
+  - `graph_counts(driver) -> dict[str, int]`: same keys as `ContractGraph.counts()`, read from Neo4j
+
+- [ ] **Step 1: Write the failing unit tests:** `test_rows_for_vitamin_fixture` (row counts equal `counts()`; `PARTY_TO` rows carry `role`; dates are `"1998-09-23"` strings); `test_one_query_per_relationship_type` (the query table has exactly the 6 `RelationshipType` values and no query is built with an f-string from data).
+- [ ] **Step 2: Write the failing integration test** (`@pytest.mark.integration`, needs `docker compose up neo4j`): `test_load_twice_gives_same_counts` (load the fixture twice → `graph_counts` equals spec 4.6: 1/2/4/1 nodes, 23 relationships); `test_reload_with_fewer_clauses_removes_the_old_ones`.
+- [ ] **Step 3: Run them** → FAIL.
+- [ ] **Step 4: Implement** config fields, `uv add neo4j`, `neo4j_load.py`.
+- [ ] **Step 5: Run** `uv run pytest` and `uv run pytest -m integration tests/integration/test_neo4j_load.py` → PASS.
+- [ ] **Review:** open the Neo4j Browser (`http://localhost:7474`), run `MATCH (n)-[r]->(m) RETURN n, r, m` and look at the Vitamin Shoppe graph together; screenshot to `docs/images/`.
+- [ ] **Step 6: Commit** (two commits: `build: add the neo4j driver`, then `feat(graph): load a contract graph into Neo4j with MERGE`)
+
+### Task 4: Load command for all contracts
+
+**Files:**
+- Create: `src/contract_graphrag/graph/load.py` (CLI: `uv run python -m contract_graphrag.graph.load [--only TEXT]`)
+- Test: `tests/unit/test_load.py`
+
+**Interfaces:**
+- Consumes: `normalize_graphs` (Task 1), `amendment_links` (Task 2), `create_constraints`, `load_contract`, `graph_counts` (Task 3), `OpenArchClient.find_child`, `document_name`, the folder `ingest.py` uses (`ROOT_ID`, `CONTRACTS_FOLDER`)
+- Produces:
+  - `resolve_doc_ids(oa, contract_keys: list[str]) -> dict[str, str]`: `contract_key` → OpenArch id; raises `LoadError` naming every missing contract
+  - `prepare(graphs: dict[str, ContractGraph], doc_ids: dict[str, str]) -> list[ContractGraph]`: normalized, `doc_id` swapped in nodes and edges, `AMENDS` added to the newer contract's graph (its target `Contract` node added as a key-only stub), each re-validated
+  - `main()`: read `data/interim/facts/*.json`, resolve ids (all first: nothing is written if one is missing), prepare, create constraints, load each, print `graph_counts`
+
+- [ ] **Step 1: Write the failing tests** (fake OpenArch client): `test_missing_document_stops_before_any_write`; `test_doc_id_is_swapped_in_nodes_and_edges`; `test_amends_edge_is_added_and_valid`.
+- [ ] **Step 2: Run them** → FAIL.
+- [ ] **Step 3: Implement** `load.py`.
+- [ ] **Step 4: Run them** → PASS; then with OpenArch and Neo4j up, `uv run python -m contract_graphrag.graph.load --only VITAMIN` → counts as spec 4.6.
+- [ ] **Review:** show the run output; in Neo4j, `MATCH (c:Contract) RETURN c.doc_id, c.title` returns the OpenArch id.
+- [ ] **Step 5: Commit** `feat(graph): load command for the saved contract graphs`
+
+### Task 5: Extract the 29 missing contracts
+
+**Files:**
+- Modify: `src/contract_graphrag/extraction/extract.py` (`--skip-existing`; also write `BuildReport` next to the graph as `<contract>.report.json`, needed for the discard share in Task 6)
+- Test: `tests/unit/test_extract.py`
+
+- [ ] **Step 1: Write the failing tests:** `test_skip_existing_does_not_call_the_llm` (fake client counts 0 calls when the facts file exists); `test_report_is_written_next_to_the_graph`.
+- [ ] **Step 2: Run them** → FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run them** → PASS.
+- [ ] **Step 5: Ask the user** (cost about 29 × US$ 0.075 ≈ US$ 2.20), then run `uv run python -m contract_graphrag.extraction.extract --skip-existing`. Vitamin Shoppe is re-run once without the flag to get its report file (US$ 0.075).
+- [ ] **Step 6:** `uv run python -m contract_graphrag.graph.load` (all 30).
+- [ ] **Review:** extraction summary (written / failed / tokens / cost); Neo4j counts; one cross-contract query (`MATCH (p:Party)-[:PARTY_TO]->(c) WITH p, count(c) AS n WHERE n > 1 RETURN p.name, n`) to see shared parties.
+- [ ] **Step 7: Commit** `feat(extraction): skip already extracted contracts and save the build report`
+
+### Task 6: Extraction evaluation against CUAD (spec 8.3, measurement 1)
+
+**Files:**
+- Create: `src/contract_graphrag/evaluation/__init__.py`, `src/contract_graphrag/evaluation/cuad_truth.py`, `src/contract_graphrag/evaluation/extraction_eval.py` (CLI)
+- Test: `tests/unit/test_cuad_truth.py`, `tests/unit/test_extraction_eval.py`
+
+**Interfaces:**
+- Consumes: `master_clauses.csv`, the prepared graphs from `load.prepare` (Task 4), `party_key`, `jurisdiction_name` (Task 1), `*.report.json` (Task 5)
+- Produces:
+  - `truth_for(row: dict[str, str]) -> dict[str, set[str]]`: per field `parties`, `agreement_date`, `effective_date`, `expiration_date`, `governing_law`, `clauses`; parties split on `;` with the `("alias")` part dropped and keyed by `party_key`; dates parsed to ISO (`9/23/98` → `1998-09-23`); clauses = categories whose `-Answer` is `Yes`
+  - `facts_for(graph: ContractGraph) -> dict[str, set[str]]`: same fields from the graph
+  - `score(pairs: list[tuple[dict, dict]]) -> dict[str, dict[str, float]]`: per field `precision`, `recall`, `tp`, `fp`, `fn` (micro-averaged over contracts)
+  - `duplicate_candidates(names: list[str]) -> list[tuple[str, str]]` (D4)
+  - `main()`: writes `data/interim/evaluation.json` and `docs/evaluation/phase-3-extraction.md` (per-field table, duplicate rate with the candidate pairs, quote-check discard share, per-contract misses)
+
+- [ ] **Step 1: Write the failing tests:** `test_truth_for_vitamin_row` (parties `{"excite", "vitamin shoppe industries"}`, dates `1998-09-23`, law `California`, clauses = the 4 of spec 4.6); `test_empty_answer_is_no_fact`; `test_score_counts` (hand-made pairs → known precision/recall); `test_duplicate_candidates` (`"Excite"`/`"Excite Holdings"` flagged, `"Excite"`/`"Netgrocer"` not).
+- [ ] **Step 2: Run them** → FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run them** → PASS; then `uv run python -m contract_graphrag.evaluation.extraction_eval`.
+- [ ] **Review:** read the report together; for the weakest field, open two misses and say why (extraction error, CUAD annotation, or normalization).
+- [ ] **Step 5: Commit** `feat(evaluation): extraction precision and recall against CUAD` and the report `docs: phase 3 extraction evaluation`
+
+### Task 7: README and "done when"
+
+**Files:**
+- Modify: `README.md` (phase 3 row → Done; "How phase 3 works" with one pipeline figure; the evaluation table; Neo4j screenshot), `docs/spec.md` only if a decision above changes it (D3, D5)
+- Create: `docs/load-pipeline.json` + `docs/load-pipeline.svg` (skill `dev-com-lucca:diagramas`)
+
+- [ ] **Step 1:** ASCII proposal of the figure in chat; after the OK, JSON → SVG, render and check.
+- [ ] **Step 2:** README and spec updates.
+- [ ] **Step 3:** full `uv run pytest` and `uv run pytest -m integration` (with services up) → PASS; paste the output.
+- [ ] **Step 4:** reviewer subagent `dev-com-lucca:revisor` on `phase/3-facts-to-graph` vs `main`, with only the phase goal; findings to the user; agreed ones fixed with a test and recorded below.
+- [ ] **Step 5:** with the user's yes: push and open the PR (English, for a reviewer); the user merges.
+
+## Review findings
+
+(filled in at Task 7, step 4)
