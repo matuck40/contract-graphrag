@@ -1,0 +1,137 @@
+"""Load the saved contract graphs into Neo4j (phase 3).
+
+Run: uv run python -m contract_graphrag.graph.load [--only TEXT] [--reset]
+
+What: read every graph phase 2 saved in data/interim/facts, give party and
+jurisdiction names one spelling across contracts, replace each contract's
+placeholder doc_id (its file name) with its OpenArch document id, write the
+contracts to Neo4j, then the AMENDS edges between them, and print the counts.
+
+Why: the agent filters chunk searches by the OpenArch id (spec 4.2), so the
+graph must use the same id. All ids are looked up first: if one contract is
+missing in OpenArch, nothing is written, rather than a half-loaded graph.
+"""
+
+import argparse
+import sys
+
+from neo4j import GraphDatabase
+
+from contract_graphrag.config import get_settings
+from contract_graphrag.extraction.extract import CHUNKS_DIR, FACTS_DIR, load_chunks
+from contract_graphrag.extraction.schema import ContractGraph, Relationship
+from contract_graphrag.graph.amends import amendment_links
+from contract_graphrag.graph.neo4j_load import (
+    create_constraints,
+    graph_counts,
+    load_amends,
+    load_contract,
+    reset_graph,
+)
+from contract_graphrag.graph.normalize import normalize_graphs
+from contract_graphrag.ingestion.ingest import CONTRACTS_FOLDER, CUAD_DIR
+from contract_graphrag.ingestion.subset import select_subset
+from contract_graphrag.openarch import ROOT_ID, OpenArchClient, document_name
+
+
+class LoadError(RuntimeError):
+    """The load cannot start: something it needs is missing."""
+
+
+def resolve_doc_ids(oa, pdf_names: dict[str, str]) -> dict[str, str]:
+    """contract_key -> OpenArch document id, for every contract given.
+
+    pdf_names maps contract_key to the real PDF file name: phase 1 named each
+    document after it (shortened by document_name), and CUAD mixes ".pdf" and
+    ".PDF", so the name cannot be rebuilt from the key.
+    """
+    folder_id = oa.find_child(ROOT_ID, CONTRACTS_FOLDER)
+    if folder_id is None:
+        raise LoadError(f"OpenArch has no {CONTRACTS_FOLDER!r} folder: run the phase 1 ingestion first")
+    found = {key: oa.find_child(folder_id, document_name(name)) for key, name in pdf_names.items()}
+    # Report every missing contract at once, not only the first one.
+    missing = sorted(key for key, doc_id in found.items() if doc_id is None)
+    if missing:
+        raise LoadError("not in OpenArch (run the phase 1 ingestion for them): " + "; ".join(missing))
+    return found
+
+
+def _with_doc_id(graph: ContractGraph, old: str, new: str) -> ContractGraph:
+    """The same graph with one contract's doc_id replaced, in nodes and edges."""
+    data = graph.model_dump()
+    for contract in data["contracts"]:
+        if contract["doc_id"] == old:
+            contract["doc_id"] = new
+    for rel in data["relationships"]:
+        rel["source"] = new if rel["source"] == old else rel["source"]
+        rel["target"] = new if rel["target"] == old else rel["target"]
+    return ContractGraph.model_validate(data)  # checked again against the schema
+
+
+def prepare(graphs: dict[str, ContractGraph], doc_ids: dict[str, str]) -> list[ContractGraph]:
+    """Normalized graphs, each with its OpenArch doc_id, ready for load_contract."""
+    normalized = normalize_graphs(graphs)
+    return [_with_doc_id(graph, key, doc_ids[key]) for key, graph in normalized.items()]
+
+
+def amends_relationships(
+    contract_keys: list[str], doc_ids: dict[str, str], first_chunk_ids: dict[str, str]
+) -> list[Relationship]:
+    """One AMENDS edge per amendment found by file name, with OpenArch ids.
+
+    Its provenance (chunk_id) is the amendment's first chunk, where an
+    amendment names the agreement it changes.
+    """
+    return [
+        Relationship(type="AMENDS", source=doc_ids[newer], target=doc_ids[base], chunk_id=first_chunk_ids[newer])
+        for newer, base in amendment_links(contract_keys)
+    ]
+
+
+def main() -> None:
+    args = argparse.ArgumentParser(description="Load the saved contract graphs into Neo4j.")
+    args.add_argument("--only", help="load only contracts whose file name contains this text")
+    args.add_argument("--reset", action="store_true", help="delete everything in Neo4j first")
+    opts = args.parse_args()
+
+    # 1. The graphs phase 2 saved (one JSON per contract).
+    paths = sorted(FACTS_DIR.glob("*.json"))
+    if opts.only:
+        paths = [p for p in paths if opts.only.upper() in p.name.upper()]
+    if not paths:
+        raise SystemExit(f"No contract graphs in {FACTS_DIR}" + (f" match {opts.only!r}" if opts.only else ""))
+    graphs = {p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8")) for p in paths}
+    keys = list(graphs)
+
+    # 2. OpenArch ids for all of them before writing anything.
+    settings = get_settings()
+    pdf_names = {p.stem: p.name for p in select_subset(CUAD_DIR) if p.stem in graphs}
+    try:
+        doc_ids = resolve_doc_ids(OpenArchClient.from_settings(settings), pdf_names)
+    except LoadError as error:
+        raise SystemExit(f"Nothing loaded: {error}")
+
+    # 3. Normalize names and swap ids; then the AMENDS edges between contracts.
+    prepared = prepare(graphs, doc_ids)
+    first_chunks = {key: load_chunks(CHUNKS_DIR / f"{key}.json")[0]["id"] for key in keys}
+    amends = amends_relationships(keys, doc_ids, first_chunks)
+
+    # 4. Neo4j: constraints, every contract, then the edges between them.
+    auth = (settings.neo4j_user, settings.neo4j_password.get_secret_value())
+    with GraphDatabase.driver(settings.neo4j_uri, auth=auth) as driver:
+        if opts.reset:
+            reset_graph(driver)
+        create_constraints(driver)
+        for key, graph in zip(keys, prepared):
+            load_contract(driver, graph)
+            print(f"loaded {key}")
+        load_amends(driver, amends)
+        counts = graph_counts(driver)
+
+    print(f"\n{len(prepared)} contracts, {len(amends)} AMENDS edges. Neo4j now holds:")
+    print("  " + ", ".join(f"{name} {n}" for name, n in counts.items()))
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

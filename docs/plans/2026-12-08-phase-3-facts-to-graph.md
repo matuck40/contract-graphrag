@@ -103,23 +103,29 @@
 
 ### Task 4: Load command for all contracts
 
+> Changed at the start of Task 4 (user OK): `AMENDS` edges are loaded in a separate step after all contracts, because `load_contract` clears the clauses of every contract in the graph it gets (a stub base contract inside the amendment's graph would lose its clauses). OpenArch names come from the real PDF file names (`select_subset`), since CUAD mixes `.pdf` and `.PDF`. `--reset` empties Neo4j first, for a clean full reload.
+
 **Files:**
-- Create: `src/contract_graphrag/graph/load.py` (CLI: `uv run python -m contract_graphrag.graph.load [--only TEXT]`)
-- Test: `tests/unit/test_load.py`
+- Create: `src/contract_graphrag/graph/load.py` (CLI: `uv run python -m contract_graphrag.graph.load [--only TEXT] [--reset]`)
+- Modify: `src/contract_graphrag/graph/neo4j_load.py` (`load_amends`, `reset_graph`)
+- Test: `tests/unit/test_load.py`, `tests/integration/test_neo4j_load.py`
 
 **Interfaces:**
-- Consumes: `normalize_graphs` (Task 1), `amendment_links` (Task 2), `create_constraints`, `load_contract`, `graph_counts` (Task 3), `OpenArchClient.find_child`, `document_name`, the folder `ingest.py` uses (`ROOT_ID`, `CONTRACTS_FOLDER`)
+- Consumes: `normalize_graphs` (Task 1), `amendment_links` (Task 2), `create_constraints`, `load_contract`, `graph_counts`, `REL_QUERIES` (Task 3), `OpenArchClient.find_child`, `document_name`, `ROOT_ID`, `CONTRACTS_FOLDER`, `select_subset`, `CUAD_DIR`, `load_chunks`, `CHUNKS_DIR`, `FACTS_DIR`
 - Produces:
-  - `resolve_doc_ids(oa, contract_keys: list[str]) -> dict[str, str]`: `contract_key` → OpenArch id; raises `LoadError` naming every missing contract
-  - `prepare(graphs: dict[str, ContractGraph], doc_ids: dict[str, str]) -> list[ContractGraph]`: normalized, `doc_id` swapped in nodes and edges, `AMENDS` added to the newer contract's graph (its target `Contract` node added as a key-only stub), each re-validated
-  - `main()`: read `data/interim/facts/*.json`, resolve ids (all first: nothing is written if one is missing), prepare, create constraints, load each, print `graph_counts`
+  - `LoadError(Exception)`
+  - `resolve_doc_ids(oa, pdf_names: dict[str, str]) -> dict[str, str]`: `contract_key` → OpenArch id, looked up as `document_name(pdf file name)` in the contracts folder; raises `LoadError` naming every missing contract
+  - `prepare(graphs: dict[str, ContractGraph], doc_ids: dict[str, str]) -> list[ContractGraph]`: normalized, `doc_id` swapped in nodes and edges, each re-validated
+  - `amends_relationships(contract_keys: list[str], doc_ids: dict[str, str], first_chunk_ids: dict[str, str]) -> list[Relationship]`: one `AMENDS` per `amendment_links` pair, OpenArch ids on both ends, `chunk_id` = the amendment's first chunk
+  - `neo4j_load.load_amends(driver, rels: list[Relationship]) -> None` and `neo4j_load.reset_graph(driver) -> None`
+  - `main()`: read `data/interim/facts/*.json`, resolve ids (all first: nothing is written if one is missing), prepare, optionally reset, create constraints, load each contract, then the `AMENDS` edges, print `graph_counts`
 
-- [ ] **Step 1: Write the failing tests** (fake OpenArch client): `test_missing_document_stops_before_any_write`; `test_doc_id_is_swapped_in_nodes_and_edges`; `test_amends_edge_is_added_and_valid`.
-- [ ] **Step 2: Run them** → FAIL.
-- [ ] **Step 3: Implement** `load.py`.
-- [ ] **Step 4: Run them** → PASS; then with OpenArch and Neo4j up, `uv run python -m contract_graphrag.graph.load --only VITAMIN` → counts as spec 4.6.
-- [ ] **Review:** show the run output; in Neo4j, `MATCH (c:Contract) RETURN c.doc_id, c.title` returns the OpenArch id.
-- [ ] **Step 5: Commit** `feat(graph): load command for the saved contract graphs`
+- [x] **Step 1: Write the failing tests** (fake OpenArch client): `test_missing_document_is_named_before_any_write`; `test_upper_case_pdf_extension_is_found`; `test_doc_id_is_swapped_in_nodes_and_edges`; `test_amends_relationships_use_openarch_ids`; integration `test_amends_edge_is_loaded`.
+- [x] **Step 2: Run them** → FAIL.
+- [x] **Step 3: Implement** `load.py`, `load_amends`, `reset_graph`.
+- [x] **Step 4: Run them** → PASS; then with OpenArch and Neo4j up, `uv run python -m contract_graphrag.graph.load --only VITAMIN --reset` → counts of the extracted Vitamin graph.
+- [x] **Review:** show the run output; in Neo4j, `MATCH (c:Contract) RETURN c.doc_id, c.title` returns the OpenArch id. Done: `--only VITAMIN --reset` loaded 1 contract, doc_id `461a7f79-...` (OpenArch), 15 nodes and 52 relationships.
+- [x] **Step 5: Commit** `feat(graph): load command for the saved contract graphs`
 
 ### Task 5: Extract the 29 missing contracts
 

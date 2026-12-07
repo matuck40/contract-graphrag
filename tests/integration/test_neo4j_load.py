@@ -18,8 +18,8 @@ import pytest
 from neo4j import GraphDatabase
 
 from contract_graphrag.config import get_settings
-from contract_graphrag.extraction.schema import ContractGraph
-from contract_graphrag.graph.neo4j_load import create_constraints, graph_counts, load_contract
+from contract_graphrag.extraction.schema import ContractGraph, Relationship
+from contract_graphrag.graph.neo4j_load import create_constraints, graph_counts, load_amends, load_contract
 
 pytestmark = pytest.mark.integration  # every test in this file is "integration"
 
@@ -99,3 +99,16 @@ def test_reload_with_fewer_clauses_removes_the_old_ones(driver, prefix):
 
     # The dropped clause and its edges are gone; nothing else changed.
     assert _delta(graph_counts(driver), before) == ContractGraph.model_validate(smaller.model_dump()).counts()
+
+
+def test_amends_edge_is_loaded(driver, prefix):
+    # Two contracts already in Neo4j; the AMENDS edge goes between them after.
+    for key in ("base", "amendment"):
+        load_contract(driver, ContractGraph(contracts=[{"doc_id": f"{prefix}-{key}", "title": key}]))
+    before = graph_counts(driver)["AMENDS"]
+
+    rel = Relationship(type="AMENDS", source=f"{prefix}-amendment", target=f"{prefix}-base", chunk_id="c0")
+    load_amends(driver, [rel])
+    load_amends(driver, [rel])  # MERGE again: still one edge
+
+    assert graph_counts(driver)["AMENDS"] - before == 1

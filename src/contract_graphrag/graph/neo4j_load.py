@@ -20,7 +20,7 @@ from typing import get_args
 
 from neo4j import Driver, ManagedTransaction
 
-from contract_graphrag.extraction.schema import ALLOWED_TRIPLES, ContractGraph, RelationshipType
+from contract_graphrag.extraction.schema import ALLOWED_TRIPLES, ContractGraph, Relationship, RelationshipType
 
 # The unique key of each node label (spec 4.2).
 NODE_KEYS = {"Contract": "doc_id", "Party": "name", "Clause": "clause_id", "Jurisdiction": "name"}
@@ -106,6 +106,23 @@ def load_contract(driver: Driver, graph: ContractGraph) -> None:
     """Write one contract graph in a single transaction: all of it or nothing."""
     with driver.session() as session:
         session.execute_write(_write, graph)
+
+
+def load_amends(driver: Driver, rels: list[Relationship]) -> None:
+    """MERGE AMENDS edges between contracts that are already loaded.
+
+    Kept apart from load_contract: putting the base contract inside the
+    amendment's graph would make load_contract clear the base's clauses.
+    """
+    rows = [{"source": r.source, "target": r.target, "chunk_id": r.chunk_id, "role": None}
+            for r in rels if r.type == "AMENDS"]
+    if rows:
+        driver.execute_query(REL_QUERIES["AMENDS"], rows=rows)
+
+
+def reset_graph(driver: Driver) -> None:
+    """Delete every node and edge, for a clean full reload (load --reset)."""
+    driver.execute_query("MATCH (n) DETACH DELETE n")
 
 
 def graph_counts(driver: Driver) -> dict[str, int]:
