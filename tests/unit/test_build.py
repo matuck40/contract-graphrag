@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from datetime import date
+
 from contract_graphrag.extraction.build import build_contract_graph
 from contract_graphrag.extraction.compare import compare_graphs
 from contract_graphrag.extraction.facts import (
@@ -165,8 +167,10 @@ def test_every_relationship_has_the_chunk_id_of_its_fact():
 def test_first_verified_jurisdiction_wins():
     texas = JurisdictionFact(name="Texas", quote="governed by the laws of the State of Texas")
     california = JurisdictionFact(name="California", quote="governed by the laws of the State of California")
-    graph, _ = build({"c1": facts(jurisdiction=california), "c4": facts(jurisdiction=texas)})
+    graph, report = build({"c1": facts(jurisdiction=california), "c4": facts(jurisdiction=texas)})
     assert [j.name for j in graph.jurisdictions] == ["California"]
+    # The ignored one is reported, not dropped in silence (review finding 5).
+    assert any("Texas" in item and "California" in item for item in report.value_mismatches)
 
 
 def test_clause_id_is_stable_across_runs():
@@ -290,3 +294,55 @@ def test_alias_shared_by_two_parties_is_not_guessed():
     graph, report = build_one(text, facts([insurance]), header=both)
     assert edges(graph, "BINDS") == set()
     assert any("Party" in item for item in report.unknown_parties)
+
+
+def test_header_quote_is_checked():
+    # The header's quote was never checked (review finding 9). The title
+    # stays (a contract needs one), but the failure is reported.
+    _, missing = build_contract_graph(
+        KEY, CHUNKS, HEADER.model_copy(update={"quote": "NOT IN CHUNK AT ALL"}), {c["id"]: facts() for c in CHUNKS}
+    )
+    assert any(item.startswith("header") for item in missing.discarded_quotes)
+    _, unnamed = build_contract_graph(
+        KEY, CHUNKS, HEADER.model_copy(update={"quote": "entered into by and between"}), {c["id"]: facts() for c in CHUNKS}
+    )
+    assert any(item.startswith("header") for item in unnamed.value_mismatches)
+
+
+def test_jurisdiction_quote_must_be_about_the_law():
+    # "a Delaware corporation" names a state but is not a governing-law
+    # clause; it used to win as the first jurisdiction (review finding 5).
+    text = "Excite, Inc., a Delaware corporation, located at 555 Broadway."
+    delaware = JurisdictionFact(name="Delaware", quote="Excite, Inc., a Delaware corporation")
+    graph, report = build_one(text, facts(jurisdiction=delaware))
+    assert graph.jurisdictions == []
+    assert any("Delaware" in item for item in report.value_mismatches)
+
+
+def term(quote, **values) -> TermFact:
+    fields = {"expiration_date": None, "auto_renew": None, "notice_period_days": None} | values
+    return TermFact(term_text=quote, quote=quote, **fields)
+
+
+def test_term_values_need_their_own_proof():
+    # auto_renew, notice_period_days and expiration_date went in with no
+    # proof (review finding 8): each one not shown by the quote is dropped.
+    text = "The term of this Agreement is two years from the Launch Date."
+    graph, report = build_one(
+        text, ChunkFacts(clauses=[], jurisdiction=None,
+                         term=term(text, auto_renew=True, notice_period_days=90, expiration_date=date(2001, 1, 1)))
+    )
+    contract = graph.contracts[0]
+    assert contract.term_text == text  # the term itself is proven
+    assert (contract.auto_renew, contract.notice_period_days, contract.expiration_date) == (None, None, None)
+    assert len([item for item in report.value_mismatches if item.startswith("term")]) == 3
+
+
+def test_term_values_shown_by_the_quote_are_kept():
+    text = "This Agreement renews automatically unless either party gives 30 days notice before 2001."
+    graph, _ = build_one(
+        text, ChunkFacts(clauses=[], jurisdiction=None,
+                         term=term(text, auto_renew=True, notice_period_days=30, expiration_date=date(2001, 6, 30)))
+    )
+    contract = graph.contracts[0]
+    assert (contract.auto_renew, contract.notice_period_days, contract.expiration_date) == (True, 30, date(2001, 6, 30))

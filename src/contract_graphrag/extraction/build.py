@@ -16,6 +16,10 @@ The three checks, in order:
    whole words only ("Kansas" is not in "Arkansas").
 A clause, jurisdiction or term quote also needs a few words: a one-word
 quote ("Client") is in the chunk and names its value, yet proves nothing.
+The same idea for the other facts: the header's quote must name the title;
+a jurisdiction quote must speak of law ("a Delaware corporation" names a
+state, not the governing law); a term value (renewal, notice days, year of
+expiration) not shown by the term's quote is dropped, the term itself kept.
 
 Why one Clause per category: spec 4.6 counts clauses by category; when a
 category appears in several chunks, the first verified quote is kept as the
@@ -25,7 +29,7 @@ clause text and the BINDS/BENEFITS edges are the union of all of them.
 import re
 from dataclasses import dataclass, field
 
-from contract_graphrag.extraction.facts import ChunkFacts, ClauseFact, ContractHeader, PartyFact
+from contract_graphrag.extraction.facts import ChunkFacts, ClauseFact, ContractHeader, PartyFact, TermFact
 from contract_graphrag.extraction.schema import (
     ClauseNode,
     ContractGraph,
@@ -43,6 +47,9 @@ MUTUAL_PHRASES = ("each party", "either party", "neither party", "both parties")
 
 # The fewest words a clause, jurisdiction or term quote may have.
 MIN_QUOTE_WORDS = 4
+
+# A governing-law quote speaks of law: "laws of", "governed by".
+_LAW_WORDS = re.compile(r"\b(laws?|govern\w*)\b")
 
 
 @dataclass
@@ -86,6 +93,17 @@ class _Merger:
         self.clauses: dict[str, ClauseNode] = {}  # category -> node
         self.clause_edges: dict[tuple[str, str, str], str] = {}  # (type, category, party) -> chunk id
 
+    def check_header(self, first_chunk: dict) -> None:
+        """The title has no other proof than the header's quote. A failure is
+        reported only: the contract keeps its title, since it needs one."""
+        quote = self.header.quote
+        if not quote_in_chunk(quote, first_chunk["text"]):
+            self.report.discarded_quotes.append(f"header: quote not in chunk {first_chunk['id']}")
+        elif not _names_in_quote(quote, [self.header.title]):
+            self.report.value_mismatches.append(f"header: title {self.header.title!r} not in its quote")
+        else:
+            self.report.kept += 1
+
     def add_parties(self, first_chunk: dict) -> None:
         for party in self.header.parties:
             # Two header problems that would make ContractGraph reject the
@@ -116,13 +134,20 @@ class _Merger:
         text, cid = chunk["text"], chunk["id"]
 
         law = facts.jurisdiction
-        if law is not None and self.jurisdiction is None:
+        if law is not None and self.jurisdiction is not None:
+            if law.name != self.jurisdiction[0]:
+                self.report.value_mismatches.append(
+                    f"jurisdiction {law.name} ({cid}) ignored: {self.jurisdiction[0]} came first"
+                )
+        elif law is not None:
             if not quote_in_chunk(law.quote, text):
                 self.report.discarded_quotes.append(f"jurisdiction {law.name}: quote not in chunk {cid}")
             elif _too_short(law.quote):
                 self.report.discarded_quotes.append(f"jurisdiction {law.name}: quote too short ({cid})")
             elif not _names_in_quote(law.quote, [law.name]):
                 self.report.value_mismatches.append(f"jurisdiction {law.name}: not named in its quote ({cid})")
+            elif not _LAW_WORDS.search(_plain(law.quote)):
+                self.report.value_mismatches.append(f"jurisdiction {law.name}: its quote is not about law ({cid})")
             else:
                 self.jurisdiction = (law.name, cid)
                 self.report.kept += 1
@@ -131,14 +156,30 @@ class _Merger:
         if term is not None and self.term is None:
             if _too_short(term.quote):
                 self.report.discarded_quotes.append(f"term: quote too short ({cid})")
-            elif quote_in_chunk(term.quote, text) and quote_in_chunk(term.term_text, text):
-                self.term = (term, cid)
-                self.report.kept += 1
-            else:
+            elif not quote_in_chunk(term.quote, text):
                 self.report.discarded_quotes.append(f"term: quote not in chunk {cid}")
+            elif not quote_in_chunk(term.term_text, text):
+                self.report.discarded_quotes.append(f"term: term_text not in chunk {cid}")
+            else:
+                self.term = (self._proven_term(term, cid), cid)
+                self.report.kept += 1
 
         for clause in facts.clauses:
             self._add_clause(clause, text, cid)
+
+    def _proven_term(self, term: TermFact, cid: str) -> TermFact:
+        """The term with every value its quotes do not show set to None."""
+        proof = f"{term.quote} {term.term_text}"
+        unproven = {}
+        if term.auto_renew is not None and "renew" not in _plain(proof):
+            unproven["auto_renew"] = "no word about renewal"
+        if term.notice_period_days is not None and not _names_in_quote(proof, [str(term.notice_period_days)]):
+            unproven["notice_period_days"] = f"{term.notice_period_days} not in the quote"
+        if term.expiration_date is not None and not _names_in_quote(proof, [str(term.expiration_date.year)]):
+            unproven["expiration_date"] = f"year {term.expiration_date.year} not in the quote"
+        for name, why in unproven.items():
+            self.report.value_mismatches.append(f"term {name} dropped: {why} ({cid})")
+        return term.model_copy(update=dict.fromkeys(unproven))
 
     def _add_clause(self, clause: ClauseFact, text: str, cid: str) -> None:
         if not quote_in_chunk(clause.quote, text):
@@ -222,6 +263,7 @@ def build_contract_graph(
     read from); `facts` maps each chunk id to what pass 2 returned for it.
     """
     merger = _Merger(contract_key, header)
+    merger.check_header(chunks[0])
     merger.add_parties(chunks[0])
     for chunk in chunks:
         if chunk["id"] in facts:

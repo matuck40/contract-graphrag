@@ -30,7 +30,7 @@ CHUNKS = [
         "id": "c0",
         "index": 0,
         "section": None,
-        "text": 'Agreement between Excite, Inc. ("Excite") and Vitamin Shoppe Industries Inc. ("Client").',
+        "text": 'Sponsorship Agreement between Excite, Inc. ("Excite") and Vitamin Shoppe Industries Inc. ("Client").',
     },
     {
         "id": "c1",
@@ -54,7 +54,7 @@ HEADER = ContractHeader(
             quote='Vitamin Shoppe Industries Inc. ("Client")',
         ),
     ],
-    quote="Agreement between Excite, Inc.",
+    quote="Sponsorship Agreement between Excite, Inc.",
 )
 CHUNK_1_FACTS = ChunkFacts(
     clauses=[

@@ -35,7 +35,7 @@ _UNDERLINE_TAG = re.compile(r"</?u>")
 # so quotes with a real ";" were not found in the chunks. Replaced one to one,
 # not by a general Unicode normalization (NFKC), which would also rewrite the
 # full-width punctuation of the Chinese contracts.
-_GREEK_QUESTION_MARK = ";"
+_GREEK_QUESTION_MARK = "\u037e"  # looks like ";" but is not
 
 
 def _is_noise(line: str) -> bool:
