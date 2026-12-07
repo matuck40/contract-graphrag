@@ -73,6 +73,14 @@ class _Merger:
 
     def add_parties(self, first_chunk: dict) -> None:
         for party in self.header.parties:
+            # Two header problems that would make ContractGraph reject the
+            # whole contract: a party listed twice, a party with no role.
+            if any(kept.name == party.name for kept in self.parties):
+                self.report.value_mismatches.append(f"party {party.name}: listed twice in the header, first kept")
+                continue
+            if not party.role.strip():
+                self.report.value_mismatches.append(f"party {party.name}: no role")
+                continue
             if not quote_in_chunk(party.quote, first_chunk["text"]):
                 self.report.discarded_quotes.append(f"party {party.name}: quote not in chunk {first_chunk['id']}")
                 continue

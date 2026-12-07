@@ -164,3 +164,24 @@ def test_clause_id_is_stable_across_runs():
     first, _ = build({"c1": facts([ANTI])})
     second, _ = build({"c1": facts([ANTI])})
     assert first.clauses[0].clause_id == second.clauses[0].clause_id == clause_id(KEY, "Anti-Assignment")
+
+
+def header_with(parties) -> ContractHeader:
+    return HEADER.model_copy(update={"parties": parties})
+
+
+def test_party_listed_twice_is_kept_once():
+    # The header naming one party twice crashed ContractGraph ("node key is
+    # used twice") instead of being reported (review finding 6).
+    twice = header_with([*HEADER.parties, HEADER.parties[0]])
+    graph, report = build_contract_graph(KEY, CHUNKS, twice, {c["id"]: facts() for c in CHUNKS})
+    assert sorted(p.name for p in graph.parties) == [EXCITE, VS]
+    assert any("listed twice" in item for item in report.value_mismatches)
+
+
+def test_party_without_role_is_dropped_and_reported():
+    # PARTY_TO needs a role; an empty one crashed ContractGraph (finding 6).
+    no_role = header_with([HEADER.parties[0].model_copy(update={"role": " "}), HEADER.parties[1]])
+    graph, report = build_contract_graph(KEY, CHUNKS, no_role, {c["id"]: facts() for c in CHUNKS})
+    assert [p.name for p in graph.parties] == [VS]
+    assert any("no role" in item for item in report.value_mismatches)

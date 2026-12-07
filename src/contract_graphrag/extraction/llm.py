@@ -12,7 +12,7 @@ Focus 5). A refusal (no parsed object) counts as a failure too.
 from typing import TypeVar
 
 import openai
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from contract_graphrag.extraction.facts import ChunkFacts, ContractHeader, PartyFact
 from contract_graphrag.extraction.prompt import (
@@ -40,6 +40,10 @@ def _parse(client, *, model: str, instructions: str, text: str, shape: type[T], 
         )
     except openai.OpenAIError as error:
         raise ExtractionError(f"chunk {chunk_id}: API error: {error}") from error
+    except ValidationError as error:
+        # The SDK parses the answer with pydantic: a cut-off answer or an
+        # impossible value (a date such as 1998-02-30) fails here.
+        raise ExtractionError(f"chunk {chunk_id}: the answer does not fit {shape.__name__}: {error}") from error
     if response.output_parsed is None:
         raise ExtractionError(f"chunk {chunk_id}: the model gave no parsed answer (refusal)")
     return response.output_parsed

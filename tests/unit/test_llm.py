@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import httpx
 import openai
 import pytest
+from pydantic import ValidationError
 
 from contract_graphrag.config import Settings
 from contract_graphrag.extraction.facts import (
@@ -135,6 +136,16 @@ def test_refusal_raises_with_chunk_id():
 def test_api_error_raises_with_chunk_id():
     request = httpx.Request("POST", "https://api.openai.com/v1/responses")
     client = fake_client(error=openai.APIConnectionError(request=request))
+    with pytest.raises(ExtractionError, match="chunk-20"):
+        extract_chunk(CHUNK, PARTIES, client=client, model=MODEL)
+
+
+def test_answer_that_does_not_fit_the_shape_raises_with_chunk_id():
+    # A cut-off answer or an impossible date ("1998-02-30") makes the SDK
+    # raise pydantic's ValidationError, not an OpenAIError (review finding 1).
+    with pytest.raises(ValidationError) as caught:
+        ChunkFacts.model_validate_json('{"clauses": [')
+    client = fake_client(error=caught.value)
     with pytest.raises(ExtractionError, match="chunk-20"):
         extract_chunk(CHUNK, PARTIES, client=client, model=MODEL)
 

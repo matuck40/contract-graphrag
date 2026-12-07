@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from openai import OpenAI
+from pydantic import ValidationError
 
 from contract_graphrag.config import get_settings
 from contract_graphrag.extraction.build import BuildReport, build_contract_graph
@@ -88,7 +89,28 @@ def extract_contract(chunks_path: Path, client, *, model: str) -> tuple[Contract
     header = extract_header(chunks[0], client=client, model=model)
     # Pass 2: every chunk, the first one included, told who the parties are.
     facts = {chunk["id"]: extract_chunk(chunk, header.parties, client=client, model=model) for chunk in chunks}
-    return build_contract_graph(chunks_path.stem, chunks, header, facts)
+    try:
+        return build_contract_graph(chunks_path.stem, chunks, header, facts)
+    except ValidationError as error:
+        # ContractGraph rejected the merged facts: this contract fails, named,
+        # and a batch run goes on with the next one.
+        raise ExtractionError(f"{chunks_path.stem}: the graph is invalid: {error}") from error
+
+
+def extract_to_file(chunks_path: Path, client, *, model: str, out_dir: Path) -> tuple[ContractGraph, BuildReport]:
+    """Extract one contract and write its graph to out_dir/<contract>.json.
+
+    On failure the contract's old output is removed before the error is
+    raised again, so a graph from an earlier run never looks current.
+    """
+    out = out_dir / chunks_path.name
+    try:
+        graph, report = extract_contract(chunks_path, client, model=model)
+    except ExtractionError:
+        out.unlink(missing_ok=True)
+        raise
+    out.write_text(graph.model_dump_json(indent=2), encoding="utf-8")
+    return graph, report
 
 
 def print_report(graph: ContractGraph, report: BuildReport) -> None:
@@ -126,13 +148,12 @@ def main() -> None:
     for path in paths:
         print(path.stem)
         try:
-            graph, report = extract_contract(path, client, model=settings.llm_model)
+            graph, report = extract_to_file(path, client, model=settings.llm_model, out_dir=FACTS_DIR)
         except ExtractionError as error:
-            # Nothing is written for this contract: a partial graph would look complete.
+            # No graph for this contract (a partial one would look complete).
             failures += 1
             print(f"  FAILED: {error}")
             continue
-        (FACTS_DIR / path.name).write_text(graph.model_dump_json(indent=2), encoding="utf-8")
         print_report(graph, report)
 
     usage = client.usage

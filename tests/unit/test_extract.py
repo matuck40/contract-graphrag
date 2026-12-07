@@ -10,7 +10,10 @@ the graph, and that the token meter adds up every call.
 import json
 from types import SimpleNamespace
 
-from contract_graphrag.extraction.extract import MeteredClient, extract_contract
+import pytest
+
+from contract_graphrag.extraction import extract
+from contract_graphrag.extraction.extract import MeteredClient, extract_contract, extract_to_file
 from contract_graphrag.extraction.facts import (
     ChunkFacts,
     ClauseFact,
@@ -18,6 +21,8 @@ from contract_graphrag.extraction.facts import (
     JurisdictionFact,
     PartyFact,
 )
+from contract_graphrag.extraction.llm import ExtractionError
+from contract_graphrag.extraction.schema import ContractGraph
 
 KEY = "vitaminshoppe-test"
 CHUNKS = [
@@ -116,3 +121,36 @@ def test_metered_client_adds_up_every_call(tmp_path):
     extract_contract(write_chunks(tmp_path), client, model="test-model")
 
     assert (client.usage.calls, client.usage.input_tokens, client.usage.output_tokens) == (3, 300, 30)
+
+
+def test_failed_contract_removes_its_old_output(tmp_path):
+    # A graph left from an earlier run would look current after a failed
+    # run (review finding 10), so the old file goes before the error is raised.
+    out_dir = tmp_path / "facts"
+    out_dir.mkdir()
+    old = out_dir / f"{KEY}.json"
+    old.write_text("{}", encoding="utf-8")
+    refusing = SimpleNamespace(parse=lambda **kwargs: SimpleNamespace(output_parsed=None, usage=None))
+
+    with pytest.raises(ExtractionError):
+        extract_to_file(write_chunks(tmp_path), SimpleNamespace(responses=refusing), model="m", out_dir=out_dir)
+    assert not old.exists()
+
+
+def test_successful_contract_writes_its_graph(tmp_path):
+    out_dir = tmp_path / "facts"
+    out_dir.mkdir()
+    extract_to_file(write_chunks(tmp_path), SimpleNamespace(responses=FakeResponses()), model="m", out_dir=out_dir)
+    saved = ContractGraph.model_validate_json((out_dir / f"{KEY}.json").read_text(encoding="utf-8"))
+    assert [c.category for c in saved.clauses] == ["Anti-Assignment"]
+
+
+def test_invalid_graph_fails_only_that_contract(tmp_path, monkeypatch):
+    # Any graph the schema rejects must become an ExtractionError naming the
+    # contract, so the batch run reports it and goes on (findings 1 and 6).
+    def invalid_build(*args):
+        ContractGraph.model_validate({"contracts": "not a list"})
+
+    monkeypatch.setattr(extract, "build_contract_graph", invalid_build)
+    with pytest.raises(ExtractionError, match=KEY):
+        extract_contract(write_chunks(tmp_path), SimpleNamespace(responses=FakeResponses()), model="m")
