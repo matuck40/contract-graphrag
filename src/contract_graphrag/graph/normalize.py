@@ -60,7 +60,10 @@ _LAW_PREFIX = re.compile(r"^(?:the\s+)?(?:laws?\s+of\s+)?(?:the\s+)?(?:state|com
 def party_key(name: str) -> str:
     """Matching key of a party name: lower case, letters and digits only, and a
     trailing legal suffix dropped ("Excite, Inc." -> "excite")."""
-    words = re.sub(r"[^a-z0-9]+", " ", name.lower()).split()
+    # Apostrophes are deleted, not turned into a space: "Stremick's" and
+    # "Stremicks" are the same company (found in the full load).
+    plain = re.sub(r"['’]", "", name.lower())
+    words = re.sub(r"[^a-z0-9]+", " ", plain).split()
     while len(words) > 1 and words[-1] in LEGAL_SUFFIXES:
         words.pop()
     return " ".join(words)

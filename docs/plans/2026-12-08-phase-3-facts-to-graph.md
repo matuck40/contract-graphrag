@@ -155,9 +155,9 @@ Found at the Task 5 review: 9 of 30 contracts got no party, because their chunk 
 - [x] **Step 2: Run them** → FAIL.
 - [x] **Step 3: Implement.**
 - [x] **Step 4: Run them** → PASS; full suite green.
-- [ ] **Step 5: Ask the user** (cost ≈ US$ 0.60; the first run stopped after 3 of 9 contracts: OpenAI credits ran out), then delete the 9 graphs and run `extract --skip-existing` (only those 9 are missing).
-- [ ] **Review:** parties per contract after the rerun; `unknown_parties` totals before/after.
-- [ ] **Step 6: Commit** `fix(extraction): read the contract header from the whole preamble`
+- [x] **Step 5: Ask the user** (cost ≈ US$ 0.60; the first run stopped after 3 of 9 contracts: OpenAI credits ran out), then delete the 9 graphs and run `extract --skip-existing` (only those 9 are missing).
+- [x] **Review:** parties per contract after the rerun; `unknown_parties` totals before/after. Done (after adding OpenAI credit, 3 + 6 contracts): 0 contracts without a party (was 9), 3 with one party; `unknown_parties` 123 over all 30 (was 589 in the 9 alone); BINDS + BENEFITS 628 (was 443). The full load also showed "Stremick's" and "Stremicks" as two parties: `party_key` now deletes apostrophes (commit `fix(graph): ignore apostrophes when matching party names`).
+- [x] **Step 6: Commit** `fix(extraction): read the contract header from the whole preamble`
 
 ### Task 5c: Jurisdiction names for China (added after Task 5)
 
@@ -165,8 +165,8 @@ Found at the Task 5 review: "PRC Laws", "People's Republic of China" and "Prc" b
 
 - [x] **Step 1: Write the failing test:** extend `test_jurisdiction_name` (`"PRC Laws"`, `"Prc"`, `"the laws of the People's Republic of China"`, `"PRC"` → `"People's Republic of China"`; `"Delaware law"` → `"Delaware"`).
 - [x] **Step 2: Implement** a short alias table and a trailing "law(s)" strip in `jurisdiction_name`.
-- [ ] **Step 3:** full suite green; `load --reset`; `MATCH (j:Jurisdiction) RETURN j.name`.
-- [ ] **Step 4: Commit** `fix(graph): one jurisdiction name for China`
+- [x] **Step 3:** full suite green; `load --reset`; `MATCH (j:Jurisdiction) RETURN j.name`. Done: one "People's Republic of China" node, governing 4 contracts; 8 jurisdictions in all.
+- [x] **Step 4: Commit** `fix(graph): one jurisdiction name for China`
 
 ### Task 6: Extraction evaluation against CUAD (spec 8.3, measurement 1)
 

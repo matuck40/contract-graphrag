@@ -34,6 +34,12 @@ def test_party_key_ignores_case_punctuation_and_suffix():
     assert party_key("Excite Inc") == "excite"
 
 
+def test_party_key_ignores_apostrophes():
+    # Found in the full load: one company became two nodes.
+    assert party_key("Stremick's Heritage Foods, LLC") == party_key("Stremicks Heritage Foods, LLC")
+    assert party_key("Stremick’s Heritage Foods, LLC") == "stremicks heritage foods"  # curly apostrophe
+
+
 def test_party_key_keeps_every_word():
     # Only the legal suffix goes; "Securities" and "Investors" make them different.
     assert party_key("Federated Securities Corp.") != party_key("Federated Investors, Inc.")
