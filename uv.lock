@@ -51,6 +51,7 @@ dependencies = [
     { name = "liteparse" },
     { name = "openai" },
     { name = "pyarrow" },
+    { name = "pydantic" },
     { name = "pydantic-settings" },
 ]
 
@@ -65,6 +66,7 @@ requires-dist = [
     { name = "liteparse", specifier = ">=2.21.5" },
     { name = "openai", specifier = ">=3.62.2" },
     { name = "pyarrow", specifier = ">=26.0.1" },
+    { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
 ]
 

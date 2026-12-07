@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="730" viewBox="0 0 960 730" font-family="Helvetica, Arial, sans-serif">
+<title>contract-graphrag phase 2: what each extraction file does and what comes out</title>
+<style>@media (prefers-color-scheme: dark){[fill="#085041"]{fill:#7EE2B8}[fill="#0F6E56"]{fill:#3FB68B}[fill="#3C3489"]{fill:#C4BEFF}[fill="#444441"]{fill:#C9D1D9}[fill="#534AB7"]{fill:#9D95F0}[fill="#633806"]{fill:#F5C77E}[fill="#854F0B"]{fill:#E3A04A}[fill="#E1F5EE"]{fill:#0F2E25}[fill="#EEEDFE"]{fill:#221F45}[fill="#FAEEDA"]{fill:#3A2A12}[fill="#FFFFFF"]{fill:#0D1117}[stroke="#0F6E56"]{stroke:#3FB68B}[stroke="#534AB7"]{stroke:#9D95F0}[stroke="#854F0B"]{stroke:#E3A04A}[stroke="#888780"]{stroke:#6E7681}}</style>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#888780"/>
+  </marker>
+</defs>
+<rect width="960" height="730" fill="#FFFFFF"/>
+
+<text x="20" y="26" font-size="16" font-weight="bold" fill="#444441" dominant-baseline="central">Phase 2 · Extraction: what each file does and what comes out</text>
+<text x="20" y="46" font-size="11" fill="#444441" dominant-baseline="central">src/contract_graphrag/extraction/ · one row per step file · example: the Vitamin Shoppe contract</text>
+
+<!-- column headers -->
+<text x="70" y="74" font-size="12" font-weight="bold" fill="#3C3489" dominant-baseline="central">File · what it does</text>
+<text x="420" y="74" font-size="12" font-weight="bold" fill="#085041" dominant-baseline="central">What comes out · Python type · example</text>
+<text x="740" y="74" font-size="12" font-weight="bold" fill="#3C3489" dominant-baseline="central">Helper files it imports</text>
+
+<!-- input -->
+<rect x="70" y="90" width="650" height="40" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
+<text x="82" y="110" font-size="12" fill="#633806" dominant-baseline="central"><tspan font-weight="bold">Input:</tspan> data/interim/chunks/&lt;contract&gt;.json from phase 1 → json.load() → list[dict], 30 chunks</text>
+<line x1="220" y1="130" x2="220" y2="146" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+
+<!-- extract.py bracket -->
+<rect x="20" y="148" width="36" height="314" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="38" y="305" font-size="12" font-weight="bold" fill="#3C3489" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 38 305)">extract.py · runs these in order, per contract</text>
+
+<!-- execution order arrows -->
+<line x1="220" y1="210" x2="220" y2="230" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="220" y1="294" x2="220" y2="314" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="220" y1="378" x2="220" y2="398" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="220" y1="462" x2="220" y2="482" stroke="#888780" stroke-width="1" stroke-dasharray="3 2" marker-end="url(#arrow)"/>
+
+<!-- row 1: llm.py pass 1 -->
+<rect x="70" y="148" width="300" height="62" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="82" y="165" font-size="13" font-weight="bold" fill="#3C3489" dominant-baseline="central">llm.py · Pass 1</text>
+<text x="82" y="183" font-size="11" fill="#534AB7" dominant-baseline="central">extract_header(first chunk): asks the LLM</text>
+<text x="82" y="198" font-size="11" fill="#534AB7" dominant-baseline="central">(OpenAI API) for title, dates and parties</text>
+<line x1="370" y1="179" x2="418" y2="179" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="420" y="148" width="300" height="62" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="432" y="165" font-size="13" font-weight="bold" fill="#085041" dominant-baseline="central">ContractHeader · 1 per contract</text>
+<text x="432" y="183" font-family="Menlo, monospace" font-size="10" fill="#0F6E56" dominant-baseline="central">title='Sponsorship Agreement',</text>
+<text x="432" y="198" font-family="Menlo, monospace" font-size="10" fill="#0F6E56" dominant-baseline="central">parties=[PartyFact('Excite, Inc.'...)...]</text>
+<rect x="740" y="148" width="200" height="62" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8" stroke-dasharray="4 3"/>
+<text x="750" y="170" font-size="10" fill="#534AB7" dominant-baseline="central"><tspan font-weight="bold">prompt.py</tspan> · HEADER_INSTRUCTIONS</text>
+<text x="750" y="188" font-size="10" fill="#534AB7" dominant-baseline="central"><tspan font-weight="bold">facts.py</tspan> · ContractHeader (shape)</text>
+
+<!-- row 2: llm.py pass 2 -->
+<rect x="70" y="232" width="300" height="62" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="82" y="249" font-size="13" font-weight="bold" fill="#3C3489" dominant-baseline="central">llm.py · Pass 2</text>
+<text x="82" y="267" font-size="11" fill="#534AB7" dominant-baseline="central">extract_chunk(chunk, parties), once per</text>
+<text x="82" y="282" font-size="11" fill="#534AB7" dominant-baseline="central">chunk: clauses, governing law, term</text>
+<line x1="370" y1="263" x2="418" y2="263" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="420" y="232" width="300" height="62" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="432" y="249" font-size="13" font-weight="bold" fill="#085041" dominant-baseline="central">dict[str, ChunkFacts] · 30 entries</text>
+<text x="432" y="267" font-family="Menlo, monospace" font-size="10" fill="#0F6E56" dominant-baseline="central">{chunk id: ChunkFacts(clauses=[...],</text>
+<text x="432" y="282" font-family="Menlo, monospace" font-size="10" fill="#0F6E56" dominant-baseline="central">   jurisdiction=..., term=...), ...}</text>
+<rect x="740" y="232" width="200" height="62" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8" stroke-dasharray="4 3"/>
+<text x="750" y="254" font-size="10" fill="#534AB7" dominant-baseline="central"><tspan font-weight="bold">prompt.py</tspan> · CHUNK_INSTRUCTIONS,</text>
+<text x="750" y="268" font-size="10" fill="#534AB7" dominant-baseline="central">   chunk_input()</text>
+<text x="750" y="282" font-size="10" fill="#534AB7" dominant-baseline="central"><tspan font-weight="bold">facts.py</tspan> · ChunkFacts (shape)</text>
+
+<!-- row 3: build.py -->
+<rect x="70" y="316" width="300" height="62" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="82" y="333" font-size="13" font-weight="bold" fill="#3C3489" dominant-baseline="central">build.py</text>
+<text x="82" y="351" font-size="11" fill="#534AB7" dominant-baseline="central">quote check: is the quote in its chunk?</text>
+<text x="82" y="366" font-size="11" fill="#534AB7" dominant-baseline="central">value check: is the value in its quote?</text>
+<line x1="370" y1="347" x2="418" y2="347" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="420" y="316" width="300" height="62" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="432" y="333" font-size="13" font-weight="bold" fill="#085041" dominant-baseline="central">ContractGraph + BuildReport</text>
+<text x="432" y="351" font-size="11" fill="#0F6E56" dominant-baseline="central">30 chunks merged: 1 contract · 2 parties ·</text>
+<text x="432" y="366" font-size="11" fill="#0F6E56" dominant-baseline="central">4 clauses · 1 jurisdiction · 23 relationships</text>
+<rect x="740" y="316" width="200" height="62" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8" stroke-dasharray="4 3"/>
+<text x="750" y="338" font-size="10" fill="#534AB7" dominant-baseline="central"><tspan font-weight="bold">verify.py</tspan> · quote_in_chunk()</text>
+<text x="750" y="356" font-size="10" fill="#534AB7" dominant-baseline="central"><tspan font-weight="bold">schema.py</tspan> · nodes, clause_id()</text>
+
+<!-- row 4: save -->
+<rect x="70" y="400" width="300" height="62" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="82" y="417" font-size="13" font-weight="bold" fill="#3C3489" dominant-baseline="central">extract.py</text>
+<text x="82" y="435" font-size="11" fill="#534AB7" dominant-baseline="central">saves the graph as text (model_dump_json),</text>
+<text x="82" y="450" font-size="11" fill="#534AB7" dominant-baseline="central">prints the counts, the report and the tokens</text>
+<line x1="370" y1="431" x2="418" y2="431" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="420" y="400" width="300" height="62" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
+<text x="432" y="417" font-family="Menlo, monospace" font-size="10.5" font-weight="bold" fill="#633806" dominant-baseline="central">data/interim/facts/&lt;contract&gt;.json</text>
+<text x="432" y="435" font-size="11" fill="#854F0B" dominant-baseline="central">one graph per contract; a later phase loads</text>
+<text x="432" y="450" font-size="11" fill="#854F0B" dominant-baseline="central">them into Neo4j, where the 30 become one</text>
+
+
+<!-- row 5: compare.py, run by the integration test -->
+<rect x="70" y="484" width="300" height="62" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8" stroke-dasharray="4 3"/>
+<text x="82" y="501" font-size="13" font-weight="bold" fill="#3C3489" dominant-baseline="central">compare.py · in the integration test</text>
+<text x="82" y="519" font-size="11" fill="#534AB7" dominant-baseline="central">compares the graph with the ground truth</text>
+<text x="82" y="534" font-size="11" fill="#534AB7" dominant-baseline="central">(tests/fixtures/vitamin_shoppe_expected.json)</text>
+<line x1="370" y1="515" x2="418" y2="515" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="420" y="484" width="300" height="62" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="432" y="501" font-size="13" font-weight="bold" fill="#085041" dominant-baseline="central">CompareReport · the verdict</text>
+<text x="432" y="519" font-size="11" fill="#0F6E56" dominant-baseline="central">missing → the phase fails</text>
+<text x="432" y="534" font-size="11" fill="#0F6E56" dominant-baseline="central">extra → judged by hand</text>
+<rect x="740" y="484" width="200" height="62" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8" stroke-dasharray="4 3"/>
+<text x="750" y="515" font-size="10" fill="#534AB7" dominant-baseline="central"><tspan font-weight="bold">schema.py</tspan> · ContractGraph</text>
+
+<!-- helper files -->
+<text x="70" y="580" font-size="12" font-weight="bold" fill="#3C3489" dominant-baseline="central">Helper files: no step of their own, imported by the steps above</text>
+<rect x="70" y="596" width="205" height="66" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8" stroke-dasharray="4 3"/>
+<text x="82" y="613" font-size="12" font-weight="bold" fill="#3C3489" dominant-baseline="central">prompt.py</text>
+<text x="82" y="631" font-size="10.5" fill="#534AB7" dominant-baseline="central">the words sent to the LLM: the 33</text>
+<text x="82" y="647" font-size="10.5" fill="#534AB7" dominant-baseline="central">categories with CUAD's definitions</text>
+<rect x="290" y="596" width="205" height="66" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8" stroke-dasharray="4 3"/>
+<text x="302" y="613" font-size="12" font-weight="bold" fill="#3C3489" dominant-baseline="central">facts.py</text>
+<text x="302" y="631" font-size="10.5" fill="#534AB7" dominant-baseline="central">the shape of the LLM's answer,</text>
+<text x="302" y="647" font-size="10.5" fill="#534AB7" dominant-baseline="central">sent to it as a JSON Schema</text>
+<rect x="510" y="596" width="205" height="66" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8" stroke-dasharray="4 3"/>
+<text x="522" y="613" font-size="12" font-weight="bold" fill="#3C3489" dominant-baseline="central">verify.py</text>
+<text x="522" y="631" font-size="10.5" fill="#534AB7" dominant-baseline="central">is the quote written in its</text>
+<text x="522" y="647" font-size="10.5" fill="#534AB7" dominant-baseline="central">chunk, word for word?</text>
+<rect x="730" y="596" width="210" height="66" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8" stroke-dasharray="4 3"/>
+<text x="742" y="613" font-size="12" font-weight="bold" fill="#3C3489" dominant-baseline="central">schema.py</text>
+<text x="742" y="631" font-size="10.5" fill="#534AB7" dominant-baseline="central">the shape of the graph: 4 labels,</text>
+<text x="742" y="647" font-size="10.5" fill="#534AB7" dominant-baseline="central">6 types, the allowed triples</text>
+
+<!-- footer -->
+<text x="20" y="696" font-size="11" fill="#444441" dominant-baseline="central">config.py gives the model name (LLM_MODEL, default gpt-5.4-mini) · extract.py creates the OpenAI client, wrapped to count tokens (tests pass a fake one).</text>
+<text x="20" y="714" font-size="11" fill="#444441" dominant-baseline="central">Run: uv run python -m contract_graphrag.extraction.extract --only VITAMIN · 31 LLM calls, about US$ 0.075 per contract.</text>
+</svg>

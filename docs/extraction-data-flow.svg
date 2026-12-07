@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="950" viewBox="0 0 900 950" font-family="Helvetica, Arial, sans-serif">
+<title>contract-graphrag phase 2: what the data is at each step of the extraction</title>
+<style>@media (prefers-color-scheme: dark){[fill="#085041"]{fill:#7EE2B8}[fill="#0F6E56"]{fill:#3FB68B}[fill="#3C3489"]{fill:#C4BEFF}[fill="#444441"]{fill:#C9D1D9}[fill="#534AB7"]{fill:#9D95F0}[fill="#633806"]{fill:#F5C77E}[fill="#854F0B"]{fill:#E3A04A}[fill="#E1F5EE"]{fill:#0F2E25}[fill="#EEEDFE"]{fill:#221F45}[fill="#FAEEDA"]{fill:#3A2A12}[fill="#FFFFFF"]{fill:#0D1117}[stroke="#0F6E56"]{stroke:#3FB68B}[stroke="#534AB7"]{stroke:#9D95F0}[stroke="#854F0B"]{stroke:#E3A04A}[stroke="#888780"]{stroke:#6E7681}}</style>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#888780"/>
+  </marker>
+</defs>
+<rect width="900" height="950" fill="#FFFFFF"/>
+
+<text x="20" y="26" font-size="16" font-weight="bold" fill="#444441" dominant-baseline="central">Phase 2 · Extraction step by step: what the data is after each file</text>
+<text x="20" y="46" font-size="11" fill="#444441" dominant-baseline="central">src/contract_graphrag/extraction/ · example: chunk 12 of the Vitamin Shoppe contract (License Grant)</text>
+
+<!-- legend -->
+<rect x="20" y="62" width="14" height="14" rx="3" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
+<text x="40" y="69" font-size="11" fill="#444441" dominant-baseline="central">text: only letters, nothing to call with a dot</text>
+<rect x="300" y="62" width="14" height="14" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="320" y="69" font-size="11" fill="#444441" dominant-baseline="central">Python object in memory: obj["key"], obj.field</text>
+<rect x="600" y="62" width="14" height="14" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="620" y="69" font-size="11" fill="#444441" dominant-baseline="central">outside our code</text>
+
+<!-- 1. chunks JSON on disk -->
+<rect x="20" y="96" width="150" height="58" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
+<text x="95" y="118" font-size="12" font-weight="bold" fill="#633806" text-anchor="middle" dominant-baseline="central">JSON file</text>
+<text x="95" y="135" font-size="11" fill="#854F0B" text-anchor="middle" dominant-baseline="central">text on disk</text>
+<rect x="185" y="96" width="695" height="58" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
+<text x="197" y="114" font-size="13" font-weight="bold" fill="#633806" dominant-baseline="central">data/interim/chunks/VITAMINSHOPPECOMINC_....json</text>
+<text x="197" y="134" font-size="11" fill="#854F0B" dominant-baseline="central">written by phase 1 (chunking.py, saved by preview_chunks.py --save) · 30 chunks of one contract</text>
+
+<line x1="230" y1="154" x2="230" y2="186" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="244" y="170" font-size="11" fill="#534AB7" dominant-baseline="central"><tspan font-weight="bold">json.load()</tspan> · in extract.py</text>
+
+<!-- 2. list[dict] -->
+<rect x="20" y="188" width="150" height="58" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="95" y="210" font-size="12" font-weight="bold" fill="#085041" text-anchor="middle" dominant-baseline="central">list[dict]</text>
+<text x="95" y="227" font-size="11" fill="#0F6E56" text-anchor="middle" dominant-baseline="central">chunks</text>
+<rect x="185" y="188" width="695" height="58" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="197" y="206" font-size="13" font-weight="bold" fill="#085041" dominant-baseline="central">30 dictionaries, one per chunk</text>
+<text x="197" y="226" font-family="Menlo, monospace" font-size="10" fill="#0F6E56" dominant-baseline="central">{"id": "a4d5c206-...", "index": 0, "section": None, "text": "EXHIBIT 10.26 SPONSORSHIP AGREEMENT ..."}</text>
+
+<line x1="230" y1="246" x2="230" y2="278" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="244" y="262" font-size="11" fill="#534AB7" dominant-baseline="central"><tspan font-weight="bold">prompt.py</tspan> · chunk_input(chunk["text"], header.parties), sent with CHUNK_INSTRUCTIONS</text>
+
+<!-- 3. str message -->
+<rect x="20" y="280" width="150" height="58" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
+<text x="95" y="302" font-size="12" font-weight="bold" fill="#633806" text-anchor="middle" dominant-baseline="central">str</text>
+<text x="95" y="319" font-size="11" fill="#854F0B" text-anchor="middle" dominant-baseline="central">the message</text>
+<rect x="185" y="280" width="695" height="58" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
+<text x="197" y="298" font-size="13" font-weight="bold" fill="#633806" dominant-baseline="central">the text the LLM receives for chunk 12</text>
+<text x="197" y="316" font-family="Menlo, monospace" font-size="10" fill="#854F0B" dominant-baseline="central">Parties of this contract: - Excite, Inc. (role "Excite"; ...) - Vitamin Shoppe ... (role "Client"; ...)</text>
+<text x="197" y="330" font-family="Menlo, monospace" font-size="10" fill="#854F0B" dominant-baseline="central">Passage: 10. TRADEMARK OWNERSHIP AND LICENSE a) Client will retain all right, title ...</text>
+
+<line x1="230" y1="338" x2="230" y2="370" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="244" y="354" font-size="11" fill="#534AB7" dominant-baseline="central"><tspan font-weight="bold">llm.py</tspan> · client.responses.parse(text_format=ChunkFacts): the text goes with the JSON Schema of facts.py</text>
+
+<!-- 4. OpenAI -->
+<rect x="20" y="372" width="150" height="58" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="95" y="394" font-size="12" font-weight="bold" fill="#3C3489" text-anchor="middle" dominant-baseline="central">OpenAI API</text>
+<text x="95" y="411" font-size="11" fill="#534AB7" text-anchor="middle" dominant-baseline="central">in the cloud</text>
+<rect x="185" y="372" width="695" height="58" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="197" y="390" font-size="13" font-weight="bold" fill="#3C3489" dominant-baseline="central">the LLM (gpt-5.4-mini) reads the passage and writes its answer</text>
+<text x="197" y="410" font-size="11" fill="#534AB7" dominant-baseline="central">constrained decoding: it can only write JSON that fits the schema (e.g. one of the 33 categories)</text>
+
+<line x1="230" y1="430" x2="230" y2="462" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="244" y="446" font-size="11" fill="#534AB7" dominant-baseline="central">the answer comes back over the internet</text>
+
+<!-- 5. JSON text -->
+<rect x="20" y="464" width="150" height="58" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
+<text x="95" y="486" font-size="12" font-weight="bold" fill="#633806" text-anchor="middle" dominant-baseline="central">JSON text</text>
+<text x="95" y="503" font-size="11" fill="#854F0B" text-anchor="middle" dominant-baseline="central">the raw answer</text>
+<rect x="185" y="464" width="695" height="58" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
+<text x="197" y="482" font-size="13" font-weight="bold" fill="#633806" dominant-baseline="central">what the LLM wrote</text>
+<text x="197" y="500" font-family="Menlo, monospace" font-size="10" fill="#854F0B" dominant-baseline="central">{"clauses": [{"category": "License Grant", "quote": "Each party hereby grants to the other ...",</text>
+<text x="197" y="514" font-family="Menlo, monospace" font-size="10" fill="#854F0B" dominant-baseline="central">  "binds": ["Excite", "Client"], "benefits": ["Excite", "Client"]}], "jurisdiction": null, "term": null}</text>
+
+<line x1="230" y1="522" x2="230" y2="554" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="244" y="538" font-size="11" fill="#534AB7" dominant-baseline="central"><tspan font-weight="bold">SDK + Pydantic</tspan>, still inside responses.parse · format check · <tspan font-weight="bold" fill="#0F6E56">here the text becomes a Python object</tspan></text>
+
+<!-- 6. ChunkFacts -->
+<rect x="20" y="556" width="150" height="58" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="95" y="578" font-size="12" font-weight="bold" fill="#085041" text-anchor="middle" dominant-baseline="central">ChunkFacts</text>
+<text x="95" y="595" font-size="11" fill="#0F6E56" text-anchor="middle" dominant-baseline="central">one per chunk</text>
+<rect x="185" y="556" width="695" height="58" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="197" y="574" font-family="Menlo, monospace" font-size="10" fill="#085041" dominant-baseline="central">facts[chunk_id].clauses[0].category   →   'License Grant'</text>
+<text x="197" y="594" font-size="11" fill="#0F6E56" dominant-baseline="central">the 30 answers go in a dict facts: chunk id → ChunkFacts (and pass 1 gives one ContractHeader)</text>
+
+<line x1="230" y1="614" x2="230" y2="646" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="244" y="630" font-size="11" fill="#534AB7" dominant-baseline="central"><tspan font-weight="bold">build.py</tspan> · build_contract_graph(): quote check (verify.py) + value check, then the merge of the 30 chunks</text>
+
+<!-- 7. ContractGraph -->
+<rect x="20" y="648" width="150" height="58" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="95" y="670" font-size="12" font-weight="bold" fill="#085041" text-anchor="middle" dominant-baseline="central">ContractGraph</text>
+<text x="95" y="687" font-size="11" fill="#0F6E56" text-anchor="middle" dominant-baseline="central">+ BuildReport</text>
+<rect x="185" y="648" width="695" height="58" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="197" y="666" font-size="13" font-weight="bold" fill="#085041" dominant-baseline="central">the graph of one contract, validated by schema.py as it is created</text>
+<text x="197" y="686" font-family="Menlo, monospace" font-size="10" fill="#0F6E56" dominant-baseline="central">contracts[1] parties[2] clauses[4] jurisdictions[1] relationships[23] · report: what was dropped and why</text>
+
+<line x1="230" y1="706" x2="230" y2="738" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="244" y="722" font-size="11" fill="#534AB7" dominant-baseline="central"><tspan font-weight="bold">compare.py</tspan>, in the integration test · compare_graphs(graph, tests/fixtures/vitamin_shoppe_expected.json)</text>
+
+<!-- 8. CompareReport -->
+<rect x="20" y="740" width="150" height="58" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="95" y="762" font-size="12" font-weight="bold" fill="#085041" text-anchor="middle" dominant-baseline="central">CompareReport</text>
+<text x="95" y="779" font-size="11" fill="#0F6E56" text-anchor="middle" dominant-baseline="central">the verdict</text>
+<rect x="185" y="740" width="695" height="58" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="197" y="758" font-family="Menlo, monospace" font-size="10" fill="#085041" dominant-baseline="central">CompareReport(missing=[...], extra=[...], counts_actual={...}, counts_expected={...})</text>
+<text x="197" y="778" font-size="11" fill="#0F6E56" dominant-baseline="central">missing → the phase fails · extra → judged by hand</text>
+
+<line x1="230" y1="798" x2="230" y2="830" stroke="#888780" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+<text x="244" y="814" font-size="11" fill="#534AB7" dominant-baseline="central"><tspan font-weight="bold">extract.py</tspan>, the CLI (no comparison) · model_dump_json() on the ContractGraph: text again</text>
+
+<!-- 9. saved graph -->
+<rect x="20" y="832" width="150" height="58" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
+<text x="95" y="854" font-size="12" font-weight="bold" fill="#633806" text-anchor="middle" dominant-baseline="central">JSON file</text>
+<text x="95" y="871" font-size="11" fill="#854F0B" text-anchor="middle" dominant-baseline="central">text on disk</text>
+<rect x="185" y="832" width="695" height="58" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8"/>
+<text x="197" y="850" font-size="13" font-weight="bold" fill="#633806" dominant-baseline="central">data/interim/facts/&lt;contract&gt;.json · one graph per contract</text>
+<text x="197" y="870" font-size="11" fill="#854F0B" dominant-baseline="central">a later phase loads all 30 into Neo4j, where they become one graph: the same party in two contracts is one node</text>
+
+<text x="20" y="918" font-size="11" fill="#444441" dominant-baseline="central">Pass 1 does the same with the first chunk only: HEADER_INSTRUCTIONS → extract_header() → ContractHeader (title, dates, parties and their aliases).</text>
+</svg>

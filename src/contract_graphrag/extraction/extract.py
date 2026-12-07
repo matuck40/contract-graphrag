@@ -1,0 +1,170 @@
+"""Extract contracts end to end: saved chunks -> LLM facts -> checked graph.
+
+This module chains the phase-2 steps for one contract at a time:
+    chunks JSON -> extract_header (pass 1) -> extract_chunk on every chunk
+    (pass 2) -> build_contract_graph -> data/interim/facts/<contract>.json
+
+Run it from the repository root (needs OPENAI_API_KEY in .env and the
+chunks saved by `scripts/preview_chunks.py --all --save`):
+    uv run python -m contract_graphrag.extraction.extract --only VITAMIN
+
+Why a whole contract fails at once: if the LLM fails on one chunk, the graph
+would silently miss that chunk's facts, so nothing is written for that
+contract and the run ends with exit code 1.
+"""
+
+import argparse
+import json
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+from openai import OpenAI
+from pydantic import ValidationError
+
+from contract_graphrag.config import get_settings
+from contract_graphrag.extraction.build import BuildReport, build_contract_graph
+from contract_graphrag.extraction.llm import ExtractionError, extract_chunk, extract_header
+from contract_graphrag.extraction.schema import ContractGraph
+
+CHUNKS_DIR = Path("data/interim/chunks")  # written by phase 1
+FACTS_DIR = Path("data/interim/facts")  # one graph per contract, not versioned
+
+
+@dataclass
+class TokenUsage:
+    calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+class _MeteredResponses:
+    """Passes every parse call on and adds its token use to the meter."""
+
+    def __init__(self, responses, usage: TokenUsage):
+        self._responses = responses
+        self._usage = usage
+
+    def parse(self, **kwargs):
+        response = self._responses.parse(**kwargs)
+        self._usage.calls += 1
+        used = getattr(response, "usage", None)  # absent on some fakes
+        if used is not None:
+            self._usage.input_tokens += used.input_tokens
+            self._usage.output_tokens += used.output_tokens
+        return response
+
+
+class MeteredClient:
+    """An OpenAI client wrapper that counts tokens.
+
+    llm.py only ever calls client.responses.parse(...), so any object with
+    that shape works in its place (duck typing): this one forwards the call
+    to the real client and keeps the sum of tokens in `usage`, without
+    changing llm.py.
+    """
+
+    def __init__(self, client):
+        self.usage = TokenUsage()
+        self.responses = _MeteredResponses(client.responses, self.usage)
+
+
+def load_chunks(path: Path) -> list[dict]:
+    """The chunks of one contract, in contract order."""
+    chunks = json.loads(path.read_text(encoding="utf-8"))
+    return sorted(chunks, key=lambda chunk: chunk["index"])
+
+
+def extract_contract(chunks_path: Path, client, *, model: str) -> tuple[ContractGraph, BuildReport]:
+    """The checked graph of one contract and the report of dropped facts.
+
+    The file name (without .json) is the contract key, the same key phase 1
+    used for the chunk ids. Raises ExtractionError, naming the chunk, if
+    the LLM fails on any chunk.
+    """
+    chunks = load_chunks(chunks_path)
+    if not chunks:
+        raise ValueError(f"{chunks_path.name}: no chunks")
+    # Pass 1: parties, title and dates from the preamble (first chunk).
+    header = extract_header(chunks[0], client=client, model=model)
+    # Pass 2: every chunk, the first one included, told who the parties are.
+    facts = {chunk["id"]: extract_chunk(chunk, header.parties, client=client, model=model) for chunk in chunks}
+    try:
+        return build_contract_graph(chunks_path.stem, chunks, header, facts)
+    except ValidationError as error:
+        # ContractGraph rejected the merged facts: this contract fails, named,
+        # and a batch run goes on with the next one.
+        raise ExtractionError(f"{chunks_path.stem}: the graph is invalid: {error}") from error
+
+
+def extract_to_file(chunks_path: Path, client, *, model: str, out_dir: Path) -> tuple[ContractGraph, BuildReport]:
+    """Extract one contract and write its graph to out_dir/<contract>.json.
+
+    On failure the contract's old output is removed before the error is
+    raised again, so a graph from an earlier run never looks current.
+    """
+    out = out_dir / chunks_path.name
+    try:
+        graph, report = extract_contract(chunks_path, client, model=model)
+    except ExtractionError:
+        out.unlink(missing_ok=True)
+        raise
+    out.write_text(graph.model_dump_json(indent=2), encoding="utf-8")
+    return graph, report
+
+
+def print_report(graph: ContractGraph, report: BuildReport) -> None:
+    counts = graph.counts()
+    print("  " + ", ".join(f"{name} {n}" for name, n in counts.items()))
+    dropped = len(report.discarded_quotes) + len(report.unknown_parties) + len(report.value_mismatches)
+    print(f"  facts kept {report.kept}, dropped {dropped}")
+    for title, items in (
+        ("quote not in its chunk", report.discarded_quotes),
+        ("unknown party", report.unknown_parties),
+        ("value not in its quote", report.value_mismatches),
+    ):
+        for item in items:
+            print(f"    {title}: {item}")
+
+
+def main() -> None:
+    # Command-line options: which contracts to extract.
+    args = argparse.ArgumentParser(description="Extract graph facts from saved contract chunks.")
+    args.add_argument("--only", help="extract only contracts whose file name contains this text")
+    opts = args.parse_args()
+
+    paths = sorted(CHUNKS_DIR.glob("*.json"))
+    if opts.only:
+        paths = [p for p in paths if opts.only.upper() in p.name.upper()]
+    if not paths:
+        raise SystemExit(f"No chunks match {opts.only!r} in {CHUNKS_DIR}" if opts.only else f"No chunks in {CHUNKS_DIR}")
+
+    # One client for the whole run, built from .env, wrapped to count tokens.
+    settings = get_settings()
+    client = MeteredClient(OpenAI(api_key=settings.openai_api_key.get_secret_value()))
+
+    failures = 0
+    FACTS_DIR.mkdir(parents=True, exist_ok=True)
+    for path in paths:
+        print(path.stem)
+        try:
+            graph, report = extract_to_file(path, client, model=settings.llm_model, out_dir=FACTS_DIR)
+        except ExtractionError as error:
+            # No graph for this contract (a partial one would look complete).
+            failures += 1
+            print(f"  FAILED: {error}")
+            continue
+        print_report(graph, report)
+
+    usage = client.usage
+    print(
+        f"\n{len(paths) - failures} contracts written to {FACTS_DIR}, {failures} failed; "
+        f"model {settings.llm_model}, {usage.calls} calls, "
+        f"{usage.input_tokens} input + {usage.output_tokens} output tokens"
+    )
+    # Exit code 1 tells a script or CI that something went wrong.
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()

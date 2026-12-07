@@ -12,6 +12,7 @@ dependencies = [
     "liteparse>=2.21.5",
     "openai>=3.62.2",
     "pyarrow>=26.0.1",
+    "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
 ]
 

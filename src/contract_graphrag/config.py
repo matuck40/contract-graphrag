@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr
     embedding_model: str = "text-embedding-3-small"
     embedding_dimensions: int = 1024  # the OpenArch index is fixed at 1024
+    # Chat model that extracts graph facts from chunks (phase 2). Chosen at the
+    # Task 4 review: it follows the structured output and accepts temperature=0.
+    llm_model: str = "gpt-5.4-mini"
 
 
 @lru_cache

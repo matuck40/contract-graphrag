@@ -27,6 +27,16 @@ _SEC_BANNER = re.compile(
 # page separators ("-----") and signature underlines ("- ----------").
 _DASH_LINE = re.compile(r"^[\s-]*-{3,}[\s-]*$")
 
+# Underline markup around defined terms: <u>("Company")</u>.
+_UNDERLINE_TAG = re.compile(r"</?u>")
+
+# U+037E GREEK QUESTION MARK: LiteParse writes it in place of ";" in many CUAD
+# PDFs (368 times in the subset). It looks identical but is another character,
+# so quotes with a real ";" were not found in the chunks. Replaced one to one,
+# not by a general Unicode normalization (NFKC), which would also rewrite the
+# full-width punctuation of the Chinese contracts.
+_GREEK_QUESTION_MARK = "\u037e"  # looks like ";" but is not
+
 
 def _is_noise(line: str) -> bool:
     """Tell whether a line is layout noise rather than contract text."""
@@ -49,4 +59,9 @@ def clean_markdown(text: str) -> str:
 
     # Markdown escapes "*" as "\*"; restore the redaction marks "[*****]"
     # so the text matches the contract and the CUAD annotations.
-    return cleaned.replace("\\*", "*")
+    cleaned = cleaned.replace("\\*", "*")
+
+    # Characters that differ from the contract text only in encoding or
+    # markup: the look-alike semicolon and the underline tags.
+    cleaned = cleaned.replace(_GREEK_QUESTION_MARK, ";")
+    return _UNDERLINE_TAG.sub("", cleaned)
