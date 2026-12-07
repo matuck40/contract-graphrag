@@ -175,7 +175,7 @@ Found at the Task 5 review: "PRC Laws", "People's Republic of China" and "Prc" b
 - Test: `tests/unit/test_cuad_truth.py`, `tests/unit/test_extraction_eval.py`
 
 **Interfaces:**
-- Consumes: `master_clauses.csv`, the prepared graphs from `load.prepare` (Task 4), `party_key`, `jurisdiction_name` (Task 1), `data/interim/reports/*.json` (Task 5)
+- Consumes: `master_clauses.csv`, the graphs normalized by `normalize_graphs` (Task 1; changed at Task 6: `load.prepare` needs OpenArch only to swap `doc_id`, which the scores do not use), `party_key`, `jurisdiction_name` (Task 1), `data/interim/reports/*.json` (Task 5)
 - Produces:
   - `truth_for(row: dict[str, str]) -> dict[str, set[str]]`: per field `parties`, `agreement_date`, `effective_date`, `expiration_date`, `governing_law`, `clauses`; parties split on `;` with the `("alias")` part dropped and keyed by `party_key`; dates parsed to ISO (`9/23/98` → `1998-09-23`); clauses = categories whose `-Answer` is `Yes`
   - `facts_for(graph: ContractGraph) -> dict[str, set[str]]`: same fields from the graph
@@ -183,12 +183,31 @@ Found at the Task 5 review: "PRC Laws", "People's Republic of China" and "Prc" b
   - `duplicate_candidates(names: list[str]) -> list[tuple[str, str]]` (D4)
   - `main()`: writes `data/interim/evaluation.json` and `docs/evaluation/phase-3-extraction.md` (per-field table, duplicate rate with the candidate pairs, quote-check discard share, per-contract misses)
 
-- [ ] **Step 1: Write the failing tests:** `test_truth_for_vitamin_row` (parties `{"excite", "vitamin shoppe industries"}`, dates `1998-09-23`, law `California`, clauses = the 4 of spec 4.6); `test_empty_answer_is_no_fact`; `test_score_counts` (hand-made pairs → known precision/recall); `test_duplicate_candidates` (`"Excite"`/`"Excite Holdings"` flagged, `"Excite"`/`"Netgrocer"` not).
+- [x] **Step 1: Write the failing tests:** `test_truth_for_vitamin_row` (parties `{"excite", "vitamin shoppe industries"}`, dates `1998-09-23`, law `California`, clauses = the 4 of spec 4.6); `test_empty_answer_is_no_fact`; `test_score_counts` (hand-made pairs → known precision/recall); `test_duplicate_candidates` (`"Excite"`/`"Excite Holdings"` flagged, `"Excite"`/`"Netgrocer"` not).
+- [x] **Step 2: Run them** → FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run them** → PASS; then `uv run python -m contract_graphrag.evaluation.extraction_eval`.
+- [x] **Review:** read the report together; for the weakest field, open two misses and say why (extraction error, CUAD annotation, or normalization). Done, baseline: parties 97% / 90%, agreement date 90% / 79%, effective date 100% / 91%, expiration date 100% / 25%, governing law 100% / 100%, clauses 64% / 87% (precision / recall); duplicate rate 6% (one pair, VerticalNet Enterprises LLC / VerticalNet, Inc., likely two companies of one group); 564 of 1284 facts dropped, 418 of them BINDS/BENEFITS edges whose quote does not name the party. Reading the party misses showed the CUAD reader was wrong first (a "(USA)" inside a name, a ";" inside a defined term, curly quotes, a defined term with no parenthesis): fixed with tests, parties went from 90% / 82% to 97% / 90%. Expiration recall is low by design (spec 4.5 #11): CUAD computes dates such as "second anniversary of the Effective Date"; the graph keeps `term_text`.
+- [x] **Step 5: Commit** `feat(evaluation): extraction precision and recall against CUAD` and the report `docs: phase 3 extraction evaluation`
+
+### Task 6b: CUAD category definitions in the extraction prompt (added after Task 6)
+
+Decided with the user after the baseline: clause precision (64%) is the weakest score that the agent depends on, since cross-document questions count clauses ("how many contracts have a non-compete?"). Pass 2 sees only each category's name; CUAD's annotators worked from a definition per category.
+
+**Files:** Modify `src/contract_graphrag/extraction/prompt.py`; Create `src/contract_graphrag/extraction/categories.py` (the 33 definitions, from the CUAD paper's category table); Test `tests/unit/test_prompt.py`
+
+- [ ] **Step 1: Write the failing tests:** `test_every_category_has_a_definition` (keys equal `CLAUSE_CATEGORIES`); `test_prompt_lists_each_definition`.
 - [ ] **Step 2: Run them** → FAIL.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run them** → PASS; then `uv run python -m contract_graphrag.evaluation.extraction_eval`.
-- [ ] **Review:** read the report together; for the weakest field, open two misses and say why (extraction error, CUAD annotation, or normalization).
-- [ ] **Step 5: Commit** `feat(evaluation): extraction precision and recall against CUAD` and the report `docs: phase 3 extraction evaluation`
+- [ ] **Step 4: Run them** → PASS; full suite green.
+- [ ] **Step 5: Ask the user** (re-extract all 30, about US$ 2.00), then `extract`, `load --reset`, `extraction_eval`.
+- [ ] **Review:** before/after table per field; read three clauses that disappeared and three that stayed.
+- [ ] **Step 6: Commit** `feat(extraction): CUAD category definitions in the clause prompt` and `docs: phase 3 evaluation after the category definitions`
+
+### Later improvements (noted at Task 6, not in this phase)
+
+- **C. Expiration dates from relative terms.** Compute `expiration_date` in code when `term_text` says "N years/months from the Effective Date" or "the Nth anniversary". Free, deterministic; raises expiration recall (25%).
+- **D. Contracts with one party.** Bravatek, Cardlytics and the Federated base agreement keep one party of two; read their preambles and decide whether the header prompt or the quote check drops the second.
 
 ### Task 7: README and "done when"
 
