@@ -33,28 +33,7 @@ The full design is in [docs/spec.md](docs/spec.md).
 Our code does the parsing, chunking and embedding; OpenArch stores the
 results and runs the vector search.
 
-![Phase 1: what each ingestion file does and what comes out](docs/ingestion-flow.svg)
-
-```
- 30 CUAD contracts (PDF)
-        │
-        ▼
- parse      LiteParse: PDF → Markdown (no OCR; the PDFs have a text layer)
- clean      remove page numbers, repeated headers and similar layout noise
- chunk      one chunk per contract section; long sections cut at 3,000
-            characters, with 300 characters of overlap
- embed      OpenAI text-embedding-3-small, 1,024 numbers per chunk;
-            a local cache keyed by the chunk text avoids paying twice
- Parquet    one file per contract: chunk id, text, vector
-        │
-        ▼
- OpenArch   the PDF as a document, the Parquet attached to it
-   ├─ MongoDB      document records (folder, contract, embeddings)
-   └─ OpenSearch   the chunks and vectors, searched by similarity
-        │
-        ▼
- search_chunks("How can the agreement be terminated?", doc_id=...)
-```
+![Phase 1: the data between the ingestion steps](docs/ingestion-pipeline.svg)
 
 Ingesting the 30 contracts gives **618 chunks** in about 1 minute (about
 2 seconds per contract). A full run costs under US$ 0.01 in OpenAI calls; a
@@ -66,7 +45,7 @@ in the cache.
 An LLM reads every chunk and returns facts in a fixed shape; our code keeps
 only the facts it can prove and merges them into one graph per contract.
 
-![Phase 2: what each extraction file does and what comes out](docs/extraction-files.svg)
+![Phase 2: the data between the extraction steps](docs/extraction-pipeline.svg)
 
 - **Two passes.** Pass 1 reads the first chunk (the preamble) for the title,
   dates and parties with their aliases ("Client" is Vitamin Shoppe). Pass 2
@@ -82,8 +61,6 @@ only the facts it can prove and merges them into one graph per contract.
 - **One graph per contract**, validated by the schema as it is built: 4 node
   labels, 6 relationship types, and only the 6 allowed triples. Every edge
   keeps the id of the chunk that proves it.
-
-![Phase 2: what the data is after each step](docs/extraction-data-flow.svg)
 
 **Result on the test contract (Vitamin Shoppe).** Every fact of the
 hand-written ground truth is found (4 clauses, 23 relationships) in each of
