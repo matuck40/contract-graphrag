@@ -221,7 +221,15 @@ infra/           docker-compose.yml
 docs/            spec, plans, images
 ```
 
-## Data
+## Data and license
 
-Contract text from [CUAD v1](https://www.atticusprojectai.org/cuad) (The
-Atticus Project), licensed under CC BY 4.0.
+The contracts come from the Contract Understanding Atticus Dataset,
+[CUAD v1](https://www.atticusprojectai.org/cuad), by The Atticus Project,
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+CUAD itself is not redistributed here (download it as shown in "Running
+it"); two pieces of it are: the 33 clause category definitions in
+`src/contract_graphrag/extraction/prompt.py` and the contract quotes in
+`tests/fixtures/`. They stay under CC BY 4.0. The contracts are public SEC
+filings.
+
+The code is released under the [MIT License](LICENSE).
