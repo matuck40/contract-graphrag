@@ -20,6 +20,7 @@ from contract_graphrag.extraction.facts import (
     PartyFact,
 )
 from contract_graphrag.extraction.llm import ExtractionError, extract_chunk, extract_header
+from contract_graphrag.extraction.prompt import CATEGORY_DEFINITIONS
 from contract_graphrag.extraction.schema import CLAUSE_CATEGORIES
 
 MODEL = "test-model"
@@ -103,6 +104,17 @@ def test_instructions_list_every_clause_category():
     extract_chunk(CHUNK, PARTIES, client=client, model=MODEL)
     instructions = client.responses.calls[0]["instructions"]
     assert all(category in instructions for category in CLAUSE_CATEGORIES)
+
+
+def test_every_category_is_sent_with_its_cuad_definition():
+    # The first Vitamin Shoppe run over-extracted (Task 6 review): a bare
+    # category name let the model guess, so each one now carries CUAD's own
+    # description, the one the annotators followed.
+    assert set(CATEGORY_DEFINITIONS) == set(CLAUSE_CATEGORIES)
+    client = fake_client(result=no_facts())
+    extract_chunk(CHUNK, PARTIES, client=client, model=MODEL)
+    instructions = client.responses.calls[0]["instructions"]
+    assert all(f"- {name}: {text}" in instructions for name, text in CATEGORY_DEFINITIONS.items())
 
 
 def test_model_and_temperature_are_passed():
