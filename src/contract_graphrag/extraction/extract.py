@@ -23,7 +23,7 @@ from openai import OpenAI
 from pydantic import ValidationError
 
 from contract_graphrag.config import get_settings
-from contract_graphrag.extraction.build import BuildReport, build_contract_graph
+from contract_graphrag.extraction.build import BuildReport, build_contract_graph, preamble
 from contract_graphrag.extraction.llm import ExtractionError, extract_chunk, extract_header
 from contract_graphrag.extraction.schema import ContractGraph
 
@@ -88,8 +88,11 @@ def extract_contract(chunks_path: Path, client, *, model: str) -> tuple[Contract
     chunks = load_chunks(chunks_path)
     if not chunks:
         raise ValueError(f"{chunks_path.name}: no chunks")
-    # Pass 1: parties, title and dates from the preamble (first chunk).
-    header = extract_header(chunks[0], client=client, model=model)
+    # Pass 1: parties, title and dates from the preamble: chunk 0, joined with
+    # the next chunks when chunk 0 is only a heading ("# EXHIBIT 10.1").
+    pre = preamble(chunks)
+    header_chunk = {"id": pre[0]["id"], "text": "\n\n".join(c["text"] for c in pre)}
+    header = extract_header(header_chunk, client=client, model=model)
     # Pass 2: every chunk, the first one included, told who the parties are.
     facts = {chunk["id"]: extract_chunk(chunk, header.parties, client=client, model=model) for chunk in chunks}
     try:

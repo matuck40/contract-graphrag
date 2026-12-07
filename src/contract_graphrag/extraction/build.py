@@ -74,6 +74,29 @@ def _names_in_quote(quote: str, names: list[str] | tuple[str, ...]) -> bool:
     )
 
 
+# The preamble (title, date, parties) is read from the first chunks joined
+# until they hold this many characters. Usually chunk 0 alone; some CUAD
+# contracts start with a heading-only chunk ("# EXHIBIT 10.1") and their
+# parties are in the next one (phase 3, Task 5b).
+PREAMBLE_MIN_CHARS = 300
+
+
+def preamble(chunks: list[dict], min_chars: int = PREAMBLE_MIN_CHARS) -> list[dict]:
+    """The first chunks, in order, until their texts add up to min_chars."""
+    taken, size = [], 0
+    for chunk in chunks:
+        taken.append(chunk)
+        size += len(chunk["text"])
+        if size >= min_chars:
+            break
+    return taken
+
+
+def _chunk_with(quote: str, chunks: list[dict]) -> dict | None:
+    """The first of the chunks whose text holds the quote, or None."""
+    return next((c for c in chunks if quote_in_chunk(quote, c["text"])), None)
+
+
 def _too_short(quote: str) -> bool:
     return len(quote.split()) < MIN_QUOTE_WORDS
 
@@ -86,6 +109,7 @@ class _Merger:
         self.header = header
         self.report = BuildReport()
         self.parties: list[PartyFact] = []
+        self.party_chunk: dict[str, str] = {}  # party name -> chunk id of its quote
         self.lookup: dict[str, PartyFact] = {}  # plain name or alias -> party
         self.ambiguous: set[str] = set()  # plain names that two parties share
         self.jurisdiction: tuple[str, str] | None = None  # (name, chunk id)
@@ -93,18 +117,18 @@ class _Merger:
         self.clauses: dict[str, ClauseNode] = {}  # category -> node
         self.clause_edges: dict[tuple[str, str, str], str] = {}  # (type, category, party) -> chunk id
 
-    def check_header(self, first_chunk: dict) -> None:
+    def check_header(self, pre: list[dict]) -> None:
         """The title has no other proof than the header's quote. A failure is
         reported only: the contract keeps its title, since it needs one."""
         quote = self.header.quote
-        if not quote_in_chunk(quote, first_chunk["text"]):
-            self.report.discarded_quotes.append(f"header: quote not in chunk {first_chunk['id']}")
+        if _chunk_with(quote, pre) is None:
+            self.report.discarded_quotes.append(f"header: quote not in the preamble ({pre[0]['id']}...)")
         elif not _names_in_quote(quote, [self.header.title]):
             self.report.value_mismatches.append(f"header: title {self.header.title!r} not in its quote")
         else:
             self.report.kept += 1
 
-    def add_parties(self, first_chunk: dict) -> None:
+    def add_parties(self, pre: list[dict]) -> None:
         for party in self.header.parties:
             # Two header problems that would make ContractGraph reject the
             # whole contract: a party listed twice, a party with no role.
@@ -114,13 +138,15 @@ class _Merger:
             if not party.role.strip():
                 self.report.value_mismatches.append(f"party {party.name}: no role")
                 continue
-            if not quote_in_chunk(party.quote, first_chunk["text"]):
-                self.report.discarded_quotes.append(f"party {party.name}: quote not in chunk {first_chunk['id']}")
+            found = _chunk_with(party.quote, pre)
+            if found is None:
+                self.report.discarded_quotes.append(f"party {party.name}: quote not in the preamble ({pre[0]['id']}...)")
                 continue
             if not _names_in_quote(party.quote, [party.name]):
                 self.report.value_mismatches.append(f"party {party.name}: name not in its quote")
                 continue
             self.parties.append(party)
+            self.party_chunk[party.name] = found["id"]
             for name in [party.name, party.role, *party.aliases]:
                 key = _plain(name)
                 if key in self.lookup and self.lookup[key].name != party.name:
@@ -214,7 +240,7 @@ class _Merger:
                 # setdefault: the first chunk that proves an edge is its source.
                 self.clause_edges.setdefault((rel_type, clause.category, party.name), cid)
 
-    def graph(self, first_chunk_id: str) -> ContractGraph:
+    def graph(self) -> ContractGraph:
         term, _ = self.term if self.term else (None, None)
         contract = ContractNode(
             doc_id=self.key,
@@ -228,7 +254,7 @@ class _Merger:
             notice_period_days=term.notice_period_days if term else None,
         )
         rels = [
-            Relationship(type="PARTY_TO", source=p.name, target=self.key, chunk_id=first_chunk_id, role=p.role)
+            Relationship(type="PARTY_TO", source=p.name, target=self.key, chunk_id=self.party_chunk[p.name], role=p.role)
             for p in self.parties
         ]
         jurisdictions = []
@@ -259,13 +285,14 @@ def build_contract_graph(
 ) -> tuple[ContractGraph, BuildReport]:
     """The checked graph of one contract and a report of what was dropped.
 
-    `chunks` in contract order (the first one is the preamble the header was
-    read from); `facts` maps each chunk id to what pass 2 returned for it.
+    `chunks` in contract order (the header was read from preamble(chunks));
+    `facts` maps each chunk id to what pass 2 returned for it.
     """
     merger = _Merger(contract_key, header)
-    merger.check_header(chunks[0])
-    merger.add_parties(chunks[0])
+    pre = preamble(chunks)
+    merger.check_header(pre)
+    merger.add_parties(pre)
     for chunk in chunks:
         if chunk["id"] in facts:
             merger.add_chunk(chunk, facts[chunk["id"]])
-    return merger.graph(chunks[0]["id"]), merger.report
+    return merger.graph(), merger.report

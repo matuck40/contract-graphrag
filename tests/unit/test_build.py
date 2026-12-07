@@ -14,7 +14,7 @@ import pytest
 
 from datetime import date
 
-from contract_graphrag.extraction.build import build_contract_graph
+from contract_graphrag.extraction.build import build_contract_graph, preamble
 from contract_graphrag.extraction.compare import compare_graphs
 from contract_graphrag.extraction.facts import (
     ChunkFacts,
@@ -346,3 +346,39 @@ def test_term_values_shown_by_the_quote_are_kept():
     )
     contract = graph.contracts[0]
     assert (contract.auto_renew, contract.notice_period_days, contract.expiration_date) == (True, 30, date(2001, 6, 30))
+
+
+# --- Phase 3, Task 5b: the header comes from the preamble, not only chunk 0.
+# Nine CUAD contracts start with a chunk that is only a heading ("# EXHIBIT B");
+# their parties are in the next chunk.
+
+HEADING = {"id": "h0", "text": "# EXHIBIT B"}
+PREAMBLE_TEXT = (
+    "# MUTUAL TERMINATION AGREEMENT\n\nTHIS MUTUAL TERMINATION AGREEMENT is made and entered into "
+    'by and between Excite, Inc. ("Excite") and Vitamin Shoppe Industries Inc. ("Client"). '
+    "Both parties wish to end the Original Agreement on the date of this agreement, as set out below."
+)
+
+
+def test_preamble_joins_heading_chunks():
+    second = {"id": "p1", "text": PREAMBLE_TEXT}  # under 300 characters on its own with the heading
+    third = {"id": "p2", "text": "x" * 1700}
+    assert len(HEADING["text"]) + len(PREAMBLE_TEXT) < 300
+    assert [c["id"] for c in preamble([HEADING, second, third])] == ["h0", "p1", "p2"]
+    assert [c["id"] for c in preamble([HEADING, {"id": "p1", "text": "y" * 400}, third])] == ["h0", "p1"]
+
+
+def test_preamble_is_chunk_0_when_long_enough():
+    first = {"id": "c0", "text": "z" * 300}
+    assert preamble([first, {"id": "c1", "text": "more"}]) == [first]
+
+
+def test_party_in_second_preamble_chunk_is_kept():
+    chunks = [HEADING, {"id": "p1", "text": PREAMBLE_TEXT}, {"id": "p2", "text": "x" * 1700}]
+    header = HEADER.model_copy(update={"quote": "MUTUAL TERMINATION AGREEMENT", "title": "Mutual Termination Agreement"})
+    graph, report = build_contract_graph(KEY, chunks, header, {c["id"]: facts() for c in chunks})
+
+    assert {p.name for p in graph.parties} == {EXCITE, VS}
+    # Provenance: the chunk where each party's quote really is.
+    assert {r.chunk_id for r in graph.relationships if r.type == "PARTY_TO"} == {"p1"}
+    assert report.discarded_quotes == []

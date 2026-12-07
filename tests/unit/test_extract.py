@@ -176,3 +176,16 @@ def test_skip_existing_keeps_only_contracts_without_a_graph(tmp_path):
     (out_dir / "done.json").write_text("{}", encoding="utf-8")
     paths = [tmp_path / "done.json", tmp_path / "todo.json"]
     assert extract.pending(paths, out_dir) == [tmp_path / "todo.json"]
+
+
+def test_header_reads_the_whole_preamble(tmp_path):
+    # Task 5b: a heading-only chunk 0 must not hide the parties in chunk 1.
+    chunks = [{"id": "h0", "index": 0, "section": None, "text": "# EXHIBIT 10.1"}, *[
+        {**c, "index": c["index"] + 1} for c in CHUNKS]]
+    path = tmp_path / f"{KEY}.json"
+    path.write_text(json.dumps(chunks), encoding="utf-8")
+    responses = FakeResponses()
+    extract_contract(path, SimpleNamespace(responses=responses), model="m")
+
+    header_input = responses.calls[0][1]
+    assert "# EXHIBIT 10.1" in header_input and CHUNKS[0]["text"] in header_input
