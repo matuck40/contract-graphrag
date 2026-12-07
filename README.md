@@ -11,6 +11,8 @@ or connected across documents. GraphRAG extracts entities and relations from
 every chunk once, at ingestion, and lets the agent combine chunks with graph
 facts at question time.
 
+![Architecture: ingestion, query and quality](docs/architecture.svg)
+
 The full design is in [docs/spec.md](docs/spec.md).
 
 ## Status
