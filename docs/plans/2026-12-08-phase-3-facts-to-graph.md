@@ -142,6 +142,32 @@
 - [ ] **Review:** extraction summary (written / failed / tokens / cost); Neo4j counts; one cross-contract query (`MATCH (p:Party)-[:PARTY_TO]->(c) WITH p, count(c) AS n WHERE n > 1 RETURN p.name, n`) to see shared parties.
 - [ ] **Step 7: Commit** `feat(extraction): skip already extracted contracts and save the build report`
 
+### Task 5b: Header from the preamble, not only chunk 0 (added after Task 5)
+
+Found at the Task 5 review: 9 of 30 contracts got no party, because their chunk 0 is only a heading ("# EXHIBIT 10.1", 14 characters) and pass 1 read chunk 0 alone; pass 2 then dropped 589 BINDS/BENEFITS facts as "unknown party". Decided with the user: the preamble is the first chunks joined until they hold at least 300 characters (contracts whose chunk 0 already has 300 keep exactly the old behaviour); each party's quote is checked against the preamble chunks, and its PARTY_TO keeps the id of the chunk where the quote was found.
+
+**Files:** Modify `src/contract_graphrag/extraction/build.py`, `src/contract_graphrag/extraction/extract.py`; Test `tests/unit/test_build.py`, `tests/unit/test_extract.py`
+
+**Interfaces:**
+- Produces: `build.preamble(chunks: list[dict], min_chars: int = 300) -> list[dict]`; `build_contract_graph` signature unchanged
+
+- [x] **Step 1: Write the failing tests:** `test_preamble_joins_heading_chunks` (`"# EXHIBIT B"` + 284-character chunk + long chunk → first two); `test_preamble_is_chunk_0_when_long_enough`; `test_party_in_second_preamble_chunk_is_kept` (PARTY_TO `chunk_id` = that chunk); `test_header_reads_the_whole_preamble` (extract: header input holds chunk 1's text when chunk 0 is a heading).
+- [x] **Step 2: Run them** → FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run them** → PASS; full suite green.
+- [ ] **Step 5: Ask the user** (cost ≈ US$ 0.60; the first run stopped after 3 of 9 contracts: OpenAI credits ran out), then delete the 9 graphs and run `extract --skip-existing` (only those 9 are missing).
+- [ ] **Review:** parties per contract after the rerun; `unknown_parties` totals before/after.
+- [ ] **Step 6: Commit** `fix(extraction): read the contract header from the whole preamble`
+
+### Task 5c: Jurisdiction names for China (added after Task 5)
+
+Found at the Task 5 review: "PRC Laws", "People's Republic of China" and "Prc" became three Jurisdiction nodes.
+
+- [x] **Step 1: Write the failing test:** extend `test_jurisdiction_name` (`"PRC Laws"`, `"Prc"`, `"the laws of the People's Republic of China"`, `"PRC"` → `"People's Republic of China"`; `"Delaware law"` → `"Delaware"`).
+- [x] **Step 2: Implement** a short alias table and a trailing "law(s)" strip in `jurisdiction_name`.
+- [ ] **Step 3:** full suite green; `load --reset`; `MATCH (j:Jurisdiction) RETURN j.name`.
+- [ ] **Step 4: Commit** `fix(graph): one jurisdiction name for China`
+
 ### Task 6: Extraction evaluation against CUAD (spec 8.3, measurement 1)
 
 **Files:**

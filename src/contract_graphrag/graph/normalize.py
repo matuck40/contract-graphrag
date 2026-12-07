@@ -40,6 +40,19 @@ US_STATES = {
     "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming",
 }
 
+# Other names of the same law, by lower-case spelling (Task 5c: China came out
+# as "PRC Laws", "Prc" and "People's Republic of China" in the first full load).
+LAW_ALIASES = {
+    "prc": "People's Republic of China",
+    "the prc": "People's Republic of China",
+    "china": "People's Republic of China",
+    "people's republic of china": "People's Republic of China",
+    "the people's republic of china": "People's Republic of China",
+}
+
+# "Delaware law", "PRC Laws": the trailing word says "law", not which one.
+_LAW_SUFFIX = re.compile(r"\s+laws?$", re.I)
+
 # Words in front of a law's name that do not change which law it is (D2).
 _LAW_PREFIX = re.compile(r"^(?:the\s+)?(?:laws?\s+of\s+)?(?:the\s+)?(?:state|commonwealth)\s+of\s+|^(?:the\s+)?laws?\s+of\s+", re.I)
 
@@ -60,6 +73,9 @@ def jurisdiction_name(text: str) -> str:
     # Strip "the laws of", "State of"... until nothing more comes off.
     while (stripped := _LAW_PREFIX.sub("", name)) != name:
         name = stripped
+    name = _LAW_SUFFIX.sub("", name)
+    if name.lower() in LAW_ALIASES:
+        return LAW_ALIASES[name.lower()]
     if name.upper() in US_STATES:
         return US_STATES[name.upper()]
     # All capitals or all lower case is shouting or a typo, not a spelling choice.

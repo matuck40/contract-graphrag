@@ -47,6 +47,14 @@ def test_jurisdiction_name():
     assert jurisdiction_name("England and Wales") == "England and Wales"
 
 
+def test_jurisdiction_name_for_china_and_trailing_law():
+    # Task 5c: three spellings of China became three nodes in the first full load.
+    for text in ("PRC Laws", "Prc", "PRC", "the laws of the People's Republic of China", "People's Republic of China"):
+        assert jurisdiction_name(text) == "People's Republic of China", text
+    assert jurisdiction_name("Delaware law") == "Delaware"
+    assert jurisdiction_name("the laws of the State of Texas") == "Texas"
+
+
 def test_one_party_across_two_contracts():
     graphs = {
         "A": _graph("A", "Excite, Inc.", "Excite", "California"),
