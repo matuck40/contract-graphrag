@@ -130,14 +130,14 @@
 ### Task 5: Extract the 29 missing contracts
 
 **Files:**
-- Modify: `src/contract_graphrag/extraction/extract.py` (`--skip-existing`; also write `BuildReport` next to the graph as `<contract>.report.json`, needed for the discard share in Task 6)
+- Modify: `src/contract_graphrag/extraction/extract.py` (`--skip-existing`; also write `BuildReport` to `data/interim/reports/<contract>.json`, needed for the discard share in Task 6. A separate folder, changed at Task 5: the load reads every `.json` in `facts/` as a graph)
 - Test: `tests/unit/test_extract.py`
 
-- [ ] **Step 1: Write the failing tests:** `test_skip_existing_does_not_call_the_llm` (fake client counts 0 calls when the facts file exists); `test_report_is_written_next_to_the_graph`.
-- [ ] **Step 2: Run them** → FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run them** → PASS.
-- [ ] **Step 5: Ask the user** (cost about 29 × US$ 0.075 ≈ US$ 2.20), then run `uv run python -m contract_graphrag.extraction.extract --skip-existing`. Vitamin Shoppe is re-run once without the flag to get its report file (US$ 0.075).
+- [x] **Step 1: Write the failing tests:** `test_skip_existing_keeps_only_contracts_without_a_graph`; `test_report_is_written_to_the_report_dir`.
+- [x] **Step 2: Run them** → FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run them** → PASS.
+- [x] **Step 5: Ask the user** (cost about 29 × US$ 0.075 ≈ US$ 2.20), then run `uv run python -m contract_graphrag.extraction.extract --skip-existing`. Vitamin Shoppe is re-run once without the flag to get its report file (US$ 0.075).
 - [ ] **Step 6:** `uv run python -m contract_graphrag.graph.load` (all 30).
 - [ ] **Review:** extraction summary (written / failed / tokens / cost); Neo4j counts; one cross-contract query (`MATCH (p:Party)-[:PARTY_TO]->(c) WITH p, count(c) AS n WHERE n > 1 RETURN p.name, n`) to see shared parties.
 - [ ] **Step 7: Commit** `feat(extraction): skip already extracted contracts and save the build report`
@@ -149,7 +149,7 @@
 - Test: `tests/unit/test_cuad_truth.py`, `tests/unit/test_extraction_eval.py`
 
 **Interfaces:**
-- Consumes: `master_clauses.csv`, the prepared graphs from `load.prepare` (Task 4), `party_key`, `jurisdiction_name` (Task 1), `*.report.json` (Task 5)
+- Consumes: `master_clauses.csv`, the prepared graphs from `load.prepare` (Task 4), `party_key`, `jurisdiction_name` (Task 1), `data/interim/reports/*.json` (Task 5)
 - Produces:
   - `truth_for(row: dict[str, str]) -> dict[str, set[str]]`: per field `parties`, `agreement_date`, `effective_date`, `expiration_date`, `governing_law`, `clauses`; parties split on `;` with the `("alias")` part dropped and keyed by `party_key`; dates parsed to ISO (`9/23/98` → `1998-09-23`); clauses = categories whose `-Answer` is `Yes`
   - `facts_for(graph: ContractGraph) -> dict[str, set[str]]`: same fields from the graph

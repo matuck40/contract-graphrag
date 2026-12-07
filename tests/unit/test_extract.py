@@ -154,3 +154,25 @@ def test_invalid_graph_fails_only_that_contract(tmp_path, monkeypatch):
     monkeypatch.setattr(extract, "build_contract_graph", invalid_build)
     with pytest.raises(ExtractionError, match=KEY):
         extract_contract(write_chunks(tmp_path), SimpleNamespace(responses=FakeResponses()), model="m")
+
+
+def test_report_is_written_to_the_report_dir(tmp_path):
+    # Phase 3 needs the quote-check numbers of every contract (share of facts
+    # discarded); the report goes to its own folder, because the load reads
+    # every .json in the facts folder as a graph.
+    out_dir, report_dir = tmp_path / "facts", tmp_path / "reports"
+    out_dir.mkdir()
+    extract_to_file(write_chunks(tmp_path), SimpleNamespace(responses=FakeResponses()), model="m",
+                    out_dir=out_dir, report_dir=report_dir)
+    saved = json.loads((report_dir / f"{KEY}.json").read_text(encoding="utf-8"))
+    assert saved["kept"] > 0 and saved["discarded_quotes"] == []
+    assert sorted(p.name for p in out_dir.iterdir()) == [f"{KEY}.json"]  # only the graph
+
+
+def test_skip_existing_keeps_only_contracts_without_a_graph(tmp_path):
+    # --skip-existing: a contract that already has a graph costs no LLM call.
+    out_dir = tmp_path / "facts"
+    out_dir.mkdir()
+    (out_dir / "done.json").write_text("{}", encoding="utf-8")
+    paths = [tmp_path / "done.json", tmp_path / "todo.json"]
+    assert extract.pending(paths, out_dir) == [tmp_path / "todo.json"]
