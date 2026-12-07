@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="830" viewBox="0 0 960 830" font-family="Helvetica, Arial, sans-serif">
+<title>contract-graphrag phase 1: what each ingestion file does and what comes out</title>
+<style>@media (prefers-color-scheme: dark){[fill="#085041"]{fill:#7EE2B8}[fill="#0F6E56"]{fill:#3FB68B}[fill="#3C3489"]{fill:#C4BEFF}[fill="#444441"]{fill:#C9D1D9}[fill="#534AB7"]{fill:#9D95F0}[fill="#633806"]{fill:#F5C77E}[fill="#854F0B"]{fill:#E3A04A}[fill="#E1F5EE"]{fill:#0F2E25}[fill="#EEEDFE"]{fill:#221F45}[fill="#FAEEDA"]{fill:#3A2A12}[fill="#FFFFFF"]{fill:#0D1117}[stroke="#0F6E56"]{stroke:#3FB68B}[stroke="#534AB7"]{stroke:#9D95F0}[stroke="#854F0B"]{stroke:#E3A04A}[stroke="#888780"]{stroke:#6E7681}}</style>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#888780"/>
+  </marker>
+  <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#854F0B"/>
+  </marker>
+</defs>
+<rect width="960" height="830" fill="#FFFFFF"/>
+
+<text x="20" y="26" font-size="16" font-weight="bold" fill="#444441" dominant-baseline="central">Phase 1 · Ingestion: from a contract PDF to searchable chunks</text>
+<text x="20" y="46" font-size="11" fill="#444441" dominant-baseline="central">src/contract_graphrag/ingestion/ · one row per file · example: the Vitamin Shoppe contract</text>
+
+<!-- column headers -->
+<text x="70" y="74" font-size="12" font-weight="bold" fill="#3C3489" dominant-baseline="central">File · what it does</text>
+<text x="420" y="74" font-size="12" font-weight="bold" fill="#085041" dominant-baseline="central">What comes out · Python type · example</text>
+<text x="740" y="74" font-size="12" font-weight="bold" fill="#633806" dominant-baseline="central">Saved on disk (data/, not in Git)</text>
+
+<!-- ingest.py bracket -->
+<rect x="20" y="90" width="36" height="566" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="38" y="373" font-size="12" font-weight="bold" fill="#3C3489" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 38 373)">ingest.py · runs these steps in order, one contract at a time</text>
+
+<!-- execution order arrows between file boxes -->
+<line x1="220" y1="152" x2="220" y2="172" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="220" y1="236" x2="220" y2="256" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="220" y1="320" x2="220" y2="340" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="220" y1="404" x2="220" y2="424" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="220" y1="488" x2="220" y2="508" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="220" y1="572" x2="220" y2="592" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+
+<!-- row 1: subset.py -->
+<rect x="70" y="90" width="300" height="62" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="82" y="107" font-size="13" font-weight="bold" fill="#3C3489" dominant-baseline="central">subset.py</text>
+<text x="82" y="125" font-size="11" fill="#534AB7" dominant-baseline="central">picks the 30 CUAD contracts whose parties</text>
+<text x="82" y="140" font-size="11" fill="#534AB7" dominant-baseline="central">repeat (Excite, Cardlytics, Leju, ...)</text>
+<line x1="370" y1="121" x2="418" y2="121" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="420" y="90" width="300" height="62" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="432" y="107" font-size="13" font-weight="bold" fill="#085041" dominant-baseline="central">list[Path] · 30 PDF paths</text>
+<text x="432" y="125" font-family="Menlo, monospace" font-size="10" fill="#0F6E56" dominant-baseline="central">.../VITAMINSHOPPECOMINC_..._AGREEMENT.pdf</text>
+<text x="432" y="140" font-size="11" fill="#0F6E56" dominant-baseline="central">only where the files are; nothing read yet</text>
+
+<!-- row 2: parse.py -->
+<rect x="70" y="174" width="300" height="62" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="82" y="191" font-size="13" font-weight="bold" fill="#3C3489" dominant-baseline="central">parse.py</text>
+<text x="82" y="209" font-size="11" fill="#534AB7" dominant-baseline="central">reads the text already inside the PDF</text>
+<text x="82" y="224" font-size="11" fill="#534AB7" dominant-baseline="central">with LiteParse, as Markdown (no OCR)</text>
+<line x1="370" y1="205" x2="418" y2="205" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="420" y="174" width="300" height="62" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="432" y="191" font-size="13" font-weight="bold" fill="#085041" dominant-baseline="central">str · the whole contract as Markdown</text>
+<text x="432" y="209" font-family="Menlo, monospace" font-size="10" fill="#0F6E56" dominant-baseline="central">"EXHIBIT 10.26  SPONSORSHIP AGREEMENT</text>
+<text x="432" y="224" font-family="Menlo, monospace" font-size="10" fill="#0F6E56" dominant-baseline="central"> This agreement ("Agreement") is ..."</text>
+
+<!-- row 3: clean.py -->
+<rect x="70" y="258" width="300" height="62" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="82" y="275" font-size="13" font-weight="bold" fill="#3C3489" dominant-baseline="central">clean.py</text>
+<text x="82" y="293" font-size="11" fill="#534AB7" dominant-baseline="central">drops layout noise: page numbers, SEC banner,</text>
+<text x="82" y="308" font-size="11" fill="#534AB7" dominant-baseline="central">&lt;u&gt; tags, fake ";" · sentences never change</text>
+<line x1="370" y1="289" x2="418" y2="289" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="420" y="258" width="300" height="62" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="432" y="275" font-size="13" font-weight="bold" fill="#085041" dominant-baseline="central">str · the same text, without the noise</text>
+<text x="432" y="293" font-size="11" fill="#0F6E56" dominant-baseline="central">a CUAD quote can still be found in it</text>
+<text x="432" y="308" font-size="11" fill="#0F6E56" dominant-baseline="central">word for word (phase 2 depends on it)</text>
+
+<!-- row 4: chunking.py -->
+<rect x="70" y="342" width="300" height="62" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="82" y="359" font-size="13" font-weight="bold" fill="#3C3489" dominant-baseline="central">chunking.py</text>
+<text x="82" y="377" font-size="11" fill="#534AB7" dominant-baseline="central">one chunk per section; long sections are cut</text>
+<text x="82" y="392" font-size="11" fill="#534AB7" dominant-baseline="central">at 3,000 chars, 300 overlap · id from uuid5</text>
+<line x1="370" y1="373" x2="418" y2="373" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="420" y="342" width="300" height="62" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="432" y="359" font-size="13" font-weight="bold" fill="#085041" dominant-baseline="central">list[Chunk] · 30 chunks for Vitamin Shoppe</text>
+<text x="432" y="377" font-family="Menlo, monospace" font-size="10" fill="#0F6E56" dominant-baseline="central">Chunk(id='a4d5c206-...', index=0,</text>
+<text x="432" y="392" font-family="Menlo, monospace" font-size="10" fill="#0F6E56" dominant-baseline="central">      section=None, text='EXHIBIT ...')</text>
+<line x1="720" y1="373" x2="738" y2="373" stroke="#854F0B" stroke-width="1" stroke-dasharray="3 2" marker-end="url(#arrow-amber)"/>
+<rect x="740" y="342" width="200" height="62" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8" stroke-dasharray="4 3"/>
+<text x="750" y="359" font-family="Menlo, monospace" font-size="9.5" fill="#633806" dominant-baseline="central">interim/chunks/&lt;contract&gt;.json</text>
+<text x="750" y="377" font-size="10" fill="#854F0B" dominant-baseline="central">saved by preview_chunks.py --save</text>
+<text x="750" y="392" font-size="10" font-weight="bold" fill="#854F0B" dominant-baseline="central">→ the input of phase 2</text>
+
+<!-- row 5: embeddings.py -->
+<rect x="70" y="426" width="300" height="62" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="82" y="443" font-size="13" font-weight="bold" fill="#3C3489" dominant-baseline="central">embeddings.py</text>
+<text x="82" y="461" font-size="11" fill="#534AB7" dominant-baseline="central">OpenAI text-embedding-3-small: one vector</text>
+<text x="82" y="476" font-size="11" fill="#534AB7" dominant-baseline="central">per chunk text; cached texts are not resent</text>
+<line x1="370" y1="457" x2="418" y2="457" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="420" y="426" width="300" height="62" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="432" y="443" font-size="13" font-weight="bold" fill="#085041" dominant-baseline="central">list[list[float]] · 30 vectors</text>
+<text x="432" y="461" font-size="11" fill="#0F6E56" dominant-baseline="central">1,024 numbers per chunk that stand for</text>
+<text x="432" y="476" font-size="11" fill="#0F6E56" dominant-baseline="central">its meaning (similar text, similar numbers)</text>
+<line x1="720" y1="457" x2="738" y2="457" stroke="#854F0B" stroke-width="1" stroke-dasharray="3 2" marker-end="url(#arrow-amber)"/>
+<rect x="740" y="426" width="200" height="62" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8" stroke-dasharray="4 3"/>
+<text x="750" y="443" font-family="Menlo, monospace" font-size="9.5" fill="#633806" dominant-baseline="central">interim/embedding_cache.json</text>
+<text x="750" y="461" font-size="10" fill="#854F0B" dominant-baseline="central">hash of text + model → vector</text>
+<text x="750" y="476" font-size="10" fill="#854F0B" dominant-baseline="central">the paid step is skipped on reruns</text>
+
+<!-- row 6: parquet.py -->
+<rect x="70" y="510" width="300" height="62" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="82" y="527" font-size="13" font-weight="bold" fill="#3C3489" dominant-baseline="central">parquet.py</text>
+<text x="82" y="545" font-size="11" fill="#534AB7" dominant-baseline="central">puts chunks and vectors in one table,</text>
+<text x="82" y="560" font-size="11" fill="#534AB7" dominant-baseline="central">in the embedding format OpenArch reads</text>
+<line x1="370" y1="541" x2="418" y2="541" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="420" y="510" width="300" height="62" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="432" y="527" font-size="13" font-weight="bold" fill="#085041" dominant-baseline="central">a .parquet file · one row per chunk</text>
+<text x="432" y="545" font-size="11" fill="#0F6E56" dominant-baseline="central">columns: id · type · vector · text · location</text>
+<text x="432" y="560" font-size="11" fill="#0F6E56" dominant-baseline="central">(the function returns its Path)</text>
+<line x1="720" y1="541" x2="738" y2="541" stroke="#854F0B" stroke-width="1" stroke-dasharray="3 2" marker-end="url(#arrow-amber)"/>
+<rect x="740" y="510" width="200" height="62" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.8" stroke-dasharray="4 3"/>
+<text x="750" y="527" font-family="Menlo, monospace" font-size="9.5" fill="#633806" dominant-baseline="central">interim/parquet/</text>
+<text x="750" y="545" font-family="Menlo, monospace" font-size="9.5" fill="#633806" dominant-baseline="central">  &lt;contract&gt;.parquet</text>
+<text x="750" y="560" font-size="10" fill="#854F0B" dominant-baseline="central">kept to look at by hand</text>
+
+<!-- row 7: openarch.py -->
+<rect x="70" y="594" width="300" height="62" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="82" y="611" font-size="13" font-weight="bold" fill="#3C3489" dominant-baseline="central">openarch.py</text>
+<text x="82" y="629" font-size="11" fill="#534AB7" dominant-baseline="central">HTTP calls to the OpenArch API (port 8080):</text>
+<text x="82" y="644" font-size="11" fill="#534AB7" dominant-baseline="central">document, PDF, Parquet, then wait + check</text>
+<line x1="370" y1="625" x2="418" y2="625" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="420" y="594" width="300" height="62" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="432" y="611" font-size="13" font-weight="bold" fill="#085041" dominant-baseline="central">doc_id · the contract inside OpenArch</text>
+<text x="432" y="629" font-size="11" fill="#0F6E56" dominant-baseline="central">a SysFile document with the PDF and a</text>
+<text x="432" y="644" font-size="11" fill="#0F6E56" dominant-baseline="central">child "_e_openai1024" with the Parquet</text>
+
+<!-- OpenArch -->
+<line x1="570" y1="656" x2="570" y2="682" stroke="#888780" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="70" y="684" width="870" height="70" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="505" y="704" font-size="14" font-weight="bold" fill="#3C3489" text-anchor="middle" dominant-baseline="central">OpenArch (Docker)</text>
+<text x="505" y="723" font-size="12" fill="#534AB7" text-anchor="middle" dominant-baseline="central">MongoDB keeps the records and the files · OpenSearch keeps the vector index</text>
+<text x="505" y="741" font-size="12" fill="#534AB7" text-anchor="middle" dominant-baseline="central">vector_search: a question → the chunks closest in meaning (used by retrieval/)</text>
+
+<!-- footer -->
+<text x="20" y="782" font-size="11" fill="#444441" dominant-baseline="central">config.py reads .env (OpenAI key, OpenArch URL and password, model names) for every step that needs it.</text>
+<text x="20" y="800" font-size="11" fill="#444441" dominant-baseline="central">Run: uv run python -m contract_graphrag.ingestion.ingest --only VITAMIN · a rerun updates the same document and replaces its chunks.</text>
+</svg>
