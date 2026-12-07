@@ -93,13 +93,13 @@
   - `load_contract(driver, graph: ContractGraph) -> None`: in one transaction, delete the contract's `Clause` nodes and its outgoing edges, then `MERGE` nodes (`SET n += row`) and `MERGE` each edge by type (`SET r.chunk_id`, `r.role`); shared `Party`/`Jurisdiction` nodes are never deleted
   - `graph_counts(driver) -> dict[str, int]`: same keys as `ContractGraph.counts()`, read from Neo4j
 
-- [ ] **Step 1: Write the failing unit tests:** `test_rows_for_vitamin_fixture` (row counts equal `counts()`; `PARTY_TO` rows carry `role`; dates are `"1998-09-23"` strings); `test_one_query_per_relationship_type` (the query table has exactly the 6 `RelationshipType` values and no query is built with an f-string from data).
-- [ ] **Step 2: Write the failing integration test** (`@pytest.mark.integration`, needs `docker compose up neo4j`): `test_load_twice_gives_same_counts` (load the fixture twice → `graph_counts` equals spec 4.6: 1/2/4/1 nodes, 23 relationships); `test_reload_with_fewer_clauses_removes_the_old_ones`.
-- [ ] **Step 3: Run them** → FAIL.
-- [ ] **Step 4: Implement** config fields, `uv add neo4j`, `neo4j_load.py`.
-- [ ] **Step 5: Run** `uv run pytest` and `uv run pytest -m integration tests/integration/test_neo4j_load.py` → PASS.
-- [ ] **Review:** open the Neo4j Browser (`http://localhost:7474`), run `MATCH (n)-[r]->(m) RETURN n, r, m` and look at the Vitamin Shoppe graph together; screenshot to `docs/images/`.
-- [ ] **Step 6: Commit** (two commits: `build: add the neo4j driver`, then `feat(graph): load a contract graph into Neo4j with MERGE`)
+- [x] **Step 1: Write the failing unit tests:** `test_rows_for_vitamin_fixture` (row counts equal `counts()`; `PARTY_TO` rows carry `role`; dates are `"1998-09-23"` strings); `test_one_query_per_relationship_type` (the query table has exactly the 6 `RelationshipType` values and no query is built with an f-string from data).
+- [x] **Step 2: Write the failing integration test** (`@pytest.mark.integration`, needs `docker compose up neo4j`): `test_load_twice_gives_same_counts` (load the fixture twice → `graph_counts` equals spec 4.6: 1/2/4/1 nodes, 23 relationships); `test_reload_with_fewer_clauses_removes_the_old_ones`.
+- [x] **Step 3: Run them** → FAIL.
+- [x] **Step 4: Implement** config fields, `uv add neo4j`, `neo4j_load.py`.
+- [x] **Step 5: Run** `uv run pytest` and `uv run pytest -m integration tests/integration/test_neo4j_load.py` → PASS.
+- [x] **Review:** open the Neo4j Browser (`http://localhost:7474`), run `MATCH (n)-[r]->(m) RETURN n, r, m` and look at the Vitamin Shoppe graph together; screenshot to `docs/images/`. Done: the extracted Vitamin graph shows 15 nodes and 52 relationships (11 clauses vs 4 in the ground truth: measured in Task 6); the screenshot moves to Task 7, with all 30 contracts. While starting Neo4j, the old `infra_neo4j-data` volume had been created with another password; it held no data and was recreated (with the user's yes).
+- [x] **Step 6: Commit** (two commits: `build: add the neo4j driver`, then `feat(graph): load a contract graph into Neo4j with MERGE`)
 
 ### Task 4: Load command for all contracts
 
