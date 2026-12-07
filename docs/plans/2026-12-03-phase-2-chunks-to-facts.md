@@ -82,7 +82,7 @@
 - [x] **Step 3: Write the fixture and implement** `compare_graphs`. Tests as written (`tests/unit/test_compare.py`): identical graphs, a missing `BINDS`, an extra Exclusivity clause, case and punctuation in names, ids/quotes/roles ignored.
 - [x] **Step 4: Run them** → PASS.
 - [ ] **Review:** the Lucca reads the fixture next to the CUAD quotes and confirms each of the edges; spec 4.6 is updated if D2 changed the numbers.
-- [ ] **Step 5: Commit** `test(extraction): Vitamin Shoppe ground truth and graph comparison`
+- [x] **Step 5: Commit**, made as two commits: `6daecd3 test(extraction): Vitamin Shoppe ground truth graph` and `c374f0f feat(extraction): compare an extracted graph with the ground truth`.
 
 ### Task 2b: Fix the semicolon in the phase 1 chunks (added 2026-12-04)
 
@@ -97,7 +97,7 @@ Found by checking every CUAD quote of the 30 contracts against our chunks: only 
 - [x] **Step 3: Implement** in `clean_markdown`.
 - [x] **Step 4: Run them** -> PASS; re-save the chunks (`preview_chunks.py --all --save`) and re-ingest (`ingest` CLI); chunk ids stay the same (positional), changed texts are re-embedded.
 - [x] **Review:** rerun the CUAD quote check: 756/758 expected. Done: 756/758 (99.7%) on the new chunks, the same 2 left. Found while re-saving: removing `<u>` tags shortens the text, so cut points inside long sections moved in 10 contracts and 3 contracts lost one chunk each (Cardlytics 84→83, China Real Estate 28→27, Leju 29→28): 621 → 618 chunks. The semicolon swap alone never moved a cut (same length). Ids stay positional, so earlier ids are kept and only each shortened contract's last id is gone; safe now because no graph references chunk ids yet. Vitamin Shoppe: 3 chunks changed (semicolon only), same 30 ids, ground truth unaffected (it holds no U+037E). Re-ingest: 30 contracts, 618 chunks, 0 failed, every `check_indexed` passed. README updated to 618.
-- [ ] **Step 5: Commit** `fix(ingestion): restore semicolons and drop underline tags`
+- [x] **Step 5: Commit** `0a6c344 fix(ingestion): restore semicolons and drop underline tags`
 
 ### Task 3: Verbatim-quote check
 
@@ -112,7 +112,7 @@ Found by checking every CUAD quote of the 30 contracts against our chunks: only 
 - [x] **Step 3: Implement.**
 - [x] **Step 4: Run them** → PASS.
 - [x] **Review:** run the check over every CUAD quote of Vitamin Shoppe against its chunks: each annotated quote should be found in some chunk. A miss shows a cleaning or chunking difference from phase 1, recorded here. Done: 16/16 found; a paraphrase of the chunk 20 assignment sentence ("can" for "may") is rejected.
-- [ ] **Step 5: Commit** `feat(extraction): verbatim-quote check`
+- [x] **Step 5: Commit** `d1c71e0 feat(extraction): verbatim-quote check`
 
 ### Task 4: LLM extraction of one chunk
 
@@ -141,7 +141,7 @@ Found by checking every CUAD quote of the 30 contracts against our chunks: only 
 - [x] **Step 3: Implement** the three files and the setting.
 - [x] **Step 4: Run them** → PASS.
 - [x] **Review:** one real call of `extract_chunk` on the Vitamin Shoppe chunk holding section 15 (assignment) and show the raw `ChunkFacts`. Read the prompt together. Done (2026-12-04): model chosen by a probe call on the Vitamin Shoppe governing-law chunk: `gpt-5.4-mini` and `gpt-4.1-mini` both accept structured output with `temperature=0` and answered the same; `gpt-5.4-mini` kept as the `llm_model` default (also in `.env.example`). Deviation: the functions take `model: str` instead of `settings`, like `embed_texts` in phase 1, so tests need no `.env`. Real run: header on chunk 0 gives the two parties with roles Excite/Client and the 1998-09-23 dates; chunk 20 gives Anti-Assignment binding and benefiting both (named by alias) and jurisdiction "California"; every quote passes `quote_in_chunk`. Tests also check that the instructions list all 33 categories.
-- [ ] **Step 5: Commit** `feat(extraction): LLM extraction of one chunk with structured output`
+- [x] **Step 5: Commit** `c011739 feat(extraction): LLM extraction of one chunk with structured output`
 
 ### Task 5: Merge one contract into a graph
 
@@ -195,4 +195,4 @@ Found by checking every CUAD quote of the 30 contracts against our chunks: only 
     - Unproven facts (5, 8, 9, 12), commit `fix(extraction): check the header, the governing law and the term values`. The header's quote must be in the first chunk and name the title (reported, the title kept); a jurisdiction quote must speak of law (no more "a Delaware corporation"), and a later different jurisdiction is reported instead of dropped in silence; a term value its quote does not show (renewal, notice days, year of expiration) is set to None and reported; the Greek question mark in `clean.py` is written as an escape.
     - Finding 11: the integration test checks D3 (`missing == []`), not the 4 clauses and 23 relationships of spec 4.6; the PR says so.
 - [x] README: a short "Phase 2" section (how to run the extraction, the Vitamin Shoppe result); phases diagram updated.
-- [ ] Push and open the PR `phase/2-chunks-to-facts` → `main` only after the Lucca says yes.
+- [x] Push and open the PR `phase/2-chunks-to-facts` → `main` only after the Lucca says yes: PR #2, merged by the Lucca on 2026-12-07 (merge commit `e555eec`).
