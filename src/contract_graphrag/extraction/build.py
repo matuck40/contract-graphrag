@@ -12,7 +12,10 @@ The three checks, in order:
    sentence cannot prove a different fact ("governed by ... the State of
    Texas" as proof of California). Party mentions count by name, alias or a
    mutual phrase ("either party"); this check ignores case, because many
-   clauses are written in capitals ("EITHER PARTY", "CLIENT").
+   clauses are written in capitals ("EITHER PARTY", "CLIENT"), and matches
+   whole words only ("Kansas" is not in "Arkansas").
+A clause, jurisdiction or term quote also needs a few words: a one-word
+quote ("Client") is in the chunk and names its value, yet proves nothing.
 
 Why one Clause per category: spec 4.6 counts clauses by category; when a
 category appears in several chunks, the first verified quote is kept as the
@@ -34,8 +37,12 @@ from contract_graphrag.extraction.schema import (
 )
 from contract_graphrag.extraction.verify import quote_in_chunk
 
-# Phrases that name both parties of a mutual clause.
-MUTUAL_PHRASES = ("each party", "either party", "neither party", "both parties", "the parties")
+# Phrases that name both parties of a mutual clause. "the parties" is left
+# out: in "the parties' customers" it names no one (review finding 2).
+MUTUAL_PHRASES = ("each party", "either party", "neither party", "both parties")
+
+# The fewest words a clause, jurisdiction or term quote may have.
+MIN_QUOTE_WORDS = 4
 
 
 @dataclass
@@ -51,10 +58,17 @@ def _plain(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
-def _names_in_quote(quote: str, names: list[str]) -> bool:
-    """True if any of the names is written inside the quote (case ignored)."""
+def _names_in_quote(quote: str, names: list[str] | tuple[str, ...]) -> bool:
+    """True if any of the names is written inside the quote as whole words
+    (case ignored): no letter or digit may touch it on either side."""
     plain = _plain(quote)
-    return any(_plain(name) in plain for name in names if name.strip())
+    return any(
+        re.search(rf"(?<!\w){re.escape(_plain(name))}(?!\w)", plain) for name in names if name.strip()
+    )
+
+
+def _too_short(quote: str) -> bool:
+    return len(quote.split()) < MIN_QUOTE_WORDS
 
 
 class _Merger:
@@ -66,6 +80,7 @@ class _Merger:
         self.report = BuildReport()
         self.parties: list[PartyFact] = []
         self.lookup: dict[str, PartyFact] = {}  # plain name or alias -> party
+        self.ambiguous: set[str] = set()  # plain names that two parties share
         self.jurisdiction: tuple[str, str] | None = None  # (name, chunk id)
         self.term = None  # (TermFact, chunk id)
         self.clauses: dict[str, ClauseNode] = {}  # category -> node
@@ -89,8 +104,13 @@ class _Merger:
                 continue
             self.parties.append(party)
             for name in [party.name, party.role, *party.aliases]:
-                self.lookup[_plain(name)] = party
+                key = _plain(name)
+                if key in self.lookup and self.lookup[key].name != party.name:
+                    self.ambiguous.add(key)  # neither party may claim it
+                self.lookup[key] = party
             self.report.kept += 1
+        for key in self.ambiguous:
+            self.lookup.pop(key, None)
 
     def add_chunk(self, chunk: dict, facts: ChunkFacts) -> None:
         text, cid = chunk["text"], chunk["id"]
@@ -99,6 +119,8 @@ class _Merger:
         if law is not None and self.jurisdiction is None:
             if not quote_in_chunk(law.quote, text):
                 self.report.discarded_quotes.append(f"jurisdiction {law.name}: quote not in chunk {cid}")
+            elif _too_short(law.quote):
+                self.report.discarded_quotes.append(f"jurisdiction {law.name}: quote too short ({cid})")
             elif not _names_in_quote(law.quote, [law.name]):
                 self.report.value_mismatches.append(f"jurisdiction {law.name}: not named in its quote ({cid})")
             else:
@@ -107,7 +129,9 @@ class _Merger:
 
         term = facts.term
         if term is not None and self.term is None:
-            if quote_in_chunk(term.quote, text) and quote_in_chunk(term.term_text, text):
+            if _too_short(term.quote):
+                self.report.discarded_quotes.append(f"term: quote too short ({cid})")
+            elif quote_in_chunk(term.quote, text) and quote_in_chunk(term.term_text, text):
                 self.term = (term, cid)
                 self.report.kept += 1
             else:
@@ -120,6 +144,9 @@ class _Merger:
         if not quote_in_chunk(clause.quote, text):
             self.report.discarded_quotes.append(f"clause {clause.category}: quote not in chunk {cid}")
             return
+        if _too_short(clause.quote):
+            self.report.discarded_quotes.append(f"clause {clause.category}: quote too short ({cid})")
+            return
         self.report.kept += 1
         if clause.category not in self.clauses:
             self.clauses[clause.category] = ClauseNode(
@@ -128,9 +155,12 @@ class _Merger:
                 text=clause.quote,
                 chunk_id=cid,
             )
-        mutual = any(phrase in _plain(clause.quote) for phrase in MUTUAL_PHRASES)
+        mutual = _names_in_quote(clause.quote, MUTUAL_PHRASES)
         for rel_type, mentions in (("BINDS", clause.binds), ("BENEFITS", clause.benefits)):
             for mention in mentions:
+                if _plain(mention) in self.ambiguous:
+                    self.report.unknown_parties.append(f"{mention} (names more than one party)")
+                    continue
                 party = self.lookup.get(_plain(mention))
                 if party is None:
                     self.report.unknown_parties.append(mention)

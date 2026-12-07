@@ -6,15 +6,24 @@ must be in their chunk, values must be in their quote, aliases resolve to
 parties, one clause per category, and every edge keeps its source chunk.
 """
 
+import json
+import re
+from pathlib import Path
+
+import pytest
+
 from contract_graphrag.extraction.build import build_contract_graph
+from contract_graphrag.extraction.compare import compare_graphs
 from contract_graphrag.extraction.facts import (
     ChunkFacts,
     ClauseFact,
     ContractHeader,
     JurisdictionFact,
     PartyFact,
+    TermFact,
 )
-from contract_graphrag.extraction.schema import clause_id
+from contract_graphrag.extraction.schema import ContractGraph, clause_id
+from contract_graphrag.extraction.verify import quote_in_chunk
 
 KEY = "vitaminshoppe-test"
 EXCITE = "Excite, Inc."
@@ -185,3 +194,99 @@ def test_party_without_role_is_dropped_and_reported():
     graph, report = build_contract_graph(KEY, CHUNKS, no_role, {c["id"]: facts() for c in CHUNKS})
     assert [p.name for p in graph.parties] == [VS]
     assert any("no role" in item for item in report.value_mismatches)
+
+
+def test_perfect_facts_rebuild_the_ground_truth():
+    """Safety net for the check rules: the facts a perfect LLM would return
+    for Vitamin Shoppe, on the real chunks, must rebuild the ground truth
+    with nothing dropped. A rule that rejects a true fact breaks this test.
+    Parties are mentioned by alias ("Client"), as the LLM does."""
+    paths = sorted(Path("data/interim/chunks").glob("VITAMINSHOPPE*.json"))
+    if not paths:
+        pytest.skip("Vitamin Shoppe chunks not found in data/interim/chunks")
+    chunks = sorted(json.loads(paths[0].read_text(encoding="utf-8")), key=lambda c: c["index"])
+    expected = ContractGraph.model_validate_json(
+        Path("tests/fixtures/vitamin_shoppe_expected.json").read_text(encoding="utf-8")
+    )
+    contract = expected.contracts[0]
+    text = {c["id"]: c["text"] for c in chunks}
+    first = chunks[0]["text"]
+    roles = {r.source: r.role for r in expected.relationships if r.type == "PARTY_TO"}
+    alias = {p.name: p.aliases[0] for p in expected.parties}
+
+    header = ContractHeader(
+        title=contract.title,
+        contract_type=contract.contract_type,
+        agreement_date=contract.agreement_date,
+        effective_date=contract.effective_date,
+        parties=[PartyFact(name=p.name, role=roles[p.name], aliases=p.aliases, quote=p.name) for p in expected.parties],
+        quote=re.search(re.escape(contract.title), first, re.IGNORECASE).group(0),
+    )
+    by_chunk = {c["id"]: {"clauses": [], "jurisdiction": None, "term": None} for c in chunks}
+    for node in expected.clauses:
+        mentions = {t: [alias[r.target] for r in expected.relationships if r.source == node.clause_id and r.type == t]
+                    for t in ("BINDS", "BENEFITS")}
+        by_chunk[node.chunk_id]["clauses"].append(
+            ClauseFact(category=node.category, quote=node.text, binds=mentions["BINDS"], benefits=mentions["BENEFITS"])
+        )
+    law = next(r for r in expected.relationships if r.type == "GOVERNED_BY")
+    sentence = re.search(rf"[^.]*\b{law.target}\b[^.]*", text[law.chunk_id]).group(0).strip()
+    by_chunk[law.chunk_id]["jurisdiction"] = JurisdictionFact(name=law.target, quote=sentence)
+    term_chunk = next(c["id"] for c in chunks if quote_in_chunk(contract.term_text, c["text"]))
+    by_chunk[term_chunk]["term"] = TermFact(
+        term_text=contract.term_text,
+        expiration_date=contract.expiration_date,
+        auto_renew=contract.auto_renew,
+        notice_period_days=contract.notice_period_days,
+        quote=contract.term_text,
+    )
+    facts_by_id = {cid: ChunkFacts(**parts) for cid, parts in by_chunk.items()}
+
+    graph, report = build_contract_graph(paths[0].stem, chunks, header, facts_by_id)
+
+    result = compare_graphs(graph, expected)
+    assert (result.missing, result.extra) == ([], [])
+    assert (report.discarded_quotes, report.unknown_parties, report.value_mismatches) == ([], [], [])
+
+
+def build_one(chunk_text: str, chunk_facts: ChunkFacts, header: ContractHeader = HEADER):
+    """Build with the preamble chunk plus one chunk holding the given text."""
+    chunks = [CHUNKS[0], {"id": "x", "text": chunk_text}]
+    return build_contract_graph(KEY, chunks, header, {"c0": facts(), "x": chunk_facts})
+
+
+def test_value_is_matched_as_whole_words():
+    # "Kansas" is inside "Arkansas" (review finding 4).
+    law = JurisdictionFact(name="Kansas", quote="governed by the laws of the State of Arkansas")
+    graph, report = build_one("This Agreement is governed by the laws of the State of Arkansas.", facts(jurisdiction=law))
+    assert graph.jurisdictions == []
+    assert any("Kansas" in item for item in report.value_mismatches)
+
+
+def test_the_parties_is_not_a_mutual_phrase():
+    # "the parties' customers" names no one; it let Excite be bound by a
+    # clause that binds only Client (review finding 2).
+    text = "Client shall not solicit any of the parties' customers during the term."
+    no_solicit = clause("No-Solicit Of Customers", text, binds=["Excite", "Client"])
+    graph, report = build_one(text, facts([no_solicit]))
+    cid = clause_id(KEY, "No-Solicit Of Customers")
+    assert edges(graph, "BINDS") == {(cid, VS)}
+    assert any(EXCITE in item for item in report.value_mismatches)
+
+
+def test_quote_too_short_to_prove_a_clause_is_discarded():
+    # A one-word quote passed both checks (review finding 3).
+    short = clause("Non-Compete", "Client", binds=["Client"])
+    graph, report = build_one("Client shall not compete with Excite.", facts([short]))
+    assert graph.clauses == []
+    assert any("too short" in item for item in report.discarded_quotes)
+
+
+def test_alias_shared_by_two_parties_is_not_guessed():
+    # Both parties called "Party": the last one used to win (review finding 7).
+    both = header_with([p.model_copy(update={"aliases": [*p.aliases, "Party"]}) for p in HEADER.parties])
+    text = "Party shall keep insurance at its own cost."
+    insurance = clause("Insurance", text, binds=["Party"])
+    graph, report = build_one(text, facts([insurance]), header=both)
+    assert edges(graph, "BINDS") == set()
+    assert any("Party" in item for item in report.unknown_parties)
