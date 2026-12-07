@@ -55,7 +55,9 @@ answers better than plain RAG, and every answer cites its sources.
 
 ## 3. Architecture
 
-See `architecture.drawio` (C4 level 2).
+![Architecture (C4 level 2)](architecture.svg)
+
+Editable source: [`architecture.drawio`](architecture.drawio) (open it in draw.io).
 
 ## 4. Graph schema
 
