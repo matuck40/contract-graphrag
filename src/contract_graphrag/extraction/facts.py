@@ -73,3 +73,10 @@ class ChunkFacts(_Fact):
     clauses: list[ClauseFact]
     jurisdiction: JurisdictionFact | None
     term: TermFact | None
+
+
+class ClauseVerdict(_Fact):
+    """The check of one extracted clause (Task 6b): does it fit its category?"""
+
+    reason: str  # one sentence, asked before the answer so the answer follows it
+    fits: bool

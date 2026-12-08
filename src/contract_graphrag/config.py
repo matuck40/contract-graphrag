@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     if it is missing, creating Settings fails at once with a clear message."""
 
     # Read .env from the current folder (the repository root); variables
-    # meant for later phases (NEO4J_*, POSTGRES_*) are ignored here.
+    # meant for later phases (POSTGRES_*) are ignored here.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     openarch_url: str
@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     # Chat model that extracts graph facts from chunks (phase 2). Chosen at the
     # Task 4 review: it follows the structured output and accepts temperature=0.
     llm_model: str = "gpt-5.4-mini"
+    # Neo4j, the knowledge graph (phase 3). Bolt is the driver's protocol;
+    # the password must match the one the Neo4j volume was created with.
+    neo4j_uri: str = "bolt://localhost:7687"
+    neo4j_user: str = "neo4j"
+    neo4j_password: SecretStr
 
 
 @lru_cache

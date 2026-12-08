@@ -10,6 +10,7 @@ requires-python = ">=3.12"
 dependencies = [
     "httpx>=0.29.0",
     "liteparse>=2.21.5",
+    "neo4j>=6.4.1",
     "openai>=3.62.2",
     "pyarrow>=26.0.1",
     "pydantic>=2.14.4",

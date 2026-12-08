@@ -49,6 +49,7 @@ source = { editable = "." }
 dependencies = [
     { name = "httpx" },
     { name = "liteparse" },
+    { name = "neo4j" },
     { name = "openai" },
     { name = "pyarrow" },
     { name = "pydantic" },
@@ -64,6 +65,7 @@ dev = [
 requires-dist = [
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "liteparse", specifier = ">=2.21.5" },
+    { name = "neo4j", specifier = ">=6.4.1" },
     { name = "openai", specifier = ">=3.62.2" },
     { name = "pyarrow", specifier = ">=26.0.1" },
     { name = "pydantic", specifier = ">=2.14.4" },
@@ -278,6 +280,18 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/9f/9f/04716e3d23dab4ebbb0c9453597dbb302b53894ef7cbc4fc8371cb2746a2/liteparse-2.21.5-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:bd63574265bc2f5fae8c8a15e6d79c2482d34d19cdd7e21298a2ae4cfad4b717", size = 17519967, upload-time = "2026-12-01T02:03:55.583Z" },
     { url = "https://files.pythonhosted.org/packages/b7/f2/13cff99fc7c846c67e4365d457aa59292fbe497e78a3d9cfaf24976190be/liteparse-2.21.5-cp310-abi3-win_amd64.whl", hash = "sha256:413f52a5bd28f4f0361e7e9cd6e7dee76f4e81b616464a52f1a9b3f955d582d9", size = 12766070, upload-time = "2026-12-01T02:03:58.39Z" },
     { url = "https://files.pythonhosted.org/packages/1a/4a/35724e1c1aa69a11bcb28930d81983f0bb3f8b37fffa98d44eff4b20c9ea/liteparse-2.21.5-cp310-abi3-win_arm64.whl", hash = "sha256:4f59ccd56828c76c60b7bb2ca552efc00ec7a1b8b0814de1ca445c43c4febc59", size = 12009154, upload-time = "2026-12-01T02:04:00.753Z" },
+]
+
+[[package]]
+name = "neo4j"
+version = "6.4.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pytz" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/d1/d1/bc40a291c60b06738ce92d5f0259d348eee1f07ba10d569a881c848c8afe/neo4j-6.4.1.tar.gz", hash = "sha256:fac99b7cb9679b93ef97dc23f22a3f0e7c3feb2db223eddfd2521f27005cfeaf", size = 287897, upload-time = "2026-10-15T10:47:26.666Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/07/69/3036bdcacfba561c6ef4b00fe72529e0a1b6241a6b2de82572a0940a276b/neo4j-6.4.1-py3-none-any.whl", hash = "sha256:f56a281c74355522fc2642df8919bec450115431531b8f3f6fe1cc17acb57a27", size = 390684, upload-time = "2026-10-15T10:47:25.236Z" },
 ]
 
 [[package]]
@@ -536,6 +550,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/74/26/2fbeedb218a787a5eea551c7532cac4e009f83d689dd2faa0d0353473f86/python_dotenv-1.2.4.tar.gz", hash = "sha256:f0d53e69935a851c0dcc78f3ab7aaccd8cabef0b92382b576b824212902873c0", size = 60824, upload-time = "2026-10-01T05:36:10Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/d1/38f3a3405989a89ac18390803e70c6ad7c7760da4f9b83cbeca0c44a0c72/python_dotenv-1.2.4-py3-none-any.whl", hash = "sha256:42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc", size = 23266, upload-time = "2026-10-01T05:36:08.633Z" },
+]
+
+[[package]]
+name = "pytz"
+version = "2026.6"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/f5/b0/168030b0bfcc334cf09fa3313afdb888d892c8a0027324683d1de0ec277e/pytz-2026.6.tar.gz", hash = "sha256:3b0fc2727707663d6e517936f444fd8a8b240f1fc32f4bf7ee03274245945284", size = 318520, upload-time = "2026-10-29T09:05:47.011Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b6/25/564f3fc5b70c1398d706c51f2b1470d0ea0b1b2f96fee67877b6f5bdf3b6/pytz-2026.6-py2.py3-none-any.whl", hash = "sha256:7fed3fee8fd6bd4a2b7b75a8d56021d0624127bf69bd5691f115db929ac570b3", size = 506321, upload-time = "2026-10-29T09:05:45.14Z" },
 ]
 
 [[package]]
