@@ -115,9 +115,9 @@
 
 ### Task 8: Run on the full graph
 
-- [ ] **Step 1:** `uv run python -m contract_graphrag.tools.check` calls each tool on the real graph (30 contracts) with the inputs of the spec 5.2 questions and prints each answer's shape and size.
-- [ ] **Step 2:** Save the output in `docs/evaluation/phase-4-tools.md`.
-- [ ] **Review:** the done-when check: every tool returns the spec 5 shape on the full graph.
+- [x] **Step 1:** `uv run python -m contract_graphrag.tools.check` calls each tool on the real graph (30 contracts) with the inputs of the spec 5.2 questions and prints each answer's shape and size.
+- [x] **Step 2:** Save the output in `docs/evaluation/phase-4-tools.md`.
+- [x] **Review:** the done-when check: every tool returns the spec 5 shape on the full graph. Done: 9 calls over the four paths of spec 5.2, 0 shape problems (`shape_problems` unit tested). Sizes: 400 to 6,879 characters per answer; the largest are `search_chunks` with k=5 (full chunk text) and `get_graph_context` with hops=2 on 5 chunks, about 1,700 tokens each, worth watching in phase 5.
 - [ ] **Step 3: Commit** `feat(tools): full-graph check`
 
 ### Task 9: Review and PR
