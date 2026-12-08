@@ -4,6 +4,8 @@ No OpenArch is needed: httpx.MockTransport answers every request inside the
 test and records it, so the tests see exactly what would have been sent.
 """
 
+import json
+
 import httpx
 import pytest
 
@@ -52,3 +54,15 @@ def test_find_child_escapes_slashes_in_the_name():
     oa, sent = client_with(handler)
     assert oa.find_child(ROOT_ID, "A/B agreement.pdf") is None
     assert sent[-1].url.raw_path.decode().endswith("/A%2FB%20agreement.pdf")
+
+
+def test_question_text_goes_as_chunk_fts_for_hybrid_search():
+    # With text, OpenArch fuses the vector ranking with a full-text ranking
+    # of the chunks (Reciprocal Rank Fusion); without it, vector only.
+    oa, sent = client_with(lambda r: httpx.Response(200, json={"embeddings": []}))
+
+    oa.vector_search([1.0], limit=5, text="Can a party assign the agreement?")
+    oa.vector_search([1.0], limit=5)
+
+    assert json.loads(sent[0].content)["chunkFTS"] == "Can a party assign the agreement?"
+    assert "chunkFTS" not in json.loads(sent[1].content)

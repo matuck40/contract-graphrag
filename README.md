@@ -22,7 +22,7 @@ The full design is in [docs/spec.md](docs/spec.md).
 | 1. Documents to chunks | PDF → chunks → embeddings → OpenArch, vector search | **Done** |
 | 2. Chunks to facts | LLM extraction into a fixed schema, verbatim-quote check | **Done** |
 | 3. Facts to graph | Clause check, normalization, Neo4j load, extraction evaluation | **Done** |
-| 4. Graph to tools | Prebuilt Cypher queries as agent tools | Planned |
+| 4. Graph to tools | Four agent tools: hybrid chunk search and fixed Cypher queries | **Done** |
 | 5. Tools to answers | Agent, conversation memory, `POST /ask` | Planned |
 | 6. Answers to evidence | Golden set, plain RAG baseline, evaluation | Planned |
 | 7. Delivery | Docker image, CI, local Kubernetes | Planned |
@@ -137,6 +137,43 @@ and the graph keeps the sentence instead of guessing a date. One pair of
 party names may be the same company (VerticalNet Enterprises LLC and
 VerticalNet, Inc.), out of 31 parties.
 
+## How phase 4 works
+
+The agent of phase 5 will not write queries. It gets four tools, each a
+plain Python function with a fixed query behind it, and picks one by its
+description.
+
+![Phase 4: the four tools, what each starts from and returns](docs/tools.svg)
+
+- **Search finds the passage; the graph finds what the passage does not
+  say.** `search_chunks` returns the chunks closest to the question.
+  `get_graph_context` takes their ids and returns the facts read from them
+  (hop 1) and the facts one step further, read from chunks the search never
+  returned (hop 2): the contract a clause belongs to, its parties, its law.
+- **Hybrid search.** OpenArch fuses a vector search and a word search with
+  Reciprocal Rank Fusion. With a contract filter and a small `k`, the vector
+  side could miss chunks (the index filters after the nearest neighbours are
+  found), so the tool asks for at least 20 candidates and keeps the top `k`.
+- **Hop 2 stays near the question.** It follows only the edges that say
+  where a fact sits (`PARTY_TO`, `GOVERNED_BY`, `AMENDS`, `HAS_CLAUSE`), and
+  never steps from a law or through the clauses a party signed elsewhere:
+  from New York or from Excite it would pull in every contract they touch.
+  At most 40 statements are returned, and the answer says when it was cut.
+- **Every answer can be cited.** Each statement ends with its chunk id;
+  each contract `filter_contracts` lists carries the chunk ids that prove
+  the match.
+- **The LLM's arguments are checked before any query.** Party and law names
+  are matched to the graph's spelling ("excite" is "Excite, Inc."); a wrong
+  value comes back as a readable error that names the closest matches,
+  never as a failed query.
+
+![Why the graph complements RAG: hop 1 and hop 2 on the Vitamin Shoppe contract](docs/graph-vs-rag.svg)
+
+**Result.** The questions of the spec, each through its tool path, run on
+the full graph ([report](docs/evaluation/phase-4-tools.md)): 9 calls, every
+answer in the expected shape, from 542 to 6,879 characters (about 140 to
+1,700 tokens) of JSON for the LLM to read.
+
 ## Running it
 
 Requirements: [uv](https://docs.astral.sh/uv/), Docker, and an OpenAI API key.
@@ -234,6 +271,14 @@ ingested in step 4 (each graph takes its contract's OpenArch id):
 uv run python -m contract_graphrag.graph.load          # add --reset to start from an empty graph
 ```
 
+**10. Try the tools.** Runs the questions of the spec through the four
+tools on the full graph (one embedding call per search, a fraction of a
+cent) and writes [docs/evaluation/phase-4-tools.md](docs/evaluation/phase-4-tools.md):
+
+```bash
+uv run python -m contract_graphrag.tools.check
+```
+
 ### Reproducing the numbers
 
 The LLM is used twice, in steps 6 and 7. Step 6 writes the facts: one call
@@ -323,6 +368,8 @@ src/contract_graphrag/
   extraction/    schema, facts, prompt, llm, verify, build, compare, extract
   openarch.py    OpenArch REST client
   retrieval/     search_chunks
+  graph/         normalization, amendments, Neo4j load
+  tools/         the four agent tools, argument checks, full-graph check
   config.py      settings read from .env
 scripts/         chunk preview and viewer
 tests/           unit/, integration/ and fixtures/ (the hand-written ground truth)

@@ -1,7 +1,8 @@
 """Find the chunks closest in meaning to a question.
 
 The question is embedded with the same model and size as the chunks (their
-vectors are only comparable then), and OpenArch returns the nearest chunks.
+vectors are only comparable then). OpenArch ranks the chunks twice, by that
+vector and by the question's words, and returns the best of both (hybrid).
 The agent of phase 5 uses this as its vector search tool.
 """
 
@@ -12,6 +13,9 @@ from openai import OpenAI
 from contract_graphrag.config import Settings
 from contract_graphrag.ingestion.embeddings import embed_texts
 from contract_graphrag.openarch import OpenArchClient
+
+OVERSAMPLE = 4  # candidates asked per chunk returned
+MIN_CANDIDATES = 20
 
 
 @dataclass
@@ -44,7 +48,13 @@ def search_chunks(
         model=settings.embedding_model,
         dimensions=settings.embedding_dimensions,
     )
-    hits = oa.vector_search(vector, limit=k, doc_id=doc_id)
+    # The question goes twice: as a vector (meaning) and as words (hybrid).
+    # OpenArch is asked for more candidates than k: its vector search is
+    # approximate and applies the doc filter after it, so with a tiny limit
+    # the right chunks of one contract may never be among the candidates
+    # (measured at Task 6 of phase 4: limit 3 missed, limit 10 was stable).
+    candidates = max(OVERSAMPLE * k, MIN_CANDIDATES)
+    hits = oa.vector_search(vector, limit=candidates, doc_id=doc_id, text=query)[:k]
     # Turn OpenArch's JSON fields into a small, typed object.
     return [
         ChunkHit(
