@@ -76,6 +76,18 @@ def check_contract(
     return drop_clauses(graph, rejected), verdicts
 
 
+def stale_checks(facts_dir: Path = FACTS_DIR, out_dir: Path = CHECKED_DIR) -> list[str]:
+    """Checked graphs that do not match the extraction: no extracted graph
+    any more (its re-extraction failed), or an older check than the
+    extraction. The load and the evaluation refuse to read them."""
+    stale = []
+    for checked in sorted(out_dir.glob("*.json")):
+        extracted = facts_dir / checked.name
+        if not extracted.exists() or checked.stat().st_mtime < extracted.stat().st_mtime:
+            stale.append(checked.name)
+    return stale
+
+
 def check_file(
     name: str, *, client, model: str, facts_dir: Path = FACTS_DIR, chunks_dir: Path = CHUNKS_DIR,
     checks_dir: Path = CHECKS_DIR, out_dir: Path = CHECKED_DIR,

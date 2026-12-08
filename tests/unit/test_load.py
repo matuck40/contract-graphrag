@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from contract_graphrag.extraction.schema import ContractGraph
-from contract_graphrag.graph.load import LoadError, amends_relationships, prepare, resolve_doc_ids
+from contract_graphrag.graph.load import LoadError, amends_relationships, load_plan, prepare, resolve_doc_ids
 from contract_graphrag.openarch import ROOT_ID
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "vitamin_shoppe_expected.json"
@@ -68,3 +68,53 @@ def test_amends_relationships_use_openarch_ids():
     assert [(r.type, r.source, r.target, r.chunk_id) for r in rels] == [
         ("AMENDS", "oa-first", "oa-base", "chunk-0-of-first")
     ]
+
+
+def _small(key: str, party: str) -> ContractGraph:
+    """One contract signed by one party."""
+    return ContractGraph.model_validate({
+        "contracts": [{"doc_id": key, "title": key}],
+        "parties": [{"name": party}],
+        "relationships": [{"type": "PARTY_TO", "source": party, "target": key, "chunk_id": "c0", "role": "Party"}],
+    })
+
+
+ALL = {
+    VITAMIN: _small(VITAMIN, "Excite, Inc."),
+    BASE: _small(BASE, "Excite, Inc."),
+    FIRST: _small(FIRST, "EXCITE INC"),
+}
+IDS = {VITAMIN: "oa-v", BASE: "oa-base", FIRST: "oa-first"}
+FIRST_CHUNKS = {key: f"{key}-c0" for key in ALL}
+
+
+def test_full_load_writes_every_contract_and_amends():
+    graphs, amends = load_plan(ALL, IDS, FIRST_CHUNKS)
+    assert list(graphs) == [VITAMIN, BASE, FIRST]
+    assert [(r.source, r.target) for r in amends] == [("oa-first", "oa-base")]
+
+
+def test_only_keeps_the_names_of_the_full_load():
+    # Review finding 1: normalizing only the chosen contracts picked another
+    # spelling ("EXCITE INC"), and Neo4j got a second Excite node.
+    graphs, _ = load_plan(ALL, IDS, FIRST_CHUNKS, only="_AMENDMENT")
+    assert list(graphs) == [FIRST]
+    assert [p.name for p in graphs[FIRST].parties] == ["Excite, Inc."]
+    assert graphs[FIRST].contracts[0].doc_id == "oa-first"
+
+
+def test_only_the_amendment_keeps_its_amends_edge():
+    # Review finding 2: reloading the amendment clears its outgoing edges, so
+    # its AMENDS edge must be written again even if the base is not reloaded.
+    _, amends = load_plan(ALL, IDS, FIRST_CHUNKS, only="_AMENDMENT")
+    assert [(r.source, r.target) for r in amends] == [("oa-first", "oa-base")]
+
+
+def test_only_a_contract_without_amendments_writes_no_amends():
+    _, amends = load_plan(ALL, IDS, FIRST_CHUNKS, only="VITAMIN")
+    assert amends == []
+
+
+def test_only_that_matches_nothing_is_an_error():
+    with pytest.raises(LoadError, match="NOTHING"):
+        load_plan(ALL, IDS, FIRST_CHUNKS, only="NOTHING")

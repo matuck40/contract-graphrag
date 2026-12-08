@@ -8,13 +8,20 @@ The OpenAI client is a fake, as in test_llm.py: no network, no cost.
 """
 
 import json
+import os
 from types import SimpleNamespace
 
 import httpx
 import openai
 import pytest
 
-from contract_graphrag.extraction.clause_check import CHECK_PROMPT_ID, check_contract, check_file, drop_clauses
+from contract_graphrag.extraction.clause_check import (
+    CHECK_PROMPT_ID,
+    check_contract,
+    check_file,
+    drop_clauses,
+    stale_checks,
+)
 from contract_graphrag.extraction.facts import ClauseVerdict
 from contract_graphrag.extraction.llm import ExtractionError, check_clause
 from contract_graphrag.extraction.prompt import CATEGORY_DEFINITIONS, CHECK_INSTRUCTIONS
@@ -180,3 +187,17 @@ def test_check_file_reads_the_latest_extraction(tmp_path):
     # The extraction's own output is never changed by the check.
     assert ContractGraph.model_validate_json(raw.read_text()) == drop_clauses(_graph(), {TPB})
     assert len(json.loads((dirs["checks_dir"] / "X.json").read_text())) == 1
+
+
+def test_stale_checks_names_checked_graphs_older_than_or_without_an_extraction(tmp_path):
+    # Review finding 3: a failed re-extraction deletes facts/X.json but left
+    # facts_checked/X.json, which the load then read as current.
+    facts, checked = tmp_path / "facts", tmp_path / "checked"
+    facts.mkdir()
+    checked.mkdir()
+    for name in ("ok.json", "old.json"):
+        (facts / name).write_text("{}")
+        (checked / name).write_text("{}")
+    (checked / "orphan.json").write_text("{}")
+    os.utime(checked / "old.json", (1, 1))  # checked long before its extraction
+    assert stale_checks(facts_dir=facts, out_dir=checked) == ["old.json", "orphan.json"]

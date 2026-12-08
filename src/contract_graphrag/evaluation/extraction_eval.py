@@ -26,7 +26,7 @@ from pathlib import Path
 
 from contract_graphrag.config import get_settings
 from contract_graphrag.evaluation.cuad_truth import FIELDS, facts_for, truth_for
-from contract_graphrag.extraction.clause_check import CHECKED_DIR
+from contract_graphrag.extraction.clause_check import CHECKED_DIR, stale_checks
 from contract_graphrag.extraction.extract import FACTS_DIR, REPORTS_DIR
 from contract_graphrag.extraction.schema import ContractGraph
 from contract_graphrag.graph.normalize import normalize_graphs, party_key
@@ -163,6 +163,10 @@ def _markdown(scores, per_contract, parties, dupes, dropped, total, model, unche
 
 def main() -> None:
     # 1. Graphs as the load sees them (names normalized across contracts).
+    stale = stale_checks()
+    if stale:
+        raise SystemExit("These checked graphs do not match the extraction, run clause_check again: "
+                         + "; ".join(stale))
     graphs = _read_graphs(CHECKED_DIR)
     if not graphs:
         raise SystemExit(f"No checked contract graphs in {CHECKED_DIR}: run the extraction and clause_check first")

@@ -19,7 +19,7 @@ import sys
 from neo4j import GraphDatabase
 
 from contract_graphrag.config import get_settings
-from contract_graphrag.extraction.clause_check import CHECKED_DIR
+from contract_graphrag.extraction.clause_check import CHECKED_DIR, stale_checks
 from contract_graphrag.extraction.extract import CHUNKS_DIR, load_chunks
 from contract_graphrag.extraction.schema import ContractGraph, Relationship
 from contract_graphrag.graph.amends import amendment_links
@@ -90,33 +90,55 @@ def amends_relationships(
     ]
 
 
+def load_plan(
+    graphs: dict[str, ContractGraph], doc_ids: dict[str, str], first_chunk_ids: dict[str, str],
+    only: str | None = None,
+) -> tuple[dict[str, ContractGraph], list[Relationship]]:
+    """(the prepared graphs to write, by contract key; the AMENDS edges to write).
+
+    Names are always normalized over every contract, so loading a few with
+    --only gives them the same spellings as a full load: otherwise one
+    company could become a second node. AMENDS edges are found among every
+    contract too, and written when their amendment is written: loading a
+    contract clears the edges leaving it, AMENDS included.
+    """
+    keys = list(graphs)
+    chosen = [key for key in keys if only is None or only.upper() in key.upper()]
+    if not chosen:
+        raise LoadError(f"no contract graph matches {only!r}")
+    prepared = dict(zip(keys, prepare(graphs, doc_ids)))
+    written = {doc_ids[key] for key in chosen}
+    amends = [r for r in amends_relationships(keys, doc_ids, first_chunk_ids) if r.source in written]
+    return {key: prepared[key] for key in chosen}, amends
+
+
 def main() -> None:
     args = argparse.ArgumentParser(description="Load the saved contract graphs into Neo4j.")
     args.add_argument("--only", help="load only contracts whose file name contains this text")
     args.add_argument("--reset", action="store_true", help="delete everything in Neo4j first")
     opts = args.parse_args()
 
-    # 1. The graphs phase 2 saved (one JSON per contract).
+    # 1. Every checked graph (one JSON per contract), even with --only: names
+    #    are made to match across all of them (see load_plan).
+    stale = stale_checks()
+    if stale:
+        raise SystemExit("Nothing loaded: these checked graphs do not match the extraction, "
+                         "run clause_check again: " + "; ".join(stale))
     paths = sorted(CHECKED_DIR.glob("*.json"))
-    if opts.only:
-        paths = [p for p in paths if opts.only.upper() in p.name.upper()]
     if not paths:
-        raise SystemExit(f"No checked contract graphs in {CHECKED_DIR}" + (f" match {opts.only!r}" if opts.only else ""))
+        raise SystemExit(f"No checked contract graphs in {CHECKED_DIR}")
     graphs = {p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8")) for p in paths}
-    keys = list(graphs)
 
     # 2. OpenArch ids for all of them before writing anything.
     settings = get_settings()
     pdf_names = {p.stem: p.name for p in select_subset(CUAD_DIR) if p.stem in graphs}
+    first_chunks = {key: load_chunks(CHUNKS_DIR / f"{key}.json")[0]["id"] for key in graphs}
     try:
         doc_ids = resolve_doc_ids(OpenArchClient.from_settings(settings), pdf_names)
+        # 3. Names normalized and ids swapped; the contracts and AMENDS edges to write.
+        prepared, amends = load_plan(graphs, doc_ids, first_chunks, only=opts.only)
     except LoadError as error:
         raise SystemExit(f"Nothing loaded: {error}")
-
-    # 3. Normalize names and swap ids; then the AMENDS edges between contracts.
-    prepared = prepare(graphs, doc_ids)
-    first_chunks = {key: load_chunks(CHUNKS_DIR / f"{key}.json")[0]["id"] for key in keys}
-    amends = amends_relationships(keys, doc_ids, first_chunks)
 
     # 4. Neo4j: constraints, every contract, then the edges between them.
     auth = (settings.neo4j_user, settings.neo4j_password.get_secret_value())
@@ -124,7 +146,7 @@ def main() -> None:
         if opts.reset:
             reset_graph(driver)
         create_constraints(driver)
-        for key, graph in zip(keys, prepared):
+        for key, graph in prepared.items():
             load_contract(driver, graph)
             print(f"loaded {key}")
         load_amends(driver, amends)
