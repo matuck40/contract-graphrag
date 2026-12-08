@@ -65,9 +65,9 @@
 **Interfaces:**
 - Produces: fixture `tool_graph` → loads both contracts (D6) and yields their prefixed names and UUIDs; deletes them after.
 
-- [ ] **Step 1:** Write `second_contract.json` by hand; it must pass `ContractGraph` validation (unit test `test_second_contract_fixture_is_valid`).
-- [ ] **Step 2:** Move the prefix helper, add the `tool_graph` fixture; the phase 3 integration tests still pass (`uv run pytest -m integration tests/integration/test_neo4j_load.py`).
-- [ ] **Review:** draw the test graph (two contracts, shared Excite node) and list the answers each later test expects.
+- [x] **Step 1:** Write `second_contract.json` by hand; it must pass `ContractGraph` validation (unit test `test_second_contract_fixture_is_valid`).
+- [x] **Step 2:** Move the prefix helper, add the `tool_graph` fixture; the phase 3 integration tests still pass (`uv run pytest -m integration tests/integration/test_neo4j_load.py`).
+- [x] **Review:** draw the test graph (two contracts, shared Excite node) and list the answers each later test expects. Done. Changed at Task 2: chunk ids are prefixed too (the real Vitamin Shoppe contract in Neo4j has the same chunk ids, and `get_graph_context` looks chunks up); a contract with a UUID `doc_id` gets a `test_prefix` property so the cleanup finds it; `tests/integration/test_tool_graph.py` checks the shared Excite node and one law per contract. After the run: 0 test nodes left, 30 real contracts untouched.
 - [ ] **Step 3: Commit** `test(tools): two-contract test graph`
 
 ### Task 3: `get_contract_details(doc_id)`
