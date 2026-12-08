@@ -129,5 +129,5 @@
   3. (minor) Hop 2 stepped from the law node and pulled in every contract under that law, ahead of the contract's own parties. Fix: hop 2 never steps from a Jurisdiction. Test with a third contract under the same law.
   4. (minor) Wrong types (`"5"`, `True`, `None`, one chunk id as text) gave Python errors or a list of letters. Fix: type checks with readable errors; 11 unit tests.
   5. (minor) Spec 5 still said "counterparty" and one `chunk_id`; commit steps unchecked; a docstring said "all 30 contracts". Fixed.
-- [ ] README: phase 4 status and a figure of the four tools and where each starts.
+- [x] README: phase 4 status and a figure of the four tools and where each starts.
 - [ ] PR text in English; the user merges.
