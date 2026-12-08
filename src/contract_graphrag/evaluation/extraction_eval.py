@@ -6,7 +6,9 @@ What: for every checked contract graph (data/interim/facts_checked), normalized 
 writes it to Neo4j, compare its facts with the CUAD annotations
 (master_clauses.csv) field by field, and report precision and recall per
 field, the duplicate entity rate, and the share of extracted facts the quote
-check discarded. Writes data/interim/evaluation.json and the committed report
+check discarded. Clauses are also scored before the clause check (Task 6b),
+from the extraction's own graphs, to show what the check changed. Writes
+data/interim/evaluation.json and the committed report
 docs/evaluation/phase-3-extraction.md.
 
 Why: the phase 3 "done when" asks for these numbers; they say where the
@@ -25,7 +27,7 @@ from pathlib import Path
 from contract_graphrag.config import get_settings
 from contract_graphrag.evaluation.cuad_truth import FIELDS, facts_for, truth_for
 from contract_graphrag.extraction.clause_check import CHECKED_DIR
-from contract_graphrag.extraction.extract import REPORTS_DIR
+from contract_graphrag.extraction.extract import FACTS_DIR, REPORTS_DIR
 from contract_graphrag.extraction.schema import ContractGraph
 from contract_graphrag.graph.normalize import normalize_graphs, party_key
 from contract_graphrag.ingestion.ingest import CUAD_DIR
@@ -88,7 +90,19 @@ def _pct(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.0%}"
 
 
-def _markdown(scores, per_contract, parties, dupes, dropped, total, model) -> str:
+def cuad_rows() -> dict[str, dict]:
+    """The CUAD row of each contract, by contract key in lower case (file
+    names differ in case and extension between the CSV and the chunks)."""
+    with CSV_PATH.open(encoding="utf-8") as handle:
+        return {row["Filename"].rsplit(".", 1)[0].lower(): row for row in csv.DictReader(handle)}
+
+
+def _read_graphs(folder: Path) -> dict[str, ContractGraph]:
+    return {p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8"))
+            for p in sorted(folder.glob("*.json"))}
+
+
+def _markdown(scores, per_contract, parties, dupes, dropped, total, model, unchecked) -> str:
     """The committed report, written for a reader of the repository."""
     lines = [
         "# Phase 3: extraction evaluation against CUAD",
@@ -107,6 +121,21 @@ def _markdown(scores, per_contract, parties, dupes, dropped, total, model) -> st
         s = scores[field]
         lines.append(f"| {field} | {_pct(s['precision'])} | {_pct(s['recall'])} | {s['tp']} | {s['fp']} | {s['fn']} |")
     lines += [
+        "",
+        "## Clause check",
+        "",
+        "Every extracted clause is checked by a second LLM call (`clause_check`, Task 6b): does the passage "
+        "answer its category's CUAD question with yes? Clauses that do not fit are dropped. Clauses as "
+        "extracted, before the check:",
+        "",
+        "| Clauses | Precision | Recall | Matched | Extra | Missed |",
+        "|---|---|---|---|---|---|",
+        f"| before the check | {_pct(unchecked['precision'])} | {_pct(unchecked['recall'])} | "
+        f"{unchecked['tp']} | {unchecked['fp']} | {unchecked['fn']} |",
+        f"| after the check | {_pct(scores['clauses']['precision'])} | {_pct(scores['clauses']['recall'])} | "
+        f"{scores['clauses']['tp']} | {scores['clauses']['fp']} | {scores['clauses']['fn']} |",
+        "",
+        "Why the check, how it was tuned and where it still errs: `docs/evaluation/clause-check.md`.",
         "",
         "Not measured: whom a clause binds or benefits (`BINDS`, `BENEFITS`). CUAD says which clause categories a "
         "contract has, not their direction; only the hand-written Vitamin Shoppe graph (spec 4.6) checks those.",
@@ -134,15 +163,13 @@ def _markdown(scores, per_contract, parties, dupes, dropped, total, model) -> st
 
 def main() -> None:
     # 1. Graphs as the load sees them (names normalized across contracts).
-    graphs = {p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8"))
-              for p in sorted(CHECKED_DIR.glob("*.json"))}
+    graphs = _read_graphs(CHECKED_DIR)
     if not graphs:
         raise SystemExit(f"No checked contract graphs in {CHECKED_DIR}: run the extraction and clause_check first")
     graphs = normalize_graphs(graphs)
 
     # 2. The CUAD row of each contract (file names differ in case and extension).
-    with CSV_PATH.open(encoding="utf-8") as handle:
-        rows = {row["Filename"].rsplit(".", 1)[0].lower(): row for row in csv.DictReader(handle)}
+    rows = cuad_rows()
     missing = [key for key in graphs if key.lower() not in rows]
     if missing:
         raise SystemExit("No CUAD row for: " + "; ".join(missing))
@@ -153,13 +180,17 @@ def main() -> None:
     parties = sorted({p.name for g in graphs.values() for p in g.parties})
     dupes = duplicate_candidates(parties)
     dropped, total = _discard_share(REPORTS_DIR)
+    # Clauses as extracted (before the check): only clauses, so no need to normalize.
+    unchecked = score([(facts_for(g), truth_for(rows[key.lower()]))
+                       for key, g in _read_graphs(FACTS_DIR).items() if key in graphs])["clauses"]
 
     # 4. Outputs: numbers for later comparison, and the report for the repository.
     model = get_settings().llm_model
     JSON_OUT.write_text(json.dumps({"model": model, "scores": scores, "duplicate_pairs": dupes,
-                                    "parties": len(parties), "dropped": dropped, "checked": total}, indent=2))
+                                    "parties": len(parties), "dropped": dropped, "checked": total,
+                                    "clauses_before_check": unchecked}, indent=2))
     REPORT_OUT.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_OUT.write_text(_markdown(scores, per_contract, parties, dupes, dropped, total, model), encoding="utf-8")
+    REPORT_OUT.write_text(_markdown(scores, per_contract, parties, dupes, dropped, total, model, unchecked), encoding="utf-8")
 
     for field in FIELDS:
         s = scores[field]
