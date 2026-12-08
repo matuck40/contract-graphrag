@@ -21,7 +21,7 @@ The full design is in [docs/spec.md](docs/spec.md).
 |---|---|---|
 | 1. Documents to chunks | PDF → chunks → embeddings → OpenArch, vector search | **Done** |
 | 2. Chunks to facts | LLM extraction into a fixed schema, verbatim-quote check | **Done** |
-| 3. Facts to graph | Normalization, Neo4j load, extraction evaluation | Planned |
+| 3. Facts to graph | Clause check, normalization, Neo4j load, extraction evaluation | **Done** |
 | 4. Graph to tools | Prebuilt Cypher queries as agent tools | Planned |
 | 5. Tools to answers | Agent, conversation memory, `POST /ask` | Planned |
 | 6. Answers to evidence | Golden set, plain RAG baseline, evaluation | Planned |
@@ -75,6 +75,67 @@ US$ 0.075 per contract.
 
 More diagrams: [the three checks](docs/extraction-flow.svg) and
 [what each fact becomes, on real data](docs/build-example.svg).
+
+## How phase 3 works
+
+The 30 contract graphs become one graph in Neo4j, after a second LLM pass
+reviews the clauses and the names are made to match across contracts.
+
+![Phase 3: the data between the steps from facts to graph](docs/load-pipeline.svg)
+
+- **The LLM checks its own clauses.** The extraction, asked for 33
+  categories at once, often filed a clause on a related topic: termination
+  for breach as Termination For Convenience, or "nothing in this Agreement
+  confers benefits on third parties" as Third Party Beneficiary. A second
+  call per clause asks only whether the passage answers its category's CUAD
+  question with yes, and drops it if not (250 clauses in, 175 kept).
+  Why and how it was tuned: [docs/evaluation/clause-check.md](docs/evaluation/clause-check.md).
+- **One name per company and per law.** "Excite, Inc." and "EXCITE INC" are
+  one party; "NY", "State of New York" and "the laws of New York" are one
+  jurisdiction. Without it, "which contracts is Excite in?" would miss half.
+- **Each contract takes its OpenArch id**, so the agent can go from a
+  contract in the graph to its chunks in OpenArch. Every fact already
+  carries the id of the chunk that proves it.
+- **Amendments point to the agreement they amend** (`AMENDS`), taken from
+  CUAD's file names, not from the LLM.
+- **Loading twice changes nothing.** Uniqueness constraints and `MERGE`
+  update a contract in place; nothing is written unless every contract is
+  found in OpenArch.
+
+**Result.** Neo4j holds 30 contracts, 31 parties, 175 clauses, 8
+jurisdictions and 727 relationships. Without the clauses, the graph shows
+who signs which contract and under which law: each law (blue) gathers its
+contracts (light pink) and their parties (dark pink).
+
+![Neo4j Browser: the 30 contracts with their parties and governing laws](docs/images/neo4j-phase3-graph.png)
+
+The query behind it, to paste in the Neo4j Browser (http://localhost:7474):
+
+```cypher
+MATCH party = (:Party)-[:PARTY_TO]->(c:Contract)
+OPTIONAL MATCH law = (c)-[:GOVERNED_BY]->(:Jurisdiction)
+OPTIONAL MATCH amends = (c)-[:AMENDS]->(:Contract)
+RETURN party, law, amends
+```
+
+Against the CUAD annotations
+([full report](docs/evaluation/phase-3-extraction.md)):
+
+| Field | Precision | Recall |
+|---|---|---|
+| Parties | 97% | 90% |
+| Agreement date | 90% | 79% |
+| Effective date | 100% | 91% |
+| Expiration date | 100% | 25% |
+| Governing law | 100% | 100% |
+| Clauses | 78% | 75% |
+
+Precision: of the facts extracted, the share CUAD also has. Recall: of the
+facts CUAD has, the share extracted. Expiration recall is low by design:
+CUAD computes dates such as "the second anniversary of the Effective Date",
+and the graph keeps the sentence instead of guessing a date. One pair of
+party names may be the same company (VerticalNet Enterprises LLC and
+VerticalNet, Inc.), out of 31 parties.
 
 ## Running it
 
