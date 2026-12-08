@@ -34,7 +34,7 @@ def search_chunks(
     openai_client: OpenAI,
     settings: Settings,
 ) -> SearchResult:
-    """Find contract passages by meaning and wording (hybrid search over all 30 contracts).
+    """Find contract passages by meaning and wording (hybrid search over all contracts).
 
     Use for questions about what a contract says, and when you do not yet know
     which contract is involved. Do not use to count or list contracts (use

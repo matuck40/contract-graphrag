@@ -54,7 +54,7 @@
 - [x] **Step 3: Implement** `inputs.py`.
 - [x] **Step 4: Run them** → PASS; full `uv run pytest` green.
 - [x] **Review:** show the error text the LLM would read for each bad input. Done: 19 tests; a name ending in "Inc." produced "Inc.." in the error, so the names now go last with no period after them.
-- [ ] **Step 5: Commit** `feat(tools): input checks with readable errors`
+- [x] **Step 5: Commit** `feat(tools): input checks with readable errors`
 
 ### Task 2: Test graph for the tools
 
@@ -68,7 +68,7 @@
 - [x] **Step 1:** Write `second_contract.json` by hand; it must pass `ContractGraph` validation (unit test `test_second_contract_fixture_is_valid`).
 - [x] **Step 2:** Move the prefix helper, add the `tool_graph` fixture; the phase 3 integration tests still pass (`uv run pytest -m integration tests/integration/test_neo4j_load.py`).
 - [x] **Review:** draw the test graph (two contracts, shared Excite node) and list the answers each later test expects. Done. Changed at Task 2: chunk ids are prefixed too (the real Vitamin Shoppe contract in Neo4j has the same chunk ids, and `get_graph_context` looks chunks up); a contract with a UUID `doc_id` gets a `test_prefix` property so the cleanup finds it; `tests/integration/test_tool_graph.py` checks the shared Excite node and one law per contract. After the run: 0 test nodes left, 30 real contracts untouched.
-- [ ] **Step 3: Commit** `test(tools): two-contract test graph`
+- [x] **Step 3: Commit** `test(tools): two-contract test graph`
 
 ### Task 3: `get_contract_details(doc_id)`
 
@@ -79,21 +79,21 @@
 - [x] **Step 1: Failing test:** Vitamin Shoppe details hold its properties, 2 parties with roles, 4 clauses with category, quote, `chunk_id` and who each binds or benefits, the jurisdiction, and empty amendment lists. Unknown UUID → `ToolInputError`.
 - [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
 - [x] **Review:** the Cypher line by line, and the JSON the LLM would read (size in characters). Done: 5 tests; first run failed with `Field required` because Neo4j stores no null properties (the key is missing), fixed with `= None` defaults. A real 8-clause contract (CyberShop sponsorship) is 4,444 characters.
-- [ ] **Step 5: Commit** `feat(tools): get_contract_details`
+- [x] **Step 5: Commit** `feat(tools): get_contract_details`
 
 ### Task 4: `filter_contracts(...)`
 
 - [x] **Step 1: Failing tests:** `party="excite"` → count 2; `party="Excite", clause_category="Anti-Assignment", side="BINDS"` → count per fixture; `jurisdiction="NY"` → the second contract; `expires_before` skips the null date; `limit=1` with 2 matches → count 2, one item; each item carries the `chunk_id` of the matching clause.
 - [x] **Step 2: Run** → FAIL. **Step 3: Implement** (one query; filters that are `None` are switched off inside the Cypher with `$x IS NULL OR ...`). **Step 4: Run** → PASS.
 - [x] **Review:** the Cypher, and why `count` and the list come from the same query. Done: 7 tests. Changed at Task 4: items carry `counterparties` (a list: a contract can have more than two parties) and `clause_chunk_ids` (a list: one contract can hold several matching clauses) instead of one counterparty and one `chunk_id`. Real graph: Excite is bound by an anti-assignment clause in 4 contracts (893 characters).
-- [ ] **Step 5: Commit** `feat(tools): filter_contracts`
+- [x] **Step 5: Commit** `feat(tools): filter_contracts`
 
 ### Task 5: `get_graph_context(chunk_ids, hops=2)`
 
 - [x] **Step 1: Failing tests:** the License Grant chunk with `hops=1` → its BINDS/BENEFITS statements; with `hops=2` → also the contract, the parties and California; a chunk with no fact → listed in `chunks_without_facts` with the hint (Review Focus 5); more than 40 statements → cut at 40 and the answer says so; `hops=3` → `ToolInputError`.
 - [x] **Step 2: Run** → FAIL. **Step 3: Implement** (D5). **Step 4: Run** → PASS.
 - [x] **Review:** a before/after view: the chunk text alone vs the chunk plus the graph statements. Done: 4 integration tests + 2 unit tests (`check_hops`, `check_chunk_ids`, max 20 ids). Hop 2 follows only PARTY_TO, GOVERNED_BY, AMENDS and HAS_CLAUSE: through BINDS/BENEFITS, a party like Excite would pull in every clause of every contract it signed. A contract reads as `Contract 'title' (doc_id ...)`, because many contracts share a title. Real graph, Vitamin Shoppe License Grant chunk: 9 statements at hop 1, 21 at hop 2 (law from another chunk, Excite's 4 contracts), 3,171 characters.
-- [ ] **Step 5: Commit** `feat(tools): get_graph_context`
+- [x] **Step 5: Commit** `feat(tools): get_graph_context`
 
 ### Task 6: `search_chunks` as a tool
 
@@ -104,25 +104,30 @@
 - [x] **Step 2: Failing test:** the response model holds `text`, `chunk_id`, `doc_id`, `score`; a bad `doc_id` → `ToolInputError` (unit, OpenArch mocked); one integration run on the Vitamin Shoppe contract (cost said first).
 - [x] **Step 3: Implement**, **Step 4: Run** → PASS.
 - [x] **Review:** the hybrid finding and, if the spec changes, the new sentence. Done. Found while testing: with a doc filter and a small limit the search goes wrong, even vector only (limit 3 returned no "user data" chunk of the Vitamin Shoppe contract, limit 5 returned three): OpenArch's vector search is approximate and filters after it. `search_chunks` now asks for max(4·k, 20) candidates and keeps k (oversampling); limit 10 and 20 gave the same top 3. Open for phase 6: without a doc filter, the full-text side ranks chunks that only name "Vitamin Shoppe" above the one about user data.
-- [ ] **Step 5: Commit** `feat(tools): search_chunks tool`
+- [x] **Step 5: Commit** `feat(tools): search_chunks tool`
 
 ### Task 7: The descriptions the LLM reads
 
 - [x] **Step 1: Failing unit test** `test_every_tool_description`: each of the four docstrings says when to use and when not to, names every parameter, and is under 120 words. Changed at Task 7: 160 words, because `filter_contracts` has seven parameters to explain (it came out at 132; the others 69 to 112).
 - [x] **Step 2:** Write the four descriptions (Anthropic, "Writing effective tools for agents"); export `TOOLS` in `tools/__init__.py`.
-- [ ] **Review:** read the four descriptions side by side, as the LLM will, and check the paths of spec 5.2 are clear from them alone.
-- [ ] **Step 3: Commit** `docs(tools): descriptions for the agent`
+- [x] **Review:** read the four descriptions side by side, as the LLM will, and check the paths of spec 5.2 are clear from them alone.
+- [x] **Step 3: Commit** `docs(tools): descriptions for the agent`
 
 ### Task 8: Run on the full graph
 
 - [x] **Step 1:** `uv run python -m contract_graphrag.tools.check` calls each tool on the real graph (30 contracts) with the inputs of the spec 5.2 questions and prints each answer's shape and size.
 - [x] **Step 2:** Save the output in `docs/evaluation/phase-4-tools.md`.
 - [x] **Review:** the done-when check: every tool returns the spec 5 shape on the full graph. Done: 9 calls over the four paths of spec 5.2, 0 shape problems (`shape_problems` unit tested). Sizes: 400 to 6,879 characters per answer; the largest are `search_chunks` with k=5 (full chunk text) and `get_graph_context` with hops=2 on 5 chunks, about 1,700 tokens each, worth watching in phase 5.
-- [ ] **Step 3: Commit** `feat(tools): full-graph check`
+- [x] **Step 3: Commit** `feat(tools): full-graph check`
 
 ### Task 9: Review and PR
 
-- [ ] All tests pass (unit and integration, output pasted).
-- [ ] Reviewer subagent reads the branch diff against `main` with only this goal; findings to the user, accepted ones fixed with a test each and written back here.
+- [x] All tests pass (unit and integration, output pasted). The two paid integration tests of phases 1-2 (`test_extract_vitamin`, `test_ingest`) were not run: phase 4 does not change the code they cover.
+- [x] Reviewer subagent reads the branch diff against `main` with only this goal; findings to the user, accepted ones fixed with a test each and written back here. Five findings, all reproduced, all fixed (user's choice):
+  1. (important) `filter_contracts` answered with no chunk id when no clause filter was given, and the Task 8 check missed it because it searched the JSON text for "chunk_id", which the field name `clause_chunk_ids` contains. Fix: the field is now `chunk_ids`, the chunks that prove the match (matching clauses; else the party's PARTY_TO and the law's GOVERNED_BY facts; with a date filter only, the header chunk); the check looks at values. Tests: three integration, one unit.
+  2. (important) `search_chunks` had no integration test. Fix: `tests/integration/test_search_tool.py` on the Vitamin Shoppe contract (one embedding per run).
+  3. (minor) Hop 2 stepped from the law node and pulled in every contract under that law, ahead of the contract's own parties. Fix: hop 2 never steps from a Jurisdiction. Test with a third contract under the same law.
+  4. (minor) Wrong types (`"5"`, `True`, `None`, one chunk id as text) gave Python errors or a list of letters. Fix: type checks with readable errors; 11 unit tests.
+  5. (minor) Spec 5 still said "counterparty" and one `chunk_id`; commit steps unchecked; a docstring said "all 30 contracts". Fixed.
 - [ ] README: phase 4 status and a figure of the four tools and where each starts.
 - [ ] PR text in English; the user merges.
