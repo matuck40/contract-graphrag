@@ -111,3 +111,23 @@ def check_date(text: str | None, field: str) -> date | None:
         return date.fromisoformat(text)
     except ValueError:
         raise ToolInputError(f"{field} must be a date as YYYY-MM-DD, got {text!r}.") from None
+
+
+MAX_CHUNK_IDS = 20
+
+
+def check_hops(hops: int) -> int:
+    """How far from the chunks' facts to look: 1 or 2 relationships."""
+    if hops not in (1, 2):
+        raise ToolInputError(f"hops must be 1 or 2, got {hops}.")
+    return hops
+
+
+def check_chunk_ids(chunk_ids: list[str]) -> list[str]:
+    """One to twenty chunk ids, repeats dropped, order kept."""
+    unique = list(dict.fromkeys(chunk_ids))
+    if not 1 <= len(unique) <= MAX_CHUNK_IDS:
+        raise ToolInputError(
+            f"chunk_ids must hold 1 to {MAX_CHUNK_IDS} ids from search_chunks, got {len(unique)}."
+        )
+    return unique

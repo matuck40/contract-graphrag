@@ -9,7 +9,9 @@ import pytest
 from contract_graphrag.tools.inputs import (
     ToolInputError,
     check_clause_category,
+    check_chunk_ids,
     check_date,
+    check_hops,
     check_doc_id,
     check_limit,
     check_side,
@@ -100,3 +102,17 @@ def test_dates_are_iso_text():
     assert check_date(None, "expires_before") is None
     with pytest.raises(ToolInputError, match="expires_before"):
         check_date("12/31/2001", "expires_before")
+
+
+def test_hops_is_one_or_two():
+    assert check_hops(1) == 1 and check_hops(2) == 2
+    with pytest.raises(ToolInputError, match="hops"):
+        check_hops(3)
+
+
+def test_chunk_ids_need_at_least_one_and_no_more_than_twenty():
+    assert check_chunk_ids(["a", "b", "a"]) == ["a", "b"]  # repeats dropped, order kept
+    with pytest.raises(ToolInputError, match="chunk_ids"):
+        check_chunk_ids([])
+    with pytest.raises(ToolInputError, match="chunk_ids"):
+        check_chunk_ids([str(i) for i in range(21)])

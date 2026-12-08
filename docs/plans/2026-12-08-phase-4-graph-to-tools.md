@@ -26,7 +26,7 @@
 2. A wrong value: `clause_category="non compete"`, `side="BINDS"` without `party`, `hops=5`, `doc_id="x' OR 1=1"`. Expected: a readable error naming the valid values; nothing reaches Neo4j (Task 1).
 3. A filter that matches many contracts. Expected: the exact `count`, but at most `limit` items in the list (Task 4).
 4. A contract with a null `expiration_date` (Vitamin Shoppe: term ends after ad impressions). Expected: it is not returned by `expires_before` / `expires_after`, and the description says so (Task 4).
-5. `get_graph_context` on a chunk that holds no extracted fact. Expected: still returns the contract, its parties and its law through the chunk's contract, so the agent always gains context (Task 5).
+5. `get_graph_context` on a chunk that holds no extracted fact. Expected: the chunk is listed in `chunks_without_facts` with a hint to call `get_contract_details` with the `doc_id` from `search_chunks`, never dropped in silence (Task 5). Changed at Task 5: the graph only knows a chunk id that some fact points to, and a `uuid5` chunk id cannot be turned back into its contract, so the first version of this point could not be built (user chose this option over a `doc_ids` parameter or `Chunk` nodes).
 
 ## Decisions taken before Task 1 (proposed; the user confirms at the plan review)
 
@@ -90,9 +90,9 @@
 
 ### Task 5: `get_graph_context(chunk_ids, hops=2)`
 
-- [ ] **Step 1: Failing tests:** the License Grant chunk with `hops=1` → its BINDS/BENEFITS statements; with `hops=2` → also the contract, the parties and California; a chunk with no fact → contract, parties, law (Review Focus 5); more than 40 statements → cut at 40 and the answer says so; `hops=3` → `ToolInputError`.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** (D5). **Step 4: Run** → PASS.
-- [ ] **Review:** a before/after view: the chunk text alone vs the chunk plus the graph statements.
+- [x] **Step 1: Failing tests:** the License Grant chunk with `hops=1` → its BINDS/BENEFITS statements; with `hops=2` → also the contract, the parties and California; a chunk with no fact → listed in `chunks_without_facts` with the hint (Review Focus 5); more than 40 statements → cut at 40 and the answer says so; `hops=3` → `ToolInputError`.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement** (D5). **Step 4: Run** → PASS.
+- [x] **Review:** a before/after view: the chunk text alone vs the chunk plus the graph statements. Done: 4 integration tests + 2 unit tests (`check_hops`, `check_chunk_ids`, max 20 ids). Hop 2 follows only PARTY_TO, GOVERNED_BY, AMENDS and HAS_CLAUSE: through BINDS/BENEFITS, a party like Excite would pull in every clause of every contract it signed. A contract reads as `Contract 'title' (doc_id ...)`, because many contracts share a title. Real graph, Vitamin Shoppe License Grant chunk: 9 statements at hop 1, 21 at hop 2 (law from another chunk, Excite's 4 contracts), 3,171 characters.
 - [ ] **Step 5: Commit** `feat(tools): get_graph_context`
 
 ### Task 6: `search_chunks` as a tool

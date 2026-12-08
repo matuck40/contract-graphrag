@@ -12,9 +12,11 @@ from pydantic import BaseModel
 
 from contract_graphrag.tools.inputs import (
     ToolInputError,
+    check_chunk_ids,
     check_clause_category,
     check_date,
     check_doc_id,
+    check_hops,
     check_limit,
     check_side,
     match_jurisdiction,
@@ -189,3 +191,87 @@ def filter_contracts(
         limit=limit,
     ).records[0]
     return FilterResult(count=row["count"], contracts=row["contracts"])
+
+
+# --- get_graph_context ------------------------------------------------------
+
+MAX_STATEMENTS = 40  # keeps the answer short; the cut is reported
+
+
+class GraphContext(BaseModel):
+    statements: list[str]  # "source -TYPE-> target [chunk_id]", one fact per line
+    truncated: bool  # True when more than MAX_STATEMENTS facts were found
+    chunks_without_facts: list[str]  # asked chunks no graph fact points to
+    hint: str | None = None
+
+
+# Hop 1: the facts extracted from the given chunks (every edge keeps the
+# chunk_id it was read from).
+_HOP_ONE = """
+MATCH (a)-[r]->(b) WHERE r.chunk_id IN $chunk_ids
+RETURN labels(a)[0] AS a_label, properties(a) AS a, type(r) AS type, properties(r) AS r,
+       labels(b)[0] AS b_label, properties(b) AS b
+"""
+
+# Hop 2: one step further from every node of hop 1, through the edges that
+# say where a fact sits (contract, parties, law, amendments, other clauses).
+# BINDS/BENEFITS of other clauses are left out: through a party like Excite
+# they would pull in every clause of every contract it signed.
+_HOP_TWO = """
+MATCH (a)-[r]->(b) WHERE r.chunk_id IN $chunk_ids
+WITH collect(DISTINCT a) + collect(DISTINCT b) AS nodes, collect(r) AS first
+UNWIND nodes AS n
+MATCH (n)-[r2:PARTY_TO|GOVERNED_BY|AMENDS|HAS_CLAUSE]-()
+WHERE NOT r2 IN first
+WITH DISTINCT r2
+RETURN labels(startNode(r2))[0] AS a_label, properties(startNode(r2)) AS a, type(r2) AS type,
+       properties(r2) AS r, labels(endNode(r2))[0] AS b_label, properties(endNode(r2)) AS b
+"""
+
+# Hop 2 facts closest to "where is this" come first when the list is cut.
+_TYPE_ORDER = ["GOVERNED_BY", "PARTY_TO", "AMENDS", "HAS_CLAUSE", "BINDS", "BENEFITS"]
+
+_NO_FACTS_HINT = (
+    "No graph facts for the chunks in chunks_without_facts. Use get_contract_details "
+    "with the doc_id that search_chunks returned with them for the contract's parties and law."
+)
+
+
+def _node_text(label: str, props: dict) -> str:
+    """How a node reads in a statement; a contract keeps its doc_id, because
+    many contracts share a title and the agent needs the id for other tools."""
+    if label == "Contract":
+        return f"Contract '{props['title']}' (doc_id {props['doc_id']})"
+    if label == "Clause":
+        return f"{props['category']} clause"
+    return props["name"]  # Party, Jurisdiction
+
+
+def _statement(row) -> str:
+    role = f" (as {row['r']['role']})" if row["r"].get("role") else ""
+    return (f"{_node_text(row['a_label'], row['a'])} -{row['type']}{role}-> "
+            f"{_node_text(row['b_label'], row['b'])} [{row['r']['chunk_id']}]")
+
+
+def _rank(row) -> tuple[int, str]:
+    return _TYPE_ORDER.index(row["type"]), _statement(row)
+
+
+def get_graph_context(chunk_ids: list[str], hops: int = 2, *, driver: Driver) -> GraphContext:
+    """Graph facts read from these chunks and their neighbours (description: Task 7)."""
+    chunk_ids = check_chunk_ids(chunk_ids)
+    hops = check_hops(hops)
+
+    first = driver.execute_query(_HOP_ONE, chunk_ids=chunk_ids).records
+    rows = sorted(first, key=_rank)
+    if hops == 2:
+        rows += sorted(driver.execute_query(_HOP_TWO, chunk_ids=chunk_ids).records, key=_rank)
+
+    found = {row["r"]["chunk_id"] for row in first}
+    missing = [c for c in chunk_ids if c not in found]
+    return GraphContext(
+        statements=[_statement(row) for row in rows[:MAX_STATEMENTS]],
+        truncated=len(rows) > MAX_STATEMENTS,
+        chunks_without_facts=missing,
+        hint=_NO_FACTS_HINT if missing else None,
+    )

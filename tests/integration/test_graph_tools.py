@@ -5,7 +5,8 @@ import uuid
 
 import pytest
 
-from contract_graphrag.tools.graph_tools import filter_contracts, get_contract_details
+from contract_graphrag.tools import graph_tools
+from contract_graphrag.tools.graph_tools import filter_contracts, get_contract_details, get_graph_context
 from contract_graphrag.tools.inputs import ToolInputError
 
 pytestmark = pytest.mark.integration
@@ -109,3 +110,42 @@ def test_filter_limit_cuts_the_list_not_the_count(driver, tool_graph):
 def test_filter_bad_category_lists_the_valid_ones(driver, tool_graph):
     with pytest.raises(ToolInputError, match="Valid values"):
         filter_contracts(party=tool_graph.name("Excite"), clause_category="nda", driver=driver)
+
+
+# --- get_graph_context ------------------------------------------------------
+
+LICENSE_CHUNK = "0eab1602-0b39-5b5a-9f06-56c04e314ffd"  # Vitamin Shoppe's License Grant
+
+
+def test_context_hop_one_is_the_facts_of_the_chunk(driver, tool_graph):
+    chunk = tool_graph.name(LICENSE_CHUNK)
+    context = get_graph_context([chunk], hops=1, driver=driver)
+    # HAS_CLAUSE, then BINDS and BENEFITS for both parties: all from this chunk.
+    assert len(context.statements) == 5
+    assert all(s.endswith(f"[{chunk}]") for s in context.statements)
+    assert any("-BINDS->" in s and tool_graph.name("Excite, Inc.") in s for s in context.statements)
+    assert not any("GOVERNED_BY" in s for s in context.statements)
+    assert context.chunks_without_facts == []
+
+
+def test_context_hop_two_adds_the_neighbours(driver, tool_graph):
+    context = get_graph_context([tool_graph.name(LICENSE_CHUNK)], hops=2, driver=driver)
+    text = "\n".join(context.statements)
+    assert f"-GOVERNED_BY-> {tool_graph.name('California')}" in text  # the law, from another chunk
+    # Excite also signed the second contract: two hops away from this chunk.
+    assert text.count(f"{tool_graph.name('Excite, Inc.')} -PARTY_TO") == 2
+
+
+def test_context_names_chunks_without_facts(driver, tool_graph):
+    empty = tool_graph.name("chunk-with-no-fact")
+    context = get_graph_context([tool_graph.name(LICENSE_CHUNK), empty], driver=driver)
+    assert context.statements  # the other chunk still answers
+    assert context.chunks_without_facts == [empty]
+    assert "get_contract_details" in context.hint
+
+
+def test_context_is_cut_and_says_so(driver, tool_graph, monkeypatch):
+    monkeypatch.setattr(graph_tools, "MAX_STATEMENTS", 3)
+    context = get_graph_context([tool_graph.name(LICENSE_CHUNK)], hops=2, driver=driver)
+    assert len(context.statements) == 3
+    assert context.truncated
