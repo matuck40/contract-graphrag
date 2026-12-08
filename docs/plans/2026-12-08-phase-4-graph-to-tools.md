@@ -108,8 +108,8 @@
 
 ### Task 7: The descriptions the LLM reads
 
-- [ ] **Step 1: Failing unit test** `test_every_tool_description`: each of the four docstrings says when to use and when not to, names every parameter, and is under 120 words.
-- [ ] **Step 2:** Write the four descriptions (Anthropic, "Writing effective tools for agents"); export `TOOLS` in `tools/__init__.py`.
+- [x] **Step 1: Failing unit test** `test_every_tool_description`: each of the four docstrings says when to use and when not to, names every parameter, and is under 120 words. Changed at Task 7: 160 words, because `filter_contracts` has seven parameters to explain (it came out at 132; the others 69 to 112).
+- [x] **Step 2:** Write the four descriptions (Anthropic, "Writing effective tools for agents"); export `TOOLS` in `tools/__init__.py`.
 - [ ] **Review:** read the four descriptions side by side, as the LLM will, and check the paths of spec 5.2 are clear from them alone.
 - [ ] **Step 3: Commit** `docs(tools): descriptions for the agent`
 

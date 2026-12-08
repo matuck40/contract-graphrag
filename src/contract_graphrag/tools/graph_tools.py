@@ -80,7 +80,16 @@ RETURN c {.*} AS contract,
 
 
 def get_contract_details(doc_id: str, *, driver: Driver) -> ContractDetails:
-    """Everything the graph holds about one contract (description: Task 7)."""
+    """Everything the graph holds about one contract: dates, term, parties and their
+    roles, governing law, amendments, and every extracted clause with its quote,
+    chunk_id and the parties it binds or benefits.
+
+    Use when one contract is known and you need its full picture. Do not use to
+    search for text or to compare many contracts (use filter_contracts first).
+
+    Args:
+        doc_id: The contract's doc_id, as returned by search_chunks or filter_contracts.
+    """
     doc_id = check_doc_id(doc_id)  # a bad id stops here, before Neo4j
     records = driver.execute_query(_DETAILS, doc_id=doc_id).records
     if not records:
@@ -168,7 +177,26 @@ def filter_contracts(
     *,
     driver: Driver,
 ) -> FilterResult:
-    """Count and list the contracts that pass every given filter (description: Task 7)."""
+    """Count and list contracts by party, clause type, governing law or expiration date.
+
+    Use for "how many" and "which contracts" questions across contracts: the
+    count is exact. Do not use to read clause text (use get_contract_details
+    or search_chunks).
+
+    Args:
+        party: A company name as written in the question, e.g. "Excite".
+        clause_category: A CUAD clause type, e.g. "Anti-Assignment", "Non-Compete".
+        side: "BINDS" (the clause obliges the party) or "BENEFITS" (it protects
+            the party); needs party.
+        jurisdiction: Governing law, e.g. "California" or "NY".
+        expires_before: Date as YYYY-MM-DD; contracts with an unknown
+            expiration date are never returned.
+        expires_after: Date as YYYY-MM-DD; same rule.
+        limit: How many contracts to list, 1 to 50; count covers all of them.
+
+    Returns count and, per contract, doc_id, title, the other parties, the law
+    and the chunk_ids of the matching clauses.
+    """
     # Check every value first; names become the exact spelling of the graph.
     if party is not None:
         party = match_party(party, _known_parties(driver))
@@ -258,7 +286,21 @@ def _rank(row) -> tuple[int, str]:
 
 
 def get_graph_context(chunk_ids: list[str], hops: int = 2, *, driver: Driver) -> GraphContext:
-    """Graph facts read from these chunks and their neighbours (description: Task 7)."""
+    """Graph facts around passages found by search_chunks: their contract, who each
+    clause binds or benefits, the governing law, other contracts of the same parties.
+
+    Use right after search_chunks, with its chunk_ids, when the passage alone
+    does not say who is bound or which law applies. Do not use without
+    chunk_ids from search_chunks.
+
+    Args:
+        chunk_ids: 1 to 20 chunk_ids returned by search_chunks.
+        hops: 1 for the facts read from these passages only; 2 to add their
+            neighbours (contract, parties, law), read from other passages.
+
+    Returns one fact per line as "source -RELATION-> target [chunk_id]".
+    Passages with no fact are listed in chunks_without_facts.
+    """
     chunk_ids = check_chunk_ids(chunk_ids)
     hops = check_hops(hops)
 
