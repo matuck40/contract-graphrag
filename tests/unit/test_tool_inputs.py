@@ -124,3 +124,21 @@ def test_k_between_one_and_ten():
     for bad in (0, 11):
         with pytest.raises(ToolInputError, match="k must"):
             check_k(bad)
+
+
+@pytest.mark.parametrize("bad", [None, 123])
+def test_doc_id_of_the_wrong_type_is_a_readable_error(bad):
+    with pytest.raises(ToolInputError, match="doc_id"):
+        check_doc_id(bad)
+
+
+def test_one_chunk_id_as_text_is_not_split_into_letters():
+    with pytest.raises(ToolInputError, match="list"):
+        check_chunk_ids("0eab1602-0b39-5b5a-9f06-56c04e314ffd")
+
+
+@pytest.mark.parametrize("check,name", [(check_limit, "limit"), (check_k, "k"), (check_hops, "hops")])
+@pytest.mark.parametrize("bad", ["5", True, 2.0])
+def test_numbers_must_be_whole_numbers(check, name, bad):
+    with pytest.raises(ToolInputError, match=name):
+        check(bad)

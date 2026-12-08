@@ -25,11 +25,18 @@ class ToolInputError(ValueError):
     """A tool argument the graph cannot use; the message is for the LLM."""
 
 
+def _whole_number(value, name: str) -> int:
+    """A real int: not text ("5"), not a bool (True is an int in Python), not 2.0."""
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise ToolInputError(f"{name} must be a whole number, got {value!r}.")
+    return value
+
+
 def check_doc_id(doc_id: str) -> str:
     """doc_id must be an OpenArch UUID, the id the other tools return."""
     try:
         return str(uuid.UUID(doc_id))
-    except ValueError:
+    except (ValueError, TypeError, AttributeError):  # wrong text, or not text at all
         raise ToolInputError(
             f"Invalid doc_id {doc_id!r}: use a doc_id returned by filter_contracts or search_chunks."
         ) from None
@@ -98,7 +105,7 @@ def check_side(side: str | None, party: str | None) -> str | None:
 
 def check_limit(limit: int) -> int:
     """How many contracts a list may hold; small, to keep answers short."""
-    if not 1 <= limit <= MAX_LIMIT:
+    if not 1 <= _whole_number(limit, "limit") <= MAX_LIMIT:
         raise ToolInputError(f"limit must be between 1 and {MAX_LIMIT}, got {limit}.")
     return limit
 
@@ -118,13 +125,16 @@ MAX_CHUNK_IDS = 20
 
 def check_hops(hops: int) -> int:
     """How far from the chunks' facts to look: 1 or 2 relationships."""
-    if hops not in (1, 2):
+    if _whole_number(hops, "hops") not in (1, 2):
         raise ToolInputError(f"hops must be 1 or 2, got {hops}.")
     return hops
 
 
 def check_chunk_ids(chunk_ids: list[str]) -> list[str]:
     """One to twenty chunk ids, repeats dropped, order kept."""
+    # One id given as text would otherwise become a list of its letters.
+    if not isinstance(chunk_ids, list) or not all(isinstance(c, str) for c in chunk_ids):
+        raise ToolInputError("chunk_ids must be a list of chunk_id strings from search_chunks.")
     unique = list(dict.fromkeys(chunk_ids))
     if not 1 <= len(unique) <= MAX_CHUNK_IDS:
         raise ToolInputError(
@@ -138,6 +148,6 @@ MAX_K = 10
 
 def check_k(k: int) -> int:
     """How many chunks a search returns; few, because each one is full text."""
-    if not 1 <= k <= MAX_K:
+    if not 1 <= _whole_number(k, "k") <= MAX_K:
         raise ToolInputError(f"k must be between 1 and {MAX_K}, got {k}.")
     return k
