@@ -1,0 +1,102 @@
+"""Input checks of the agent tools: values come from an LLM, so every bad
+value must stop before Neo4j with a message the LLM can act on."""
+
+import uuid
+from datetime import date
+
+import pytest
+
+from contract_graphrag.tools.inputs import (
+    ToolInputError,
+    check_clause_category,
+    check_date,
+    check_doc_id,
+    check_limit,
+    check_side,
+    match_jurisdiction,
+    match_party,
+)
+
+# Party names and aliases as the tools read them from Neo4j.
+KNOWN_PARTIES = {
+    "Excite, Inc.": ["EXCITE INC"],
+    "Vitamin Shoppe Industries Inc.": [],
+    "Vitamin World, Inc.": [],
+    "Federated Securities Corp.": [],
+}
+KNOWN_LAWS = ["California", "New York", "England and Wales"]
+
+
+def test_doc_id_must_be_a_uuid():
+    real = str(uuid.uuid4())
+    assert check_doc_id(real) == real
+    with pytest.raises(ToolInputError, match="doc_id"):
+        check_doc_id("x' OR 1=1")
+
+
+@pytest.mark.parametrize("text", ["Anti-Assignment", "anti assignment", "ANTI_ASSIGNMENT"])
+def test_clause_category_ignores_case_and_separators(text):
+    assert check_clause_category(text) == "Anti-Assignment"
+
+
+def test_unknown_clause_category_lists_the_valid_ones():
+    with pytest.raises(ToolInputError) as err:
+        check_clause_category("non compete clause")
+    assert "Non-Compete" in str(err.value)
+    assert "Anti-Assignment" in str(err.value)
+
+
+@pytest.mark.parametrize("text", ["excite", "Excite Inc", "EXCITE, INC.", "excite inc"])
+def test_party_written_like_a_person_would(text):
+    assert match_party(text, KNOWN_PARTIES) == "Excite, Inc."
+
+
+def test_party_by_its_first_words_when_only_one_fits():
+    assert match_party("Vitamin Shoppe", KNOWN_PARTIES) == "Vitamin Shoppe Industries Inc."
+
+
+def test_party_too_vague_lists_the_candidates():
+    with pytest.raises(ToolInputError) as err:
+        match_party("Vitamin", KNOWN_PARTIES)
+    assert "Vitamin Shoppe Industries Inc." in str(err.value)
+    assert "Vitamin World, Inc." in str(err.value)
+
+
+def test_unknown_party_suggests_close_names():
+    with pytest.raises(ToolInputError) as err:
+        match_party("Exite", KNOWN_PARTIES)
+    assert "Excite, Inc." in str(err.value)
+
+
+@pytest.mark.parametrize("text", ["NY", "new york", "the laws of the State of New York"])
+def test_jurisdiction_written_in_any_form(text):
+    assert match_jurisdiction(text, KNOWN_LAWS) == "New York"
+
+
+def test_unknown_jurisdiction_lists_the_known_ones():
+    with pytest.raises(ToolInputError) as err:
+        match_jurisdiction("Texas", KNOWN_LAWS)
+    assert "California" in str(err.value)
+
+
+def test_side_needs_a_party_and_a_valid_value():
+    assert check_side("binds", party="Excite, Inc.") == "BINDS"
+    assert check_side(None, party=None) is None
+    with pytest.raises(ToolInputError, match="party"):
+        check_side("BINDS", party=None)
+    with pytest.raises(ToolInputError, match="BENEFITS"):
+        check_side("OBLIGES", party="Excite, Inc.")
+
+
+def test_limit_range():
+    assert check_limit(20) == 20
+    for bad in (0, 51):
+        with pytest.raises(ToolInputError, match="limit"):
+            check_limit(bad)
+
+
+def test_dates_are_iso_text():
+    assert check_date("2001-12-31", "expires_before") == date(2001, 12, 31)
+    assert check_date(None, "expires_before") is None
+    with pytest.raises(ToolInputError, match="expires_before"):
+        check_date("12/31/2001", "expires_before")

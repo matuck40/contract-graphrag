@@ -47,13 +47,13 @@
 - Test: `tests/unit/test_tool_inputs.py`
 
 **Interfaces:**
-- Produces: `ToolInputError`; `check_doc_id(doc_id) -> str`; `check_clause_category(text) -> str` (case and spaces ignored: `"anti assignment"` → `"Anti-Assignment"`); `match_party(text, known: dict[str, list[str]]) -> str` (D4; `known` maps node name to aliases); `match_jurisdiction(text, known: list[str]) -> str`; `check_filters(...)` for `side` without `party`, `limit` range 1-50, dates as ISO text.
+- Produces: `ToolInputError`; `check_doc_id(doc_id) -> str`; `check_clause_category(text) -> str` (case and spaces ignored: `"anti assignment"` → `"Anti-Assignment"`); `match_party(text, known: dict[str, list[str]]) -> str` (D4; `known` maps node name to aliases); `match_jurisdiction(text, known: list[str]) -> str`; `check_side(side, party)`, `check_limit(limit)` (1-50), `check_date(text, field)` (ISO text). Changed at Task 1: three small checks instead of one `check_filters`, so each error names its own argument.
 
-- [ ] **Step 1: Write the failing tests:** one per Review Focus case 1 and 2, plus `test_close_names_in_error` (`"Exite"` → error lists `Excite, Inc.`).
-- [ ] **Step 2: Run them** `uv run pytest tests/unit/test_tool_inputs.py -v` → FAIL (import error).
-- [ ] **Step 3: Implement** `inputs.py`.
-- [ ] **Step 4: Run them** → PASS; full `uv run pytest` green.
-- [ ] **Review:** show the error text the LLM would read for each bad input.
+- [x] **Step 1: Write the failing tests:** one per Review Focus case 1 and 2, plus `test_close_names_in_error` (`"Exite"` → error lists `Excite, Inc.`).
+- [x] **Step 2: Run them** `uv run pytest tests/unit/test_tool_inputs.py -v` → FAIL (import error).
+- [x] **Step 3: Implement** `inputs.py`.
+- [x] **Step 4: Run them** → PASS; full `uv run pytest` green.
+- [x] **Review:** show the error text the LLM would read for each bad input. Done: 19 tests; a name ending in "Inc." produced "Inc.." in the error, so the names now go last with no period after them.
 - [ ] **Step 5: Commit** `feat(tools): input checks with readable errors`
 
 ### Task 2: Test graph for the tools
