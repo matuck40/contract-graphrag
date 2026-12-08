@@ -138,9 +138,9 @@
 - [x] **Step 3: Implement.**
 - [x] **Step 4: Run them** → PASS.
 - [x] **Step 5: Ask the user** (cost about 29 × US$ 0.075 ≈ US$ 2.20), then run `uv run python -m contract_graphrag.extraction.extract --skip-existing`. Vitamin Shoppe is re-run once without the flag to get its report file (US$ 0.075).
-- [ ] **Step 6:** `uv run python -m contract_graphrag.graph.load` (all 30).
-- [ ] **Review:** extraction summary (written / failed / tokens / cost); Neo4j counts; one cross-contract query (`MATCH (p:Party)-[:PARTY_TO]->(c) WITH p, count(c) AS n WHERE n > 1 RETURN p.name, n`) to see shared parties.
-- [ ] **Step 7: Commit** `feat(extraction): skip already extracted contracts and save the build report`
+- [x] **Step 6:** `uv run python -m contract_graphrag.graph.load` (all 30).
+- [x] **Review:** extraction summary (written / failed / tokens / cost); Neo4j counts; one cross-contract query (`MATCH (p:Party)-[:PARTY_TO]->(c) WITH p, count(c) AS n WHERE n > 1 RETURN p.name, n`) to see shared parties. Done: 6 contracts first failed with OpenAI 429 (no credit left) and were re-run after the user added credit; phase 3 extraction cost about US$ 2.30 in all. The first full load showed 9 contracts without parties (Task 5b) and China as three jurisdictions (Task 5c).
+- [x] **Step 7: Commit** `feat(extraction): skip already extracted contracts and save the build report`
 
 ### Task 5b: Header from the preamble, not only chunk 0 (added after Task 5)
 
@@ -220,12 +220,24 @@ Decided with the user after the baseline: clause precision (64%) is the weakest 
 - Modify: `README.md` (phase 3 row → Done; "How phase 3 works" with one pipeline figure; the evaluation table; Neo4j screenshot), `docs/spec.md` only if a decision above changes it (D3, D5)
 - Create: `docs/load-pipeline.json` + `docs/load-pipeline.svg` (skill `dev-com-lucca:diagramas`)
 
-- [ ] **Step 1:** ASCII proposal of the figure in chat; after the OK, JSON → SVG, render and check.
-- [ ] **Step 2:** README and spec updates.
-- [ ] **Step 3:** full `uv run pytest` and `uv run pytest -m integration` (with services up) → PASS; paste the output.
-- [ ] **Step 4:** reviewer subagent `dev-com-lucca:revisor` on `phase/3-facts-to-graph` vs `main`, with only the phase goal; findings to the user; agreed ones fixed with a test and recorded below.
+- [x] **Step 1:** ASCII proposal of the figure in chat; after the OK, JSON → SVG, render and check. Done: the figure starts at the clause check; three errors were found when comparing it with the code (an example from the first check prompt, two wrong `uses:` lists) and fixed before the commit. The pipeline figure format gained a `database` type (plugin 1.0.1).
+- [x] **Step 2:** README and spec updates. Done: README "How phase 3 works", the evaluation table, the Neo4j screenshot with its query, steps 7 to 9 and "Reproducing the numbers"; spec 2 and 9 mention the clause check.
+- [x] **Step 3:** full `uv run pytest` and `uv run pytest -m integration` (with services up) → PASS; paste the output. Done: unit tests pass; integration 10 of 11 passed on the first run. `test_extract_vitamin` failed once and passed on the next two runs (the last one logged: every ground-truth fact found, 14 clauses extracted). Cause not known: the run-to-run variation of the LLM, or the near-miss rules added to the extraction prompt in Task 6b, which make it more cautious. The graphs in Neo4j were extracted before that prompt change. Later: run the test several times to measure how often it fails.
+- [x] **Step 4:** reviewer subagent `dev-com-lucca:revisor` on `phase/3-facts-to-graph` vs `main`, with only the phase goal; findings to the user; agreed ones fixed with a test and recorded below.
 - [ ] **Step 5:** with the user's yes: push and open the PR (English, for a reviewer); the user merges.
 
 ## Review findings
 
-(filled in at Task 7, step 4)
+Fresh-eyes review of the whole branch (Task 7, step 4). It recomputed the evaluation report (identical to the committed one), checked the Neo4j counts against the README, and found 7 issues, 0 critical. All were fixed with a test, as the user agreed.
+
+| # | Severity | Finding | Fix |
+|---|---|---|---|
+| 1 | important | `load --only` normalized names over the chosen contracts only, so a company spelled differently there became a second `Party` node | names are always normalized over every checked graph; `--only` only picks which contracts are written (`load_plan`) |
+| 2 | important | `load --only` on an amendment cleared its `AMENDS` edge and did not write it again when the base was not chosen | `AMENDS` edges are found among every contract and written whenever their amendment is written |
+| 3 | minor | after a failed re-extraction, the old checked graph stayed and the load read it as current | the load and the evaluation refuse a checked graph older than its extraction or without one (`stale_checks`) |
+| 4 | minor | a party name with no Latin letter or digit got the empty key, so two such companies would merge | the name itself is the key then |
+| 5 | minor | `jurisdiction_name` turned "UK" into "Uk" and kept "the" in "the laws of the UK" | short acronyms are kept; a leading "the" is dropped |
+| 6 | minor (plausible) | a failed call during the clause check lost the verdicts already paid for; a verdict was reused after a model change | verdicts are saved when a call fails; the model is part of the cache key (existing verdicts were marked `gpt-5.4-mini`, the model that gave them) |
+| 7 | minor | Task 5 boxes left unticked | ticked, with what happened |
+
+Checked on the real data after the fixes: normalizing the 30 graphs gives the same output as before; `load --only _AMENDMENT` keeps 31 parties and 2 `AMENDS` edges; `clause_check` makes 0 calls and gives the same checked graphs.

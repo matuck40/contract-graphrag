@@ -33,7 +33,8 @@ answers better than plain RAG, and every answer cites its sources.
   with a size cap) and embedding (OpenAI `text-embedding-3-small` with `dimensions=1024`, the vector size fixed in the OpenArch index) in our code, chunks and vectors stored in OpenArch, LLM
   extraction with a fixed schema, normalization, upsert to Neo4j.
 - Provenance: every relation stores the ID of its source chunk; extracted facts
-  whose quote does not appear verbatim in the chunk are discarded.
+  whose quote does not appear verbatim in the chunk are discarded, and a second
+  LLM pass drops clauses that do not fit their CUAD category (phase 3).
 - Agent (Deep Agents) with three tools: vector search on OpenArch, prebuilt
   Cypher queries on Neo4j, conversation memory on Postgres.
 - REST API: POST /ask returns an answer and its sources.
@@ -365,7 +366,7 @@ still cheap. The API comes after the tools, when it has something real to call.
 |---|---|---|
 | 1. Documents to chunks | Docker Compose with OpenArch, Neo4j and Postgres; embedding model via API (`text-embedding-3-small`); script that selects the 30 contracts; LiteParse → chunking by section with a size cap → embedding → Parquet file with `id`, `text`, `vector` per chunk → upload to OpenArch as an embeddings document under the contract | The Vitamin Shoppe contract is chunked in OpenArch and `search_chunks` returns its chunks, also filtered by `doc_id` |
 | 2. Chunks to facts | Pydantic models for the schema (section 4); extraction prompt; LLM extraction on one contract; verbatim-quote check; unit tests | The Vitamin Shoppe extraction matches section 4.6 (1 contract, 2 parties, 1 jurisdiction, 4 clauses, 23 relationships) and the tests pass |
-| 3. Facts to graph | Normalization; Neo4j constraints and `MERGE` load; ingestion of the 30 contracts; extraction evaluation (8.3, measurement 1) | Graph loaded; precision and recall per field reported; duplicate rate known |
+| 3. Facts to graph | Clause check (second LLM pass, added after the first evaluation); normalization; Neo4j constraints and `MERGE` load; ingestion of the 30 contracts; extraction evaluation (8.3, measurement 1) | Graph loaded; precision and recall per field reported; duplicate rate known |
 | 4. Graph to tools | The four tools (section 5) with their descriptions; integration tests on the fixture graph | Each tool returns the shapes shown in section 5 on the fixture and on the full graph |
 | 5. Tools to answers | Agent (Deep Agents) with the four tools; Postgres checkpointer; FastAPI `/ask` and `/health`; LangSmith tracing | `curl` answers the example questions in 5.2 with sources, and the traces show the tool path |
 | 6. Answers to evidence | Golden set script (single-passage and cross-document); plain RAG baseline; evaluation runs (measurements 2 and 3) | Both systems scored in LangSmith; results table written |
