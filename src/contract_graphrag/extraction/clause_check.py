@@ -42,6 +42,14 @@ CHECKS_DIR = Path("data/interim/clause_checks")  # one list of verdicts per cont
 CHECK_PROMPT_ID = hashlib.sha256(CHECK_INSTRUCTIONS.encode()).hexdigest()[:12]
 
 
+class CheckFailed(ExtractionError):
+    """The LLM failed on one clause; verdicts holds the answers already paid for."""
+
+    def __init__(self, error: ExtractionError, verdicts: list[dict]):
+        super().__init__(str(error))
+        self.verdicts = verdicts
+
+
 def drop_clauses(graph: ContractGraph, clause_ids: set[str]) -> ContractGraph:
     """The graph without these clauses and without every edge that touches them."""
     data = graph.model_dump()
@@ -58,18 +66,24 @@ def check_contract(
     """(the graph without the clauses that do not fit, one verdict per clause).
 
     A saved verdict is reused when its clause has the same id and quote and
-    it came from the same instructions; otherwise the clause is asked again.
+    it came from the same instructions and model; otherwise the clause is
+    asked again. Raises CheckFailed, with the verdicts so far, if a call fails.
     """
     passages = {chunk["id"]: chunk["text"] for chunk in chunks}
-    known = {(v["clause_id"], v["quote"]): v for v in saved or [] if v.get("prompt") == CHECK_PROMPT_ID}
+    known = {(v["clause_id"], v["quote"]): v for v in saved or []
+             if v.get("prompt") == CHECK_PROMPT_ID and v.get("model") == model}
     verdicts = []
     for clause in graph.clauses:
         verdict = known.get((clause.clause_id, clause.text))
         if verdict is None:
-            answer = check_clause(clause, passages[clause.chunk_id], client=client, model=model)
+            try:
+                answer = check_clause(clause, passages[clause.chunk_id], client=client, model=model)
+            except ExtractionError as error:
+                raise CheckFailed(error, verdicts) from error
             verdict = {
                 "clause_id": clause.clause_id, "category": clause.category, "quote": clause.text,
-                "chunk_id": clause.chunk_id, "fits": answer.fits, "reason": answer.reason, "prompt": CHECK_PROMPT_ID,
+                "chunk_id": clause.chunk_id, "fits": answer.fits, "reason": answer.reason,
+                "prompt": CHECK_PROMPT_ID, "model": model,
             }
         verdicts.append(verdict)
     rejected = {v["clause_id"] for v in verdicts if not v["fits"]}
@@ -93,12 +107,22 @@ def check_file(
     checks_dir: Path = CHECKS_DIR, out_dir: Path = CHECKED_DIR,
 ) -> list[dict]:
     """Check one contract: facts_dir/name in, out_dir/name and checks_dir/name
-    out; returns the verdicts. Raises ExtractionError, writing nothing, if the
-    LLM fails on a clause."""
+    out; returns the verdicts. If the LLM fails on a clause, the verdicts
+    already paid for are saved, no checked graph is written, and the
+    CheckFailed error goes on to the caller."""
     checks = checks_dir / name
-    saved = json.loads(checks.read_text(encoding="utf-8")) if checks.exists() else None
+    saved = json.loads(checks.read_text(encoding="utf-8")) if checks.exists() else []
     graph = ContractGraph.model_validate_json((facts_dir / name).read_text(encoding="utf-8"))
-    checked, verdicts = check_contract(graph, load_chunks(chunks_dir / name), client=client, model=model, saved=saved)
+    try:
+        checked, verdicts = check_contract(
+            graph, load_chunks(chunks_dir / name), client=client, model=model, saved=saved
+        )
+    except CheckFailed as failed:
+        # Keep the new answers and the older ones for the clauses not reached.
+        answered = {(v["clause_id"], v["quote"]) for v in failed.verdicts}
+        kept = failed.verdicts + [v for v in saved if (v["clause_id"], v["quote"]) not in answered]
+        checks.write_text(json.dumps(kept, indent=2), encoding="utf-8")
+        raise
     checks.write_text(json.dumps(verdicts, indent=2), encoding="utf-8")
     (out_dir / name).write_text(checked.model_dump_json(indent=2), encoding="utf-8")
     return verdicts

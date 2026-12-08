@@ -93,3 +93,18 @@ def test_vitamin_fixture_is_unchanged_in_counts():
     out = normalize_graphs({"VITAMIN": graph})["VITAMIN"]
     assert out.counts() == graph.counts()
     assert [p.name for p in out.parties] == ["Excite, Inc.", "Vitamin Shoppe Industries Inc."]
+
+
+def test_party_key_of_a_name_with_no_latin_letters_is_not_empty():
+    # Review finding 4: two Chinese company names both became "" and merged.
+    first, second = party_key("北京新浪互联信息服务有限公司"), party_key("上海某某科技有限公司")
+    assert first and second and first != second
+    assert party_key("北京新浪互联信息服务有限公司") == first  # still one key per name
+
+
+def test_jurisdiction_name_keeps_short_acronyms_and_drops_a_leading_the():
+    # Review finding 5.
+    assert jurisdiction_name("UK") == "UK"
+    assert jurisdiction_name("USA") == "USA"
+    assert jurisdiction_name("the laws of the UK") == "UK"
+    assert jurisdiction_name("NEW YORK") == "New York"  # shouting, not an acronym

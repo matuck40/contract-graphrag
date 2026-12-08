@@ -60,21 +60,22 @@ CHUNKS = [
 
 
 class ScriptedResponses:
-    """Answers fits=True or False by category; records what was sent."""
+    """Answers fits=True or False by category; records what was sent.
+    error is raised on every call, or only for the category fail_on."""
 
-    def __init__(self, rejected: set[str], error=None):
-        self.rejected, self.error, self.calls = rejected, error, []
+    def __init__(self, rejected: set[str], error=None, fail_on=None):
+        self.rejected, self.error, self.fail_on, self.calls = rejected, error, fail_on, []
 
     def parse(self, **kwargs):
         self.calls.append(kwargs)
-        if self.error is not None:
+        if self.error is not None and (self.fail_on is None or self.fail_on in kwargs["input"]):
             raise self.error
         fits = not any(category in kwargs["input"] for category in self.rejected)
         return SimpleNamespace(output_parsed=ClauseVerdict(fits=fits, reason="scripted"))
 
 
-def _client(rejected=frozenset(), error=None):
-    return SimpleNamespace(responses=ScriptedResponses(set(rejected), error))
+def _client(rejected=frozenset(), error=None, fail_on=None):
+    return SimpleNamespace(responses=ScriptedResponses(set(rejected), error, fail_on))
 
 
 def test_check_clause_sends_category_definition_quote_and_passage():
@@ -201,3 +202,36 @@ def test_stale_checks_names_checked_graphs_older_than_or_without_an_extraction(t
     (checked / "orphan.json").write_text("{}")
     os.utime(checked / "old.json", (1, 1))  # checked long before its extraction
     assert stale_checks(facts_dir=facts, out_dir=checked) == ["old.json", "orphan.json"]
+
+
+def _dirs(tmp_path):
+    dirs = {name: tmp_path / name for name in ("facts_dir", "chunks_dir", "checks_dir", "out_dir")}
+    for folder in dirs.values():
+        folder.mkdir()
+    (dirs["chunks_dir"] / "X.json").write_text(json.dumps(CHUNKS))
+    (dirs["facts_dir"] / "X.json").write_text(_graph().model_dump_json())
+    return dirs
+
+
+def test_verdicts_paid_for_are_kept_when_a_later_call_fails(tmp_path):
+    # Review finding 6: a failure on clause 2 lost the verdict of clause 1.
+    dirs = _dirs(tmp_path)
+    request = httpx.Request("POST", "https://api.openai.com/v1/responses")
+    failing = _client(error=openai.APIConnectionError(request=request), fail_on="Termination For Convenience")
+    with pytest.raises(ExtractionError):
+        check_file("X.json", client=failing, model="m", **dirs)
+    saved = json.loads((dirs["checks_dir"] / "X.json").read_text())
+    assert [v["category"] for v in saved] == ["Third Party Beneficiary"]
+    assert not (dirs["out_dir"] / "X.json").exists()  # no checked graph from a half check
+
+    client = _client()
+    check_file("X.json", client=client, model="m", **dirs)
+    assert len(client.responses.calls) == 1  # only the clause not answered yet
+
+
+def test_saved_verdict_from_another_model_is_asked_again():
+    _, saved = check_contract(_graph(), CHUNKS, client=_client(), model="m")
+    assert all(v["model"] == "m" for v in saved)
+    client = _client()
+    check_contract(_graph(), CHUNKS, client=client, model="other", saved=saved)
+    assert len(client.responses.calls) == 2

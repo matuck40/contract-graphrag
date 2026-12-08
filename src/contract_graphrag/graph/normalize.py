@@ -64,6 +64,10 @@ def party_key(name: str) -> str:
     # "Stremicks" are the same company (found in the full load).
     plain = re.sub(r"['’]", "", name.lower())
     words = re.sub(r"[^a-z0-9]+", " ", plain).split()
+    if not words:
+        # No Latin letter or digit (e.g. a name only in Chinese): the name
+        # itself is the key, or every such company would share the key "".
+        return " ".join(plain.split())
     while len(words) > 1 and words[-1] in LEGAL_SUFFIXES:
         words.pop()
     return " ".join(words)
@@ -77,11 +81,15 @@ def jurisdiction_name(text: str) -> str:
     while (stripped := _LAW_PREFIX.sub("", name)) != name:
         name = stripped
     name = _LAW_SUFFIX.sub("", name)
+    name = re.sub(r"^the\s+", "", name, flags=re.I)  # "the laws of the UK" -> "UK"
     if name.lower() in LAW_ALIASES:
         return LAW_ALIASES[name.lower()]
     if name.upper() in US_STATES:
         return US_STATES[name.upper()]
-    # All capitals or all lower case is shouting or a typo, not a spelling choice.
+    # A short word in capitals is an acronym ("UK", "USA"): kept as written.
+    if name.isupper() and len(name) <= 5 and " " not in name:
+        return name
+    # Otherwise all capitals or all lower case is shouting or a typo, not a spelling choice.
     if name.isupper() or name.islower():
         return name.title()
     return name
