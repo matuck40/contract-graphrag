@@ -2,7 +2,7 @@
 
 Run: uv run python -m contract_graphrag.evaluation.extraction_eval
 
-What: for every contract graph in data/interim/facts, normalized as the load
+What: for every checked contract graph (data/interim/facts_checked), normalized as the load
 writes it to Neo4j, compare its facts with the CUAD annotations
 (master_clauses.csv) field by field, and report precision and recall per
 field, the duplicate entity rate, and the share of extracted facts the quote
@@ -24,7 +24,8 @@ from pathlib import Path
 
 from contract_graphrag.config import get_settings
 from contract_graphrag.evaluation.cuad_truth import FIELDS, facts_for, truth_for
-from contract_graphrag.extraction.extract import FACTS_DIR, REPORTS_DIR
+from contract_graphrag.extraction.clause_check import CHECKED_DIR
+from contract_graphrag.extraction.extract import REPORTS_DIR
 from contract_graphrag.extraction.schema import ContractGraph
 from contract_graphrag.graph.normalize import normalize_graphs, party_key
 from contract_graphrag.ingestion.ingest import CUAD_DIR
@@ -134,9 +135,9 @@ def _markdown(scores, per_contract, parties, dupes, dropped, total, model) -> st
 def main() -> None:
     # 1. Graphs as the load sees them (names normalized across contracts).
     graphs = {p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8"))
-              for p in sorted(FACTS_DIR.glob("*.json"))}
+              for p in sorted(CHECKED_DIR.glob("*.json"))}
     if not graphs:
-        raise SystemExit(f"No contract graphs in {FACTS_DIR}: run the extraction first")
+        raise SystemExit(f"No checked contract graphs in {CHECKED_DIR}: run the extraction and clause_check first")
     graphs = normalize_graphs(graphs)
 
     # 2. The CUAD row of each contract (file names differ in case and extension).

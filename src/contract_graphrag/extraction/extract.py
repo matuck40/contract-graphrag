@@ -30,7 +30,7 @@ from contract_graphrag.extraction.schema import ContractGraph
 CHUNKS_DIR = Path("data/interim/chunks")  # written by phase 1
 FACTS_DIR = Path("data/interim/facts")  # one graph per contract, not versioned
 # The quote-check report of each contract, kept apart from the graphs because
-# the phase 3 load reads every .json in FACTS_DIR as a graph.
+# the clause check reads every .json in FACTS_DIR as a graph.
 REPORTS_DIR = Path("data/interim/reports")
 
 

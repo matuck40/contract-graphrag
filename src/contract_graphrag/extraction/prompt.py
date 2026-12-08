@@ -82,7 +82,8 @@ CATEGORY_DEFINITIONS: dict[str, str] = {
 
 _CATEGORY_LIST = "\n".join(f"- {name}: {text}" for name, text in CATEGORY_DEFINITIONS.items())
 
-# Near misses seen on the first Vitamin Shoppe run, written as general rules.
+# Near misses seen on the first Vitamin Shoppe run and in the audit of the
+# first full evaluation (Task 6b), written as general rules.
 _NOT_A_MATCH = """\
 Common near misses, which do NOT belong to the category named:
 - An estimate or target that is not guaranteed is not a Minimum Commitment.
@@ -94,7 +95,15 @@ Common near misses, which do NOT belong to the category named:
 - Keeping the agreement confidential or approving press releases is not
   Non-Disparagement.
 - Limits on showing competitors' advertising are not Price Restrictions,
-  which are about raising or lowering prices."""
+  which are about raising or lowering prices.
+- A right to terminate on force majeure, insolvency, a change in law, or a
+  decision not to renew at expiry is not Termination For Convenience.
+- A sentence saying the agreement gives no rights or benefits to anyone
+  other than the parties is the opposite of Third Party Beneficiary; the
+  parties' successors and assigns are not third parties either.
+- A non-exclusive grant, or a statement that the agreement is not
+  exclusive, is not Exclusivity; nor is "subject exclusively to the terms
+  of this Agreement"."""
 
 CHUNK_INSTRUCTIONS = f"""\
 You read one passage of a commercial contract and return the facts it states.
@@ -139,3 +148,42 @@ def chunk_input(chunk_text: str, parties: list[PartyFact]) -> str:
         lines.append(f'- {party.name} (role "{party.role}"; also called: {aliases})')
     lines += ["", "Passage:", chunk_text]
     return "\n".join(lines)
+
+
+# The second pass (Task 6b): one small yes/no question per extracted clause.
+# The audit of the first evaluation found that most clauses CUAD lacks were
+# wrong labels: the extraction, asked for everything at once, took a clause
+# on the same topic for a match. One question on one clause is answered better.
+# The first check read the questions too literally and dropped true clauses
+# (all 8 Uncapped Liability): CUAD's reading of those categories is now given.
+CHECK_INSTRUCTIONS = f"""\
+You check one clause found in a commercial contract. You get its category, the
+question CUAD asks of that category, the clause, and the passage around it.
+
+fits: true if the passage itself answers the category's question with yes.
+A sentence about a related topic is not enough, and neither is a clause that
+says the opposite. If the clause given is only a heading or a weak sentence,
+judge the passage: fits is true when the passage holds a clause of the category.
+reason: one sentence, quoting the decisive words. Write it before deciding.
+
+{_NOT_A_MATCH}
+
+How CUAD's annotators read some categories, which a literal reading misses:
+- Cap On Liability includes excluding kinds of damages (e.g. "neither party
+  shall be liable for any indirect, incidental or consequential damages"),
+  not only a maximum amount or a time limit for claims.
+- Uncapped Liability includes an exception to a limitation of liability (e.g.
+  "except for its indemnification obligations or gross negligence") and an
+  indemnity for a party's breach with no limit stated.
+- Anti-Assignment includes a ban on assigning the agreement, an assignment
+  in breach of a non-assignment section, and the agreement ending
+  automatically when it is assigned."""
+
+
+def check_input(category: str, quote: str, passage: str) -> str:
+    """The input of the check: the category with its question, the clause, the passage."""
+    return "\n".join([
+        f"Category: {category}",
+        f"Question: {CATEGORY_DEFINITIONS[category]}",
+        "", "Clause:", quote, "", "Passage:", passage,
+    ])

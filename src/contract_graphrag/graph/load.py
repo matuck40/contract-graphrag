@@ -2,8 +2,9 @@
 
 Run: uv run python -m contract_graphrag.graph.load [--only TEXT] [--reset]
 
-What: read every graph phase 2 saved in data/interim/facts, give party and
-jurisdiction names one spelling across contracts, replace each contract's
+What: read every contract graph (data/interim/facts_checked: extracted in
+phase 2, clauses checked in Task 6b), give party and jurisdiction names one
+spelling across contracts, replace each contract's
 placeholder doc_id (its file name) with its OpenArch document id, write the
 contracts to Neo4j, then the AMENDS edges between them, and print the counts.
 
@@ -18,7 +19,8 @@ import sys
 from neo4j import GraphDatabase
 
 from contract_graphrag.config import get_settings
-from contract_graphrag.extraction.extract import CHUNKS_DIR, FACTS_DIR, load_chunks
+from contract_graphrag.extraction.clause_check import CHECKED_DIR
+from contract_graphrag.extraction.extract import CHUNKS_DIR, load_chunks
 from contract_graphrag.extraction.schema import ContractGraph, Relationship
 from contract_graphrag.graph.amends import amendment_links
 from contract_graphrag.graph.neo4j_load import (
@@ -95,11 +97,11 @@ def main() -> None:
     opts = args.parse_args()
 
     # 1. The graphs phase 2 saved (one JSON per contract).
-    paths = sorted(FACTS_DIR.glob("*.json"))
+    paths = sorted(CHECKED_DIR.glob("*.json"))
     if opts.only:
         paths = [p for p in paths if opts.only.upper() in p.name.upper()]
     if not paths:
-        raise SystemExit(f"No contract graphs in {FACTS_DIR}" + (f" match {opts.only!r}" if opts.only else ""))
+        raise SystemExit(f"No checked contract graphs in {CHECKED_DIR}" + (f" match {opts.only!r}" if opts.only else ""))
     graphs = {p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8")) for p in paths}
     keys = list(graphs)
 
