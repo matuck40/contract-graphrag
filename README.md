@@ -146,6 +146,52 @@ It prints the counts per node label and relationship type, every dropped
 fact with its reason, and the tokens used. If the LLM fails on any chunk, the
 contract is reported as failed and gets no graph, and the run goes on.
 
+**7. Check the clauses.** The LLM reviews its own extraction: one small call
+per extracted clause asks whether the passage answers the category's CUAD
+question with yes. Clauses that do not fit are dropped. It reads
+`data/interim/facts/`, writes the checked graphs to
+`data/interim/facts_checked/`, and saves each verdict with its reason in
+`data/interim/clause_checks/`:
+
+```bash
+uv run python -m contract_graphrag.extraction.clause_check
+```
+
+Why a second pass: [docs/evaluation/clause-check.md](docs/evaluation/clause-check.md).
+
+**8. Evaluate against CUAD.** No LLM call. Writes
+[docs/evaluation/phase-3-extraction.md](docs/evaluation/phase-3-extraction.md):
+
+```bash
+uv run python -m contract_graphrag.evaluation.extraction_eval
+```
+
+**9. Load into Neo4j.** Needs the services of step 2 and the contracts
+ingested in step 4 (each graph takes its contract's OpenArch id):
+
+```bash
+uv run python -m contract_graphrag.graph.load          # add --reset to start from an empty graph
+```
+
+### Reproducing the numbers
+
+The LLM is used twice, in steps 6 and 7. Step 6 writes the facts: one call
+per chunk, all 33 clause categories at once. Step 7 checks each extracted
+clause: one call per clause, with one category and one passage. Everything
+else is plain code.
+
+| Step | LLM calls (30 contracts) | Cost |
+|---|---|---|
+| 6. Extract | about 650, one per chunk plus one per contract | about US$ 2.25 (US$ 0.075 per contract) |
+| 7. Check | about 250, one per clause | far less: about 290k input and 13k output tokens |
+| 8, 9 | none | free |
+
+Both LLM steps save their output, so a rerun is cheap. `extract --skip-existing`
+leaves out contracts that already have a graph. `clause_check` reuses a
+verdict while the quote and the check prompt are unchanged, so a rerun makes
+no call. Answers vary a little between runs even at `temperature=0`, so a
+fresh run should land near the published numbers, not on them.
+
 ## Looking at the results
 
 **The chunks, before they are sent.** A local page shows every chunk of the

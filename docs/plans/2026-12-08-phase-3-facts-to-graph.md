@@ -190,19 +190,24 @@ Found at the Task 5 review: "PRC Laws", "People's Republic of China" and "Prc" b
 - [x] **Review:** read the report together; for the weakest field, open two misses and say why (extraction error, CUAD annotation, or normalization). Done, baseline: parties 97% / 90%, agreement date 90% / 79%, effective date 100% / 91%, expiration date 100% / 25%, governing law 100% / 100%, clauses 64% / 87% (precision / recall); duplicate rate 6% (one pair, VerticalNet Enterprises LLC / VerticalNet, Inc., likely two companies of one group); 564 of 1284 facts dropped, 418 of them BINDS/BENEFITS edges whose quote does not name the party. Reading the party misses showed the CUAD reader was wrong first (a "(USA)" inside a name, a ";" inside a defined term, curly quotes, a defined term with no parenthesis): fixed with tests, parties went from 90% / 82% to 97% / 90%. Expiration recall is low by design (spec 4.5 #11): CUAD computes dates such as "second anniversary of the Effective Date"; the graph keeps `term_text`.
 - [x] **Step 5: Commit** `feat(evaluation): extraction precision and recall against CUAD` and the report `docs: phase 3 extraction evaluation`
 
-### Task 6b: CUAD category definitions in the extraction prompt (added after Task 6)
+### Task 6b: Clause check, a second LLM pass (added after Task 6)
 
-Decided with the user after the baseline: clause precision (64%) is the weakest score that the agent depends on, since cross-document questions count clauses ("how many contracts have a non-compete?"). Pass 2 sees only each category's name; CUAD's annotators worked from a definition per category.
+Decided with the user after the baseline: clause precision (64%) is the weakest score that the agent depends on, since cross-document questions count clauses ("how many contracts have a non-compete?"). The first idea, sending CUAD's category definitions in the prompt, was dropped: pass 2 already sends them (phase 2). An audit decided the next step instead.
 
-**Files:** Modify `src/contract_graphrag/extraction/prompt.py`; Create `src/contract_graphrag/extraction/categories.py` (the 33 definitions, from the CUAD paper's category table); Test `tests/unit/test_prompt.py`
+**Audit (done first, no code):** 30 extras (extracted, not in CUAD) from the six categories with the most, plus 7 controls (in both), judged blind by three Claude subagents that saw only the category, its CUAD question, the quote and its chunk. The judges accepted all 7 controls and rejected 19 of the 30 extras as wrong labels (all 5 Termination For Convenience, all 5 Third Party Beneficiary); 9 were real clauses CUAD did not mark, 2 unclear. So most extras are extraction errors, and they share a pattern: right topic, wrong category.
 
-- [ ] **Step 1: Write the failing tests:** `test_every_category_has_a_definition` (keys equal `CLAUSE_CATEGORIES`); `test_prompt_lists_each_definition`.
-- [ ] **Step 2: Run them** → FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run them** → PASS; full suite green.
-- [ ] **Step 5: Ask the user** (re-extract all 30, about US$ 2.00), then `extract`, `load --reset`, `extraction_eval`.
-- [ ] **Review:** before/after table per field; read three clauses that disappeared and three that stayed.
-- [ ] **Step 6: Commit** `feat(extraction): CUAD category definitions in the clause prompt` and `docs: phase 3 evaluation after the category definitions`
+**Files:** Create `src/contract_graphrag/extraction/clause_check.py`, `src/contract_graphrag/evaluation/clause_audit.py`, `docs/evaluation/clause-audit.json`, `docs/evaluation/clause-check.md`; Modify `extraction/prompt.py` (`CHECK_INSTRUCTIONS`, `check_input`, more near misses), `extraction/llm.py` (`check_clause`), `extraction/facts.py` (`ClauseVerdict`), `graph/load.py` and `evaluation/extraction_eval.py` (read `data/interim/facts_checked/`; report clauses before and after the check); Test `tests/unit/test_clause_check.py`, `tests/unit/test_clause_audit.py`
+
+**Interfaces:**
+- Produces: `check_clause(clause, passage, *, client, model) -> ClauseVerdict` (reason, then fits); `check_contract(graph, chunks, *, client, model, saved=None) -> (ContractGraph, list[dict])`; `drop_clauses(graph, clause_ids) -> ContractGraph`; `check_file(name, ...)`; `CHECKED_DIR`, `CHECKS_DIR`, `CHECK_PROMPT_ID`; `audit_items`, `blind`, `tally`; `cuad_rows()`
+- CLI: `uv run python -m contract_graphrag.extraction.clause_check [--only]`; `uv run python -m contract_graphrag.evaluation.clause_audit sample | score VERDICTS`
+
+- [x] **Step 1: Write the failing tests:** the check sends the category, its CUAD question, the quote and the passage; a rejected clause is dropped with its edges; saved verdicts are reused only for the same quote and the same check prompt; a new extraction is always the input of the next check (`test_check_file_reads_the_latest_extraction`); audit items are extras and controls, the same for the same seed, and the blind copy has no label.
+- [x] **Step 2: Run them** → FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run them** → PASS (154); then, with the user's yes, `clause_check` on one contract (11 calls), then all 30.
+- [x] **Review:** three versions compared on clauses (precision / recall / F1): as extracted 64% / 87% / 0.74; first check prompt 79% / 66% / 0.72; current prompt 78% / 75% / 0.76. The first prompt read the CUAD questions literally ("when in doubt, answer false") and dropped all 8 Uncapped Liability clauses; the current one states CUAD's reading of the liability and assignment categories. Kept with the user: the current prompt (75 of 250 clauses dropped). Known errors and the caveat (rules tuned on the same 30 contracts) are in `docs/evaluation/clause-check.md`. A bug found before the commit: the first version copied the extraction's output aside once and kept reading that copy, so a new extraction would not have been checked; fixed with separate folders and a test.
+- [x] **Step 5: Commit** `feat(extraction): check each extracted clause with a second LLM pass` and `docs(evaluation): clause audit and the effect of the clause check`; README "Reproducing the numbers" and Neo4j reloaded with the checked graphs in the next commit.
 
 ### Later improvements (noted at Task 6, not in this phase)
 
