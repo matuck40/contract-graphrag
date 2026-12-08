@@ -84,7 +84,7 @@ def test_filter_item_cites_the_matching_clause(driver, tool_graph):
     result = filter_contracts(party=tool_graph.name("Acme Search"), clause_category="non compete",
                               side="binds", driver=driver)
     [item] = result.contracts
-    assert item.clause_chunk_ids == [tool_graph.name("c2000000-0000-4000-8000-000000000003")]
+    assert item.chunk_ids == [tool_graph.name("c2000000-0000-4000-8000-000000000003")]
     assert item.counterparties == [tool_graph.name("Excite, Inc.")]
     assert item.jurisdiction == tool_graph.name("New York")
 
@@ -92,6 +92,19 @@ def test_filter_item_cites_the_matching_clause(driver, tool_graph):
 def test_filter_by_jurisdiction(driver, tool_graph):
     result = filter_contracts(jurisdiction=tool_graph.name("New York"), driver=driver)
     assert [c.doc_id for c in result.contracts] == [tool_graph.second_id]
+    # The source of the match: the chunk the GOVERNED_BY fact was read from.
+    assert result.contracts[0].chunk_ids == [tool_graph.name("c2000000-0000-4000-8000-000000000003")]
+
+
+def test_filter_by_party_cites_the_party_to_fact(driver, tool_graph):
+    result = filter_contracts(party=tool_graph.name("Acme Search"), driver=driver)
+    assert result.contracts[0].chunk_ids == [tool_graph.name("c2000000-0000-4000-8000-000000000001")]
+
+
+def test_filter_by_date_alone_still_cites_a_source(driver, tool_graph):
+    # No fact edge proves a date; the contract's parties chunk (its header) is cited.
+    result = filter_contracts(party=tool_graph.name("Acme Search"), expires_before="2002-01-01", driver=driver)
+    assert result.contracts[0].chunk_ids
 
 
 def test_filter_dates_skip_unknown_expiration(driver, tool_graph):

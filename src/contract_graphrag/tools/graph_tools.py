@@ -113,7 +113,11 @@ class ContractMatch(BaseModel):
     title: str
     counterparties: list[str]  # the other parties (all of them if no party was given)
     jurisdiction: str | None = None
-    clause_chunk_ids: list[str]  # where the matching clauses are; empty without a clause filter
+    # Where the match is proven, to cite: the matching clauses (or, with no
+    # clause filter, the party's PARTY_TO fact), plus the GOVERNED_BY fact;
+    # with only a date filter, the chunk that names the parties (the
+    # contract's header). Never empty.
+    chunk_ids: list[str]
 
 
 class FilterResult(BaseModel):
@@ -150,8 +154,12 @@ RETURN size(matched) AS count,
      title: c.title,
      counterparties: [(p:Party)-[:PARTY_TO]->(c) WHERE p.name <> coalesce($party, '') | p.name],
      jurisdiction: head([(c)-[:GOVERNED_BY]->(j:Jurisdiction) | j.name]),
-     clause_chunk_ids: CASE WHEN $category IS NULL AND $side IS NULL THEN []
-                       ELSE [(c)-[:HAS_CLAUSE]->(k:Clause) WHERE {_CLAUSE_MATCHES} | k.chunk_id] END
+     evidence: CASE WHEN $category IS NULL AND $side IS NULL THEN []
+               ELSE [(c)-[:HAS_CLAUSE]->(k:Clause) WHERE {_CLAUSE_MATCHES} | k.chunk_id] END
+             + CASE WHEN $category IS NULL AND $side IS NULL
+                    THEN [(:Party {{name: $party}})-[r:PARTY_TO]->(c) | r.chunk_id] ELSE [] END
+             + [(c)-[r:GOVERNED_BY]->(:Jurisdiction {{name: $jurisdiction}}) | r.chunk_id],
+     header: [(:Party)-[r:PARTY_TO]->(c) | r.chunk_id]
   }}] AS contracts
 """
 
@@ -195,7 +203,7 @@ def filter_contracts(
         limit: How many contracts to list, 1 to 50; count covers all of them.
 
     Returns count and, per contract, doc_id, title, the other parties, the law
-    and the chunk_ids of the matching clauses.
+    and the chunk_ids where the match is found (to cite).
     """
     # Check every value first; names become the exact spelling of the graph.
     if party is not None:
@@ -218,7 +226,14 @@ def filter_contracts(
         expires_after=after.isoformat() if after else None,
         limit=limit,
     ).records[0]
-    return FilterResult(count=row["count"], contracts=row["contracts"])
+    contracts = []
+    for item in row["contracts"]:
+        # A null $party or $jurisdiction matches no node, so those lists are
+        # empty when the filter is off. Repeats dropped, order kept.
+        sources = item.pop("evidence") or item["header"]
+        del item["header"]
+        contracts.append({**item, "chunk_ids": list(dict.fromkeys(sources))})
+    return FilterResult(count=row["count"], contracts=contracts)
 
 
 # --- get_graph_context ------------------------------------------------------

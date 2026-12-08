@@ -18,3 +18,10 @@ def test_missing_field_is_a_problem():
 def test_answer_without_any_chunk_id_is_a_problem():
     # Spec 5.3: every answer carries chunk_ids, so the agent can cite.
     assert "no chunk_id to cite" in shape_problems("filter_contracts", {"count": 0, "contracts": []})
+
+
+def test_contract_listed_without_a_source_is_a_problem():
+    # The field name holds "chunk_id"; an empty list must still be caught.
+    answer = {"count": 1, "contracts": [{"doc_id": "d1", "title": "t", "counterparties": [],
+                                         "jurisdiction": None, "chunk_ids": []}]}
+    assert "contracts[0] has no chunk_id to cite" in shape_problems("filter_contracts", answer)

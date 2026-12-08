@@ -6,8 +6,8 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
 |---|---|---|---|---|
 | 1 | `search_chunks` | query='Who owns the user data in the Vitamin Shoppe agreement?', k=5 | ok | 6,879 |
 | 2 | `get_graph_context` | chunk_ids=[5 ids], hops=2 | ok | 6,030 |
-| 3 | `filter_contracts` | party='Excite', clause_category='Anti-Assignment', side='BINDS' | ok | 893 |
-| 4 | `filter_contracts` | party='Excite', jurisdiction='California' | ok | 400 |
+| 3 | `filter_contracts` | party='Excite', clause_category='Anti-Assignment', side='BINDS' | ok | 865 |
+| 4 | `filter_contracts` | party='Excite', jurisdiction='California' | ok | 542 |
 | 5 | `get_contract_details` | doc_id='461a7f79-4ccc-48c2-b40c-e7c09e45b4a9' | ok | 3,826 |
 | 6 | `get_contract_details` | doc_id='5d055f3c-2cb5-410d-8ae7-1f32f9a99df3' | ok | 3,188 |
 | 7 | `search_chunks` | query='Which agreement caps liability for damages?', k=5 | ok | 5,684 |
@@ -86,7 +86,7 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
     "CyberShop"
    ],
    "jurisdiction": "New York",
-   "clause_chunk_ids": [
+   "chunk_ids": [
     "c33d7fe5-839f-5915-90a5-82fe0b1c5331"
    ]
   },
@@ -97,7 +97,7 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
     "Vitamin Shoppe Industries Inc."
    ],
    "jurisdiction": "California",
-   "clause_chunk_ids": [
+   "chunk_ids": [
     "60e0caa2-6f15-5582-9d8d-ce4573ca80ce"
    ]
   },
@@ -108,7 +108,7 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
     "NetGrocer, Inc."
    ],
    "jurisdiction": "California",
-   "clause_chunk_ids": [
+   "chunk_ids": [
     "83605a41-bf25-50f3-8889-20ad1e653a97"
    ]
   },
@@ -119,7 +119,7 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
     "N2K Inc."
    ],
    "jurisdiction": "New York",
-   "clause_chunk_ids": [
+   "chunk_ids": [
     "f99b62c4-89cd-5d1f-84b7-a01b8dd1b1e7"
    ]
   }
@@ -142,7 +142,10 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
     "Vitamin Shoppe Industries Inc."
    ],
    "jurisdiction": "California",
-   "clause_chunk_ids": []
+   "chunk_ids": [
+    "a4d5c206-2a7f-52c0-9682-76936e062823",
+    "60e0caa2-6f15-5582-9d8d-ce4573ca80ce"
+   ]
   },
   {
    "doc_id": "5d055f3c-2cb5-410d-8ae7-1f32f9a99df3",
@@ -151,7 +154,10 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
     "NetGrocer, Inc."
    ],
    "jurisdiction": "California",
-   "clause_chunk_ids": []
+   "chunk_ids": [
+    "b1cab95b-ec4d-53f0-860a-cf7546e7a72e",
+    "83605a41-bf25-50f3-8889-20ad1e653a97"
+   ]
   }
  ]
 }

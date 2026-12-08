@@ -31,7 +31,7 @@ SHAPES = {
     "search_chunks": ({"chunks"}, "chunks", {"text", "chunk_id", "doc_id", "score"}),
     "get_graph_context": ({"statements", "truncated", "chunks_without_facts", "hint"}, None, set()),
     "filter_contracts": ({"count", "contracts"}, "contracts",
-                         {"doc_id", "title", "counterparties", "jurisdiction", "clause_chunk_ids"}),
+                         {"doc_id", "title", "counterparties", "jurisdiction", "chunk_ids"}),
     "get_contract_details": ({"doc_id", "title", "parties", "clauses", "jurisdiction", "amends", "amended_by"},
                              "clauses", {"category", "text", "chunk_id", "binds", "benefits"}),
 }
@@ -41,12 +41,27 @@ def shape_problems(tool: str, data: dict) -> list[str]:
     """What the answer lacks against spec 5; an empty list means it is fine."""
     top, list_key, item_fields = SHAPES[tool]
     problems = [f"lacks {key}" for key in sorted(top - data.keys())]
-    for i, item in enumerate(data.get(list_key, []) if list_key else []):
+    items = data.get(list_key, []) if list_key else []
+    for i, item in enumerate(items):
         problems += [f"{list_key}[{i}] lacks {key}" for key in sorted(item_fields - item.keys())]
+        if tool == "filter_contracts" and not item.get("chunk_ids"):
+            problems.append(f"{list_key}[{i}] has no chunk_id to cite")
     # Spec 5.3: every answer carries chunk ids, so the final answer can cite.
-    if "chunk_id" not in json.dumps(data) and "[" not in "".join(data.get("statements", [])):
+    # The values are checked, not the text: field names contain "chunk_id" too.
+    if not _cited(data):
         problems.append("no chunk_id to cite")
     return problems
+
+
+def _cited(value) -> bool:
+    """True if the answer holds at least one real chunk id (or a cited statement)."""
+    if isinstance(value, dict):
+        return any((k == "chunk_id" and v) or (k == "chunk_ids" and v) or
+                   (k == "statements" and any(s.endswith("]") for s in v)) or _cited(v)
+                   for k, v in value.items())
+    if isinstance(value, list):
+        return any(_cited(v) for v in value)
+    return False
 
 
 def _short(data: dict) -> str:
