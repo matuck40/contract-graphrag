@@ -1,5 +1,5 @@
 """The search_chunks tool, with OpenArch and the embedding call faked: no
-network, no cost. The real search runs in tests/integration/test_openarch.py."""
+network, no cost. The real search runs in tests/integration/test_search_tool.py."""
 
 import json
 
