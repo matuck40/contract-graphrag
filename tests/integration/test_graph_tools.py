@@ -4,7 +4,10 @@ every right answer is known in advance."""
 import uuid
 
 import pytest
+from conftest import prefixed
 
+from contract_graphrag.extraction.schema import ContractGraph
+from contract_graphrag.graph.neo4j_load import load_contract
 from contract_graphrag.tools import graph_tools
 from contract_graphrag.tools.graph_tools import filter_contracts, get_contract_details, get_graph_context
 from contract_graphrag.tools.inputs import ToolInputError
@@ -162,3 +165,24 @@ def test_context_is_cut_and_says_so(driver, tool_graph, monkeypatch):
     context = get_graph_context([tool_graph.name(LICENSE_CHUNK)], hops=2, driver=driver)
     assert len(context.statements) == 3
     assert context.truncated
+
+
+LAW_CHUNK = "60e0caa2-6f15-5582-9d8d-ce4573ca80ce"  # Vitamin Shoppe: governing law + anti-assignment
+
+
+def test_context_does_not_spread_through_the_law(driver, tool_graph):
+    # A third contract under the same law. Through the law node, hop 2 would
+    # pull in every contract governed by it (81 under New York in full CUAD)
+    # and push the asked contract's own parties out of the 40 statements.
+    other = ContractGraph(
+        contracts=[{"doc_id": "OTHER_CALIFORNIA_CONTRACT", "title": "Other"}],
+        jurisdictions=[{"name": "California"}],
+        relationships=[{"type": "GOVERNED_BY", "source": "OTHER_CALIFORNIA_CONTRACT",
+                        "target": "California", "chunk_id": "c3"}],
+    )
+    load_contract(driver, prefixed(other, tool_graph.prefix))
+
+    context = get_graph_context([tool_graph.name(LAW_CHUNK)], hops=2, driver=driver)
+    text = "\n".join(context.statements)
+    assert "OTHER_CALIFORNIA_CONTRACT" not in text
+    assert "-PARTY_TO" in text  # the contract's own parties are there

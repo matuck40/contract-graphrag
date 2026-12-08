@@ -259,11 +259,13 @@ RETURN labels(a)[0] AS a_label, properties(a) AS a, type(r) AS type, properties(
 # Hop 2: one step further from every node of hop 1, through the edges that
 # say where a fact sits (contract, parties, law, amendments, other clauses).
 # BINDS/BENEFITS of other clauses are left out: through a party like Excite
-# they would pull in every clause of every contract it signed.
+# they would pull in every clause of every contract it signed. A law node is
+# not stepped from either: it would pull in every contract under that law.
 _HOP_TWO = """
 MATCH (a)-[r]->(b) WHERE r.chunk_id IN $chunk_ids
 WITH collect(DISTINCT a) + collect(DISTINCT b) AS nodes, collect(r) AS first
 UNWIND nodes AS n
+WITH n, first WHERE NOT n:Jurisdiction
 MATCH (n)-[r2:PARTY_TO|GOVERNED_BY|AMENDS|HAS_CLAUSE]-()
 WHERE NOT r2 IN first
 WITH DISTINCT r2
