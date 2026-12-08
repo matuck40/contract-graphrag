@@ -76,9 +76,9 @@
 - Create: `src/contract_graphrag/tools/graph_tools.py`
 - Test: `tests/integration/test_graph_tools.py`
 
-- [ ] **Step 1: Failing test:** Vitamin Shoppe details hold its properties, 2 parties with roles, 4 clauses with category, quote, `chunk_id` and who each binds or benefits, the jurisdiction, and empty amendment lists. Unknown UUID → `ToolInputError`.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
-- [ ] **Review:** the Cypher line by line, and the JSON the LLM would read (size in characters).
+- [x] **Step 1: Failing test:** Vitamin Shoppe details hold its properties, 2 parties with roles, 4 clauses with category, quote, `chunk_id` and who each binds or benefits, the jurisdiction, and empty amendment lists. Unknown UUID → `ToolInputError`.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS.
+- [x] **Review:** the Cypher line by line, and the JSON the LLM would read (size in characters). Done: 5 tests; first run failed with `Field required` because Neo4j stores no null properties (the key is missing), fixed with `= None` defaults. A real 8-clause contract (CyberShop sponsorship) is 4,444 characters.
 - [ ] **Step 5: Commit** `feat(tools): get_contract_details`
 
 ### Task 4: `filter_contracts(...)`
