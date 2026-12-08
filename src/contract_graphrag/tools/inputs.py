@@ -131,3 +131,13 @@ def check_chunk_ids(chunk_ids: list[str]) -> list[str]:
             f"chunk_ids must hold 1 to {MAX_CHUNK_IDS} ids from search_chunks, got {len(unique)}."
         )
     return unique
+
+
+MAX_K = 10
+
+
+def check_k(k: int) -> int:
+    """How many chunks a search returns; few, because each one is full text."""
+    if not 1 <= k <= MAX_K:
+        raise ToolInputError(f"k must be between 1 and {MAX_K}, got {k}.")
+    return k

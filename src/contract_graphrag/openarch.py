@@ -215,14 +215,21 @@ class OpenArchClient:
         limit: int,
         doc_id: str | None = None,
         embedding_type: str = EMBEDDING_TYPE,
+        text: str | None = None,
     ) -> list[dict]:
         """Return the `limit` chunks closest to `vector`, best first.
 
         With doc_id, only chunks of that document are searched (an HXQL
-        filter). Each hit has sysembed_id (the chunk id), sysembed_docId,
-        sysembed_text and sysembed_score.
+        filter). With text, the search is hybrid: OpenArch also ranks the
+        chunks by these words (full text) and fuses both rankings with
+        Reciprocal Rank Fusion, so sysembed_score becomes a rank score
+        (about 0.03) instead of a similarity (about 0.5). Each hit has
+        sysembed_id (the chunk id), sysembed_docId, sysembed_text and
+        sysembed_score.
         """
         body = {"vector": vector, "embeddingType": embedding_type, "limit": limit}
+        if text is not None:
+            body["chunkFTS"] = text
         if doc_id is not None:
             # doc_id goes inside the query text, and it may come from an LLM
             # (the agent's tools). Only a real UUID gets in: uuid.UUID raises

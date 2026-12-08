@@ -12,6 +12,7 @@ from contract_graphrag.tools.inputs import (
     check_chunk_ids,
     check_date,
     check_hops,
+    check_k,
     check_doc_id,
     check_limit,
     check_side,
@@ -116,3 +117,10 @@ def test_chunk_ids_need_at_least_one_and_no_more_than_twenty():
         check_chunk_ids([])
     with pytest.raises(ToolInputError, match="chunk_ids"):
         check_chunk_ids([str(i) for i in range(21)])
+
+
+def test_k_between_one_and_ten():
+    assert check_k(5) == 5
+    for bad in (0, 11):
+        with pytest.raises(ToolInputError, match="k must"):
+            check_k(bad)

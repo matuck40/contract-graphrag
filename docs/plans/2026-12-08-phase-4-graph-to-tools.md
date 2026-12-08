@@ -100,10 +100,10 @@
 **Files:**
 - Create: `src/contract_graphrag/tools/text_tools.py` (thin wrapper over `retrieval/search.py`)
 
-- [ ] **Step 1: Check OpenArch for a hybrid query** (D7) and report what exists before coding.
-- [ ] **Step 2: Failing test:** the response model holds `text`, `chunk_id`, `doc_id`, `score`; a bad `doc_id` → `ToolInputError` (unit, OpenArch mocked); one integration run on the Vitamin Shoppe contract (cost said first).
-- [ ] **Step 3: Implement**, **Step 4: Run** → PASS.
-- [ ] **Review:** the hybrid finding and, if the spec changes, the new sentence.
+- [x] **Step 1: Check OpenArch for a hybrid query** (D7) and report what exists before coding. Done: no endpoint says "hybrid", but `POST /api/query/embeddings` takes `chunkFTS` (words to search in the chunk text). Measured: it is not a filter (a word found nowhere still returns k hits) but a fusion of the vector and full-text rankings, Reciprocal Rank Fusion with k=60 (scores 0.0328 = 2/61, 0.0164 = 1/61). Spec 5 stays as written; the user chose hybrid on every search, with the question as `chunkFTS`.
+- [x] **Step 2: Failing test:** the response model holds `text`, `chunk_id`, `doc_id`, `score`; a bad `doc_id` → `ToolInputError` (unit, OpenArch mocked); one integration run on the Vitamin Shoppe contract (cost said first).
+- [x] **Step 3: Implement**, **Step 4: Run** → PASS.
+- [x] **Review:** the hybrid finding and, if the spec changes, the new sentence. Done. Found while testing: with a doc filter and a small limit the search goes wrong, even vector only (limit 3 returned no "user data" chunk of the Vitamin Shoppe contract, limit 5 returned three): OpenArch's vector search is approximate and filters after it. `search_chunks` now asks for max(4·k, 20) candidates and keeps k (oversampling); limit 10 and 20 gave the same top 3. Open for phase 6: without a doc filter, the full-text side ranks chunks that only name "Vitamin Shoppe" above the one about user data.
 - [ ] **Step 5: Commit** `feat(tools): search_chunks tool`
 
 ### Task 7: The descriptions the LLM reads
