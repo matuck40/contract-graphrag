@@ -1,0 +1,159 @@
+# Phase 5: Tools to Answers — Implementation Plan
+
+> Tasks are done one at a time, in order. Each ends with a **Review** step that is checked before the next task starts. Steps use checkboxes (`- [ ]`) to track progress. Claude writes all code and tests; each piece is explained before moving on (dev-com-lucca plugin: `modo-dev` + `professor`).
+
+**Goal:** An agent that answers a question about the 30 contracts by choosing, step by step, which of the four phase 4 tools to call, and returns the answer with its sources; served by a FastAPI `POST /ask`, with the conversation kept in Postgres and every step traced in LangSmith.
+
+**Architecture:** A new `agent/` package. `agent/tools.py` wraps the four phase 4 functions as LangChain tools with their clients bound, so the LLM sees only its own arguments. `agent/agent.py` builds the Deep Agents agent (`create_deep_agent`) with those tools, a system prompt, a structured final answer (`answer` + `sources`) and a Postgres checkpointer. `agent/sources.py` checks every source: its quote must be written, word for word, in a tool result of the same turn that carries its `chunk_id` (the phase 2 rule, applied to the answer). `api/` holds the FastAPI app.
+
+**Tech Stack:** Python 3.12, uv, `deepagents` (on LangChain `create_agent` and LangGraph), `langchain-openai`, `langgraph-checkpoint-postgres` + `psycopg`, `fastapi` + `uvicorn`, `langsmith`, pytest.
+
+**Spec:** `docs/spec.md` (sections 5, 6, 8.1, 9 phase 5)
+
+## Global Constraints
+
+- Done when (spec 9, phase 5): "`curl` answers the example questions in 5.2 with sources, and the traces show the tool path".
+- Request and response exactly as spec 6.2; errors as spec 6.4 (`422`, `503`, `504`, `500`, never a stack trace to the client).
+- Limits from spec 9.1: `AGENT_RECURSION_LIMIT=12`, `AGENT_TIMEOUT_S=60`.
+- Model: `LLM_MODEL` from `.env` (`gpt-5.4-mini` today), `temperature=0`.
+- Unit tests offline, with a fake chat model that plays a script of tool calls: no key, no network, no cost. Anything calling OpenAI, Postgres, Neo4j or OpenArch is marked `integration`; a test that calls the LLM says its cost before it runs.
+- New dependencies are installed only after the user's yes (Task 1).
+- Keys only in `.env`; `.env.example` gets the new names with empty values.
+- Repository in English only; personal notes in `notes/` (gitignored).
+
+## Review Focus
+
+1. A question no tool can answer ("What is the capital of France?", or a company not in the graph). Expected: the agent says it did not find it, with no sources; it does not invent one (Tasks 3, 5).
+2. A source whose quote is not in any tool result of the turn (the LLM paraphrased or invented it). Expected: the source is dropped and logged, never returned (Task 5).
+3. A tool error (`party="Exite"`). Expected: the agent reads the error, retries with a name from the list, and answers (Task 2).
+4. A follow-up in the same `thread_id` ("and which of those are governed by New York law?"). Expected: the agent uses the previous turn; with a new `thread_id` it does not (Task 6).
+5. A question that makes the agent loop. Expected: it stops at 12 steps or 60 seconds and the API returns `504` (Task 7).
+6. Neo4j, OpenArch or Postgres down. Expected: `/health` says which one and returns `503`; `/ask` returns `503`, not `500` (Task 8).
+
+## Decisions taken before Task 1 (proposed; the user confirms at the plan review)
+
+- **D1. Deep Agents, but only what we use.** `create_deep_agent` adds its own tools by default (a to-do list, a file system, sub-agents). Task 1 prints the exact tool list the LLM receives. Unneeded tools are extra text the model reads on every step and extra ways to go wrong, so the ones the spec does not need are switched off where the library allows it; if it does not, we fall back to LangChain `create_agent` (the layer under Deep Agents, same tools and checkpointer) and record it in the spec.
+- **D2. The tool wrapper is ours.** Each phase 4 function becomes a LangChain tool with its clients bound (`driver`, `oa`, `openai_client`, `settings`), the docstring as description and only the LLM's arguments in the schema. A `ToolInputError` is returned to the LLM as the tool's text answer (it can retry); any other exception is not caught (it is a bug or a service down, and must reach the API).
+- **D3. The final answer is structured.** The agent ends with `{answer, sources: [{chunk_id, quote}]}` (structured output). `doc_id` is filled by our code from the tool results, not by the LLM.
+- **D4. Sources are checked, not trusted.** A source is kept only if its `quote` is written word for word in a tool result of this turn that carries the same `chunk_id` (search text, clause quote). The tools that return no text (`filter_contracts`, `get_graph_context`) prove a fact with a `chunk_id` but no quote; for those the agent is told to fetch the passage (`search_chunks` with `doc_id`, or `get_contract_details`) before citing. An answer with no valid source says so, as spec 6.2 requires.
+- **D5. Memory is LangGraph's checkpointer.** `PostgresSaver` on the Compose Postgres, keyed by `thread_id`; the API creates a `thread_id` (UUID) when none is sent. The agent never calls memory as a tool (spec 5.4).
+- **D6. LangSmith is switched on by environment variables only** (`LANGSMITH_TRACING=true`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT`); no tracing code. Needs a free LangSmith account (Task 9); without the key everything else works.
+
+---
+
+### Task 1: Dependencies and a look inside Deep Agents
+
+**Files:**
+- Modify: `pyproject.toml`, `uv.lock`, `.env.example`, `src/contract_graphrag/config.py`
+- Create: `scripts/show_agent_tools.py` (prints what the LLM receives; kept as a learning aid)
+
+- [ ] **Step 1:** Ask for the yes; `uv add deepagents langchain-openai langgraph-checkpoint-postgres "psycopg[binary]" fastapi uvicorn langsmith`.
+- [ ] **Step 2:** Settings: `agent_recursion_limit=12`, `agent_timeout_s=60`, `langsmith_*` optional; `.env.example` updated. Unit test for the defaults.
+- [ ] **Step 3:** Script: build `create_deep_agent` with no tools of ours and print the system prompt and the tool definitions it would send (no LLM call).
+- [ ] **Review:** show the list; decide D1 with the user (keep, switch off, or `create_agent`).
+- [ ] **Step 4: Commit** `build: agent dependencies and settings`
+
+### Task 2: The four tools as LangChain tools
+
+**Files:**
+- Create: `src/contract_graphrag/agent/__init__.py`, `src/contract_graphrag/agent/tools.py`
+- Test: `tests/unit/test_agent_tools.py`
+
+**Interfaces:**
+- Produces: `build_tools(driver, oa, openai_client, settings) -> list[BaseTool]`.
+
+- [ ] **Step 1: Failing tests:** the schema of each tool has only the LLM's arguments (no `driver`); the description is the phase 4 docstring; a `ToolInputError` comes back as text; the result is the JSON of the Pydantic model.
+- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS; full suite green.
+- [ ] **Review:** print one tool's JSON Schema, side by side with the function signature.
+- [ ] **Step 5: Commit** `feat(agent): the four tools for the agent`
+
+### Task 3: System prompt
+
+**Files:**
+- Create: `src/contract_graphrag/agent/prompt.py`
+- Test: `tests/unit/test_agent_prompt.py`
+
+- [ ] **Step 1:** Short prompt: what the corpus is, the four paths of spec 5.2, cite only what a tool returned, fetch the passage before quoting (D4), say so when nothing is found. Tests: length cap, every tool named, the citing rule present.
+- [ ] **Review:** read the prompt line by line.
+- [ ] **Step 2: Commit** `feat(agent): system prompt`
+
+### Task 4: The agent loop with a structured answer
+
+**Files:**
+- Create: `src/contract_graphrag/agent/agent.py`
+- Test: `tests/unit/test_agent_loop.py` (fake chat model), `tests/integration/test_agent.py`
+
+**Interfaces:**
+- Produces: `build_agent(tools, settings, checkpointer=None)`; `ask(agent, question, thread_id) -> AgentAnswer` with `answer`, `sources` (unchecked), `tool_calls` (names in order), `tool_results`.
+
+- [ ] **Step 1: Failing unit test:** a fake model scripted to call `filter_contracts` and then answer; assert the tool ran, the path is recorded and the answer is parsed.
+- [ ] **Step 2:** Implement; unit tests PASS.
+- [ ] **Step 3:** Integration (paid, about US$ 0.02, said before running): "How many contracts bind Excite to an anti-assignment clause?" on the real graph; path is `filter_contracts → answer`.
+- [ ] **Review:** walk through the messages of the real run: the LLM's tool call, our tool's JSON, the final answer.
+- [ ] **Step 4: Commit** `feat(agent): agent loop with a structured answer`
+
+### Task 5: Source check
+
+**Files:**
+- Create: `src/contract_graphrag/agent/sources.py`
+- Test: `tests/unit/test_agent_sources.py`
+
+**Interfaces:**
+- Produces: `check_sources(sources, tool_results) -> tuple[list[Source], list[str]]` (kept with `doc_id` filled; dropped with the reason).
+
+- [ ] **Step 1: Failing tests:** a real quote kept with its `doc_id`; a paraphrase dropped; a quote from another chunk dropped; spacing and line breaks ignored (as phase 2).
+- [ ] **Step 2:** Implement (reuse the phase 2 text normalization); PASS.
+- [ ] **Review:** Review Focus 1 and 2 on examples.
+- [ ] **Step 3: Commit** `feat(agent): every source is checked against the tool results`
+
+### Task 6: Conversation memory in Postgres
+
+**Files:**
+- Modify: `src/contract_graphrag/agent/agent.py`
+- Test: `tests/integration/test_agent_memory.py`
+
+- [ ] **Step 1:** `PostgresSaver` from `POSTGRES_URL`, tables created once (`setup()`).
+- [ ] **Step 2:** Integration test (paid, about US$ 0.04): two questions in one `thread_id`, the second only makes sense with the first; then the second alone in a new `thread_id`.
+- [ ] **Review:** open the checkpoint tables in Postgres and show what is saved per step.
+- [ ] **Step 3: Commit** `feat(agent): conversation memory in Postgres`
+
+### Task 7: Step and time limits
+
+- [ ] **Step 1: Failing unit test:** a fake model that never stops → `AgentLimitError` after 12 steps; a slow tool → `AgentLimitError` after the timeout (set low in the test).
+- [ ] **Step 2:** `recursion_limit` from settings; the timeout around the call.
+- [ ] **Review:** Review Focus 5.
+- [ ] **Step 3: Commit** `feat(agent): step and time limits`
+
+### Task 8: The API
+
+**Files:**
+- Create: `src/contract_graphrag/api/__init__.py`, `src/contract_graphrag/api/app.py`
+- Test: `tests/unit/test_api.py` (FastAPI `TestClient`, fake agent and fake health checks)
+
+- [ ] **Step 1: Failing tests:** `POST /ask` 200 shape (spec 6.2), new `thread_id` when absent; `422` on empty question; `504` on `AgentLimitError`; `503` when a service is down; `500` with no detail on any other error; `GET /health` 200 / 503 per service.
+- [ ] **Step 2:** Implement: clients and agent created once at startup (lifespan); `/ask` runs the agent, checks the sources, answers.
+- [ ] **Step 3:** Run it: `uv run uvicorn contract_graphrag.api.app:app` and one `curl`.
+- [ ] **Review:** Swagger at `/docs`; Review Focus 6 by stopping Neo4j.
+- [ ] **Step 4: Commit** `feat(api): POST /ask and GET /health`
+
+### Task 9: LangSmith traces
+
+- [ ] **Step 1:** The user creates a free LangSmith account and puts the key in `.env` (Claude never sees the value).
+- [ ] **Step 2:** One question; open the trace and check that the tool path is visible.
+- [ ] **Review:** read a trace together.
+- [ ] **Step 3: Commit** (docs only if anything changed) `docs: LangSmith tracing`
+
+### Task 10: Done-when run
+
+**Files:**
+- Create: `scripts/ask_examples.sh` (the `curl` calls) and `docs/evaluation/phase-5-answers.md`
+
+- [ ] **Step 1:** The four questions of spec 5.2 plus Review Focus 1, 3 and 4, through `curl` (paid, about US$ 0.15 in all). Report: question, tool path, answer, sources, kept/dropped sources, time, trace link.
+- [ ] **Review:** read the answers; anything wrong becomes a finding with a test.
+- [ ] **Step 2: Commit** `docs: phase 5 answers on the example questions`
+
+### Task 11: Review, README, PR
+
+- [ ] Full test suite; reviewer subagent with only the branch and the goal; findings to the user.
+- [ ] README: phase 5 status and "How phase 5 works" with one figure (question → agent loop → tools → checked sources → answer).
+- [ ] PR text in English; the user merges.
