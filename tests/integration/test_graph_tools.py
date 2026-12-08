@@ -5,7 +5,7 @@ import uuid
 
 import pytest
 
-from contract_graphrag.tools.graph_tools import get_contract_details
+from contract_graphrag.tools.graph_tools import filter_contracts, get_contract_details
 from contract_graphrag.tools.inputs import ToolInputError
 
 pytestmark = pytest.mark.integration
@@ -57,3 +57,55 @@ def test_contract_details_unknown_contract(driver, tool_graph):
 def test_contract_details_bad_doc_id_never_reaches_neo4j(driver):
     with pytest.raises(ToolInputError, match="doc_id"):
         get_contract_details("x' OR 1=1", driver=driver)
+
+
+# --- filter_contracts -------------------------------------------------------
+# Every call names a test party or law: without one, the real 30 contracts
+# in the same Neo4j would be counted too.
+
+
+def test_filter_by_party_written_loosely(driver, tool_graph):
+    result = filter_contracts(party=tool_graph.name("excite"), driver=driver)
+    assert result.count == 2
+    assert {c.doc_id for c in result.contracts} == {tool_graph.vitamin_id, tool_graph.second_id}
+
+
+def test_filter_side_binds_vs_benefits(driver, tool_graph):
+    excite = tool_graph.name("Excite")
+    binds = filter_contracts(party=excite, clause_category="Anti-Assignment", side="BINDS", driver=driver)
+    benefits = filter_contracts(party=excite, clause_category="Anti-Assignment", side="BENEFITS", driver=driver)
+    # Vitamin Shoppe binds both parties; the second contract binds only Acme.
+    assert binds.count == 1 and binds.contracts[0].doc_id == tool_graph.vitamin_id
+    assert benefits.count == 2
+
+
+def test_filter_item_cites_the_matching_clause(driver, tool_graph):
+    result = filter_contracts(party=tool_graph.name("Acme Search"), clause_category="non compete",
+                              side="binds", driver=driver)
+    [item] = result.contracts
+    assert item.clause_chunk_ids == [tool_graph.name("c2000000-0000-4000-8000-000000000003")]
+    assert item.counterparties == [tool_graph.name("Excite, Inc.")]
+    assert item.jurisdiction == tool_graph.name("New York")
+
+
+def test_filter_by_jurisdiction(driver, tool_graph):
+    result = filter_contracts(jurisdiction=tool_graph.name("New York"), driver=driver)
+    assert [c.doc_id for c in result.contracts] == [tool_graph.second_id]
+
+
+def test_filter_dates_skip_unknown_expiration(driver, tool_graph):
+    excite = tool_graph.name("Excite")
+    # Only the second contract has an expiration date (2001-02-28).
+    assert filter_contracts(party=excite, expires_before="2002-01-01", driver=driver).count == 1
+    assert filter_contracts(party=excite, expires_after="2001-12-31", driver=driver).count == 0
+
+
+def test_filter_limit_cuts_the_list_not_the_count(driver, tool_graph):
+    result = filter_contracts(party=tool_graph.name("Excite"), limit=1, driver=driver)
+    assert result.count == 2
+    assert len(result.contracts) == 1
+
+
+def test_filter_bad_category_lists_the_valid_ones(driver, tool_graph):
+    with pytest.raises(ToolInputError, match="Valid values"):
+        filter_contracts(party=tool_graph.name("Excite"), clause_category="nda", driver=driver)

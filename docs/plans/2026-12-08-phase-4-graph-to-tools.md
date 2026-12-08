@@ -83,9 +83,9 @@
 
 ### Task 4: `filter_contracts(...)`
 
-- [ ] **Step 1: Failing tests:** `party="excite"` → count 2; `party="Excite", clause_category="Anti-Assignment", side="BINDS"` → count per fixture; `jurisdiction="NY"` → the second contract; `expires_before` skips the null date; `limit=1` with 2 matches → count 2, one item; each item carries the `chunk_id` of the matching clause.
-- [ ] **Step 2: Run** → FAIL. **Step 3: Implement** (one query; filters that are `None` are switched off inside the Cypher with `$x IS NULL OR ...`). **Step 4: Run** → PASS.
-- [ ] **Review:** the Cypher, and why `count` and the list come from the same query.
+- [x] **Step 1: Failing tests:** `party="excite"` → count 2; `party="Excite", clause_category="Anti-Assignment", side="BINDS"` → count per fixture; `jurisdiction="NY"` → the second contract; `expires_before` skips the null date; `limit=1` with 2 matches → count 2, one item; each item carries the `chunk_id` of the matching clause.
+- [x] **Step 2: Run** → FAIL. **Step 3: Implement** (one query; filters that are `None` are switched off inside the Cypher with `$x IS NULL OR ...`). **Step 4: Run** → PASS.
+- [x] **Review:** the Cypher, and why `count` and the list come from the same query. Done: 7 tests. Changed at Task 4: items carry `counterparties` (a list: a contract can have more than two parties) and `clause_chunk_ids` (a list: one contract can hold several matching clauses) instead of one counterparty and one `chunk_id`. Real graph: Excite is bound by an anti-assignment clause in 4 contracts (893 characters).
 - [ ] **Step 5: Commit** `feat(tools): filter_contracts`
 
 ### Task 5: `get_graph_context(chunk_ids, hops=2)`
