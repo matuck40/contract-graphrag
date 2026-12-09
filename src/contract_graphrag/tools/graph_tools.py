@@ -147,6 +147,23 @@ class ContractMatch(BaseModel):
 class FilterResult(BaseModel):
     count: int  # every matching contract, also those beyond `limit`
     contracts: list[ContractMatch]  # the first `limit` ones, by title
+    # Why nothing matched, when a known party was given: its contracts, so an
+    # empty answer is not read as "this contract does not exist".
+    hint: str | None = None
+
+
+_PARTY_CONTRACTS = """
+MATCH (:Party {name: $party})-[:PARTY_TO]->(c:Contract)
+RETURN c.doc_id AS doc_id, c.title AS title ORDER BY c.title, c.doc_id
+"""
+
+
+def _empty_hint(driver: Driver, party: str) -> str:
+    """What to do when a filter on a known party matched nothing."""
+    found = driver.execute_query(_PARTY_CONTRACTS, party=party).records
+    listed = "; ".join(f"{r['title']} (doc_id {r['doc_id']})" for r in found[:10])
+    return (f"{party} is a party to {len(found)} contract(s), but none matches the other filters: {listed}. "
+            "To read what one says, use search_chunks with its doc_id, or get_contract_details.")
 
 
 # A clause "matches" when it has the category (if given) and binds or
@@ -235,7 +252,8 @@ def filter_contracts(
 
     Returns count and, per contract, doc_id, title, the other parties, the law,
     the chunk_ids where the match is found and quotes to cite (the matching
-    clauses, or the sentences naming the party or the law).
+    clauses, or the sentences naming the party or the law). If nothing
+    matches a known party, hint lists its contracts.
     """
     # Check every value first; names become the exact spelling of the graph.
     if party is not None:
@@ -266,7 +284,8 @@ def filter_contracts(
         del item["header"]
         quotes = [{**q, "text": short_quote(q["text"])} for q in item.pop("quotes")]
         contracts.append({**item, "chunk_ids": list(dict.fromkeys(sources)), "quotes": quotes})
-    return FilterResult(count=row["count"], contracts=contracts)
+    hint = _empty_hint(driver, party) if row["count"] == 0 and party is not None else None
+    return FilterResult(count=row["count"], contracts=contracts, hint=hint)
 
 
 # --- get_graph_context ------------------------------------------------------

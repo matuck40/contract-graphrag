@@ -198,3 +198,16 @@ def test_context_does_not_spread_through_the_law(driver, tool_graph):
     text = "\n".join(context.statements)
     assert "OTHER_CALIFORNIA_CONTRACT" not in text
     assert "-PARTY_TO" in text  # the contract's own parties are there
+
+
+def test_an_empty_filter_on_a_known_party_says_why_and_names_its_contracts(driver, tool_graph):
+    # Task 11: "the Vitamin Shoppe agreement" filtered with a guessed clause
+    # type gave count 0, and the agent concluded the contract did not exist.
+    result = filter_contracts(party=tool_graph.name("Acme Search"), clause_category="Exclusivity", driver=driver)
+    assert result.count == 0
+    assert "Acme Search Corp." in result.hint and tool_graph.second_id in result.hint
+    assert "search_chunks" in result.hint
+
+
+def test_no_hint_when_something_matches(driver, tool_graph):
+    assert filter_contracts(party=tool_graph.name("Acme Search"), driver=driver).hint is None
