@@ -8,13 +8,20 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "deepagents>=0.7.46",
+    "fastapi>=0.165.2",
     "httpx>=0.29.0",
+    "langchain-openai>=1.8.8",
+    "langgraph-checkpoint-postgres>=3.2.1",
+    "langsmith>=0.16.10",
     "liteparse>=2.21.5",
     "neo4j>=6.4.1",
     "openai>=3.62.2",
+    "psycopg[binary]>=3.3.10",
     "pyarrow>=26.0.1",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
+    "uvicorn>=0.56.0",
 ]
 
 [project.scripts]

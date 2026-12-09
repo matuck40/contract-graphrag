@@ -47,10 +47,10 @@
 - Modify: `pyproject.toml`, `uv.lock`, `.env.example`, `src/contract_graphrag/config.py`
 - Create: `scripts/show_agent_tools.py` (prints what the LLM receives; kept as a learning aid)
 
-- [ ] **Step 1:** Ask for the yes; `uv add deepagents langchain-openai langgraph-checkpoint-postgres "psycopg[binary]" fastapi uvicorn langsmith`.
-- [ ] **Step 2:** Settings: `agent_recursion_limit=12`, `agent_timeout_s=60`, `langsmith_*` optional; `.env.example` updated. Unit test for the defaults.
-- [ ] **Step 3:** Script: build `create_deep_agent` with no tools of ours and print the system prompt and the tool definitions it would send (no LLM call).
-- [ ] **Review:** show the list; decide D1 with the user (keep, switch off, or `create_agent`).
+- [x] **Step 1:** Ask for the yes; `uv add deepagents langchain-openai langgraph-checkpoint-postgres "psycopg[binary]" fastapi uvicorn langsmith`.
+- [x] **Step 2:** Settings: `agent_recursion_limit=12`, `agent_timeout_s=60`, `langsmith_*` optional; `.env.example` updated. Unit test for the defaults.
+- [x] **Step 3:** Script: build `create_deep_agent` with no tools of ours and print the system prompt and the tool definitions it would send (no LLM call).
+- [x] **Review:** show the list; decide D1 with the user (keep, switch off, or `create_agent`). Found: with no tools of ours, `create_deep_agent` sends 8 tools of its own (`ls`, `read_file`, `write_file`, `edit_file`, `delete`, `glob`, `grep`, `task`), about 10,400 characters (~2,600 tokens) on every step; it adds nothing to our system prompt. Decided: Deep Agents stays (it is part of the agreed stack); the 8 tools are hidden with `HarnessProfile(excluded_tools=...)` registered for `openai:<LLM_MODEL>` (`excluded_middleware` refuses `FilesystemMiddleware` and `SubAgentMiddleware`: they are required scaffolding). The profile API is marked beta.
 - [ ] **Step 4: Commit** `build: agent dependencies and settings`
 
 ### Task 2: The four tools as LangChain tools
