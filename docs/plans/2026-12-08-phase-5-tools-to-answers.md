@@ -113,9 +113,9 @@
 - Modify: `src/contract_graphrag/agent/agent.py`
 - Test: `tests/integration/test_agent_memory.py`
 
-- [ ] **Step 1:** `PostgresSaver` from `POSTGRES_URL`, tables created once (`setup()`).
-- [ ] **Step 2:** Integration test (paid, about US$ 0.04): two questions in one `thread_id`, the second only makes sense with the first; then the second alone in a new `thread_id`.
-- [ ] **Review:** open the checkpoint tables in Postgres and show what is saved per step.
+- [x] **Step 1:** `PostgresSaver` from `POSTGRES_URL`, tables created once (`setup()`).
+- [x] **Step 2:** Integration test (paid, about US$ 0.04): two questions in one `thread_id`, the second only makes sense with the first; then the second alone in a new `thread_id`. Changed: the tests run on the real Postgres with the scripted LLM (no cost), and add a restart (a new connection still finds the conversation); the real LLM's follow-up is Review Focus 4 at Task 10. `tests/fake_llm.py` moved up to `tests/` (`pythonpath`) so unit and integration tests share it.
+- [x] **Review:** open the checkpoint tables in Postgres and show what is saved per step. Found: (1) the Postgres volume, created in phase 1, kept an older password: `POSTGRES_PASSWORD` only applies when the volume is first created, so the user reset it with `ALTER USER`. (2) The checkpoint saves our `FinalAnswer`; LangGraph warned it will refuse to load unlisted classes in a future version, so `open_checkpointer` lists `FinalAnswer` and `Source` (`allowed_msgpack_modules`), with a test. Two questions saved 12 checkpoints (as counted in the step-by-step run).
 - [ ] **Step 3: Commit** `feat(agent): conversation memory in Postgres`
 
 ### Task 7: Step and time limits

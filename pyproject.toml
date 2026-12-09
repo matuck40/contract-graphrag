@@ -38,6 +38,8 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# tests/ holds helpers shared by unit and integration tests (fake_llm.py).
+pythonpath = ["tests"]
 # Plain `pytest` runs only the fast offline tests; run the others with
 # `pytest -m integration` (the -m given on the command line takes over).
 addopts = "-m 'not integration'"
