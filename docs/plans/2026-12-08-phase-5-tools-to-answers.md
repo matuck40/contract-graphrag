@@ -87,10 +87,10 @@
 **Interfaces:**
 - Produces: `build_agent(tools, settings, checkpointer=None)`; `ask(agent, question, thread_id) -> AgentAnswer` with `answer`, `sources` (unchecked), `tool_calls` (names in order), `tool_results`.
 
-- [ ] **Step 1: Failing unit test:** a fake model scripted to call `filter_contracts` and then answer; assert the tool ran, the path is recorded and the answer is parsed.
-- [ ] **Step 2:** Implement; unit tests PASS.
-- [ ] **Step 3:** Integration (paid, about US$ 0.02, said before running): "How many contracts bind Excite to an anti-assignment clause?" on the real graph; path is `filter_contracts → answer`.
-- [ ] **Review:** walk through the messages of the real run: the LLM's tool call, our tool's JSON, the final answer.
+- [x] **Step 1: Failing unit test:** a fake model scripted to call `filter_contracts` and then answer; assert the tool ran, the path is recorded and the answer is parsed.
+- [x] **Step 2:** Implement; unit tests PASS.
+- [x] **Step 3:** Integration (paid, about US$ 0.02, said before running): "How many contracts bind Excite to an anti-assignment clause?" on the real graph; path is `filter_contracts → answer`.
+- [x] **Review:** walk through the messages of the real run: the LLM's tool call, our tool's JSON, the final answer. Found on the first real run: the path was right (`filter_contracts`, count 4) but all four sources carried the same invented quote ("Excite may not assign this Agreement..."): `filter_contracts` returned chunk_ids and no text, and the LLM filled the `quote` field from its own knowledge instead of fetching the passage as the prompt says. The real clauses read "Neither party may assign this Agreement...". User chose to fix the cause: `filter_contracts` now returns `quotes` (each matching clause's text from the graph, cut at a word to 300 characters, still verbatim); spec 5 and the prompt updated. Edges (party, law) hold no text, so those matches still need a fetch; Task 5 drops any quote not in a tool result. Second real run: the four quotes are the real clause text, but one copy came back with a word added ("no such consent will not be required" for "will be required"), which flips its meaning: Task 5 is needed even with the text at hand. The LLM also quoted the full 300 characters despite "one sentence or less"; to watch at Task 10.
 - [ ] **Step 4: Commit** `feat(agent): agent loop with a structured answer`
 
 ### Task 5: Source check
