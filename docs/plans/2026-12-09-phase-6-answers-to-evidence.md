@@ -87,12 +87,12 @@ At most two full runs. Each run is announced with its cost before it starts. The
 **Files:**
 - Create: `src/contract_graphrag/evaluation/golden.py`, `tests/unit/test_golden.py`, `docs/evaluation/golden-set.jsonl` (committed, frozen after the Review)
 
-- [ ] **Step 1:** Write the tests for one question builder per type, on CUAD rows written in the test. They cover:
+- [x] **Step 1:** Write the tests for one question builder per type, on CUAD rows written in the test. They cover:
   - the answer;
   - the question text naming the contract without ambiguity (the two Excite sponsorships);
   - a missing CUAD answer, which makes no question.
-- [ ] **Step 2:** Build the questions and the selection with a fixed seed. Write the JSONL with `id`, `group`, `type`, `question`, `answer`, `answer_kind` (`text`, `count`, `list`, `yes_no`) and the contract `doc_id`s behind the answer.
-- [ ] **Review:** the user reads a sample. I check 10 answers by hand against the contract text. Wrong or ambiguous questions are dropped, with the reason written here. Then the set is frozen.
+- [x] **Step 2:** Build the questions and the selection with a fixed seed. Write the JSONL with `id`, `group`, `type`, `question`, `answer`, `answer_kind` (`text`, `count`, `list`, `yes_no`) and the contract `doc_id`s behind the answer.
+- [x] **Review:** the user read a sample; I checked 10 answers by hand against the contract text. Found on the first generated set and fixed, each with a test: a wrong possessive ("Services's"); counts were mostly 0, so zero and non-zero now alternate like yes/no; a list of about 15 parties is luck to match exactly, so `parties_with_clause` keeps lists of at most 8; lists of contracts get their own answer kind (`contracts`), judged by the subagents, because the agent cites document titles, not our names. Hand check: 9 of 10 right (Pennsylvania law in the first Federated amendment and the power of attorney; VerticalNet-Converge ends March 31, 2003; CyberShop is New York law, dated March 31, 1998; Anti-Assignment in LeadersOnline; Minimum Commitment in Bellring amendment 1; no insurance clause in the four Federated documents; one Cardlytics affiliate licence; New York 2 and Pennsylvania 8 contracts). Dropped (in `EXCLUDED`): the Baidu-Leju expiration, which CUAD computed from an expected launch date. Its replacement, the NetGrocer expiration, ends "the later of December 15, 1999 or" the delivery of the guaranteed impressions: kept, with CUAD's date as the answer. The set is frozen: 40 questions, 20 per group, from 1,500 candidates.
 - [ ] **Step 3: Commit** `feat(eval): golden set from the CUAD annotations`
 
 ### Task 2: The plain RAG baseline
