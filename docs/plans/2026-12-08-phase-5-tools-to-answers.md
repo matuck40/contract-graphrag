@@ -102,9 +102,9 @@
 **Interfaces:**
 - Produces: `check_sources(sources, tool_results) -> tuple[list[Source], list[str]]` (kept with `doc_id` filled; dropped with the reason).
 
-- [ ] **Step 1: Failing tests:** a real quote kept with its `doc_id`; a paraphrase dropped; a quote from another chunk dropped; spacing and line breaks ignored (as phase 2).
-- [ ] **Step 2:** Implement (reuse the phase 2 text normalization); PASS.
-- [ ] **Review:** Review Focus 1 and 2 on examples.
+- [x] **Step 1: Failing tests:** a real quote kept with its `doc_id`; a paraphrase dropped; a quote from another chunk dropped; spacing and line breaks ignored (as phase 2).
+- [x] **Step 2:** Implement (reuse the phase 2 text normalization); PASS.
+- [x] **Review:** Review Focus 1 and 2 on examples. Done: 9 tests; on the sources of the real Task 4 runs, against the real filter_contracts answer, the three true quotes are kept with their doc_id and both the "will not be required" copy and the invented "Excite may not assign" are dropped. Passages are found by shape (any JSON object with `chunk_id` and `text`), so search chunks, contract clauses and filter quotes all count.
 - [ ] **Step 3: Commit** `feat(agent): every source is checked against the tool results`
 
 ### Task 6: Conversation memory in Postgres
