@@ -101,3 +101,55 @@ def test_a_limited_run_follows_the_golden_order_and_alternates_groups():
     shuffled = [SimpleNamespace(metadata={"id": i, "group": group[i[0]]}) for i in reversed(order)]
     assert [e.metadata["id"] for e in pick(shuffled, order, 3)] == ["s:law", "c:count", "s:date"]
     assert [e.metadata["id"] for e in pick(shuffled, order, None)] == order
+
+
+def _row(run_id, group, python_score, answer="x", sources=1, error=None, id_="q"):
+    return {"run_id": run_id, "example": {"id": id_, "group": group, "question": "Q?", "answer": "A"},
+            "outputs": {"answer": answer, "sources": [{"chunk_id": f"c{i}"} for i in range(sources)],
+                        "dropped": 0, "tool_calls": [], "error": error},
+            "python": {"score": python_score, "comment": "py"}}
+
+
+def test_final_scores_take_python_first_then_the_judges():
+    from contract_graphrag.evaluation.experiment import final_scores
+
+    rows = [_row("r1", "single", 1), _row("r2", "single", None), _row("r3", "cross", 0, sources=0),
+            _row("r4", "cross", 0, answer=None, sources=0, error="AgentLimitError: 60 s")]
+    verdicts = [{"run_id": "r1", "correct": None, "reason": "", "sources": [{"supported": True}]},
+                {"run_id": "r2", "correct": False, "reason": "lists one", "sources": [{"supported": False}]}]
+    scored = {s["run_id"]: s for s in final_scores(rows, verdicts)}
+    assert scored["r1"]["correct"] is True and scored["r1"]["support"] == 1.0
+    assert scored["r2"]["correct"] is False and scored["r2"]["reason"] == "lists one"
+    assert scored["r2"]["support"] == 0.0
+    assert scored["r3"]["support"] is None  # no sources: no support score
+    assert scored["r4"]["correct"] is False and scored["r4"]["error"]
+
+
+def test_summary_per_group():
+    from contract_graphrag.evaluation.experiment import summary
+
+    scored = [{"group": "single", "correct": True, "support": 1.0, "error": None},
+              {"group": "single", "correct": False, "support": 0.5, "error": None},
+              {"group": "cross", "correct": None, "support": None, "error": None},
+              {"group": "cross", "correct": False, "support": None, "error": "timeout"}]
+    table = summary(scored)
+    assert table["single"] == {"questions": 2, "correct": 1, "unjudged": 0, "errors": 0, "support": 0.75}
+    assert table["cross"] == {"questions": 2, "correct": 0, "unjudged": 1, "errors": 1, "support": None}
+    assert table["all"]["questions"] == 4 and table["all"]["correct"] == 1
+
+
+def test_report_has_the_table_and_every_wrong_answer_with_its_cause():
+    from contract_graphrag.evaluation.experiment import report_markdown
+
+    scored = [{"id": "q1", "group": "single", "question": "What law?", "golden": "New York",
+               "answer": "California.", "correct": False, "reason": "does not name New York",
+               "support": None, "error": None, "tool_calls": ["search_chunks"]},
+              {"id": "q2", "group": "cross", "question": "How many?", "golden": 2,
+               "answer": "2.", "correct": True, "reason": "counts 2",
+               "support": 1.0, "error": None, "tool_calls": ["filter_contracts"]}]
+    stats = {"tokens": 1000, "cost": 0.01, "p50": 2.5, "dropped": 1, "experiment": "rag-x"}
+    causes = {"rag": {"q1": {"cause": "retrieval", "note": "the law passage was not found"}}}
+    text = report_markdown("Run 1", {"rag": (scored, stats)}, causes)
+    assert "| Plain RAG | 0 of 1 | 1 of 1 | 1 of 2 |" in text
+    assert "retrieval" in text and "the law passage was not found" in text
+    assert "What law?" in text and "How many?" not in text  # only wrong answers are listed

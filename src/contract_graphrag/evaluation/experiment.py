@@ -112,3 +112,96 @@ def feedback_items(verdicts: list[dict]) -> list[dict]:
             items.append({"run_id": verdict["run_id"], "key": "source_support",
                           "score": share, "comment": comment})
     return items
+
+
+def final_scores(rows: list[dict], verdicts: list[dict]) -> list[dict]:
+    """One line per answer with its final verdict: Python's when it could
+    score, the subagents' otherwise; and the share of its sources the
+    subagents found supported (None without sources)."""
+    by_run = {v["run_id"]: v for v in verdicts}
+    scored = []
+    for row in rows:
+        verdict = by_run.get(row["run_id"], {})
+        python = row["python"]["score"]
+        if python is not None:
+            correct, reason = bool(python), row["python"]["comment"]
+        else:
+            correct, reason = verdict.get("correct"), verdict.get("reason", "not judged")
+        sources = verdict.get("sources") or []
+        scored.append({
+            "run_id": row["run_id"],
+            "id": row["example"]["id"],
+            "group": row["example"]["group"],
+            "question": row["example"]["question"],
+            "golden": row["example"]["answer"],
+            "answer": row["outputs"]["answer"],
+            "error": row["outputs"]["error"],
+            "tool_calls": row["outputs"]["tool_calls"],
+            "correct": correct,
+            "reason": reason,
+            "support": sum(s["supported"] for s in sources) / len(sources) if sources else None,
+        })
+    return scored
+
+
+def summary(scored: list[dict]) -> dict[str, dict]:
+    """Per group and in all: questions, correct, not judged, errors, and
+    the mean share of supported sources over the answers that have any."""
+    table = {}
+    for group in ("single", "cross", "all"):
+        lines = [s for s in scored if group == "all" or s["group"] == group]
+        supports = [s["support"] for s in lines if s["support"] is not None]
+        table[group] = {
+            "questions": len(lines),
+            "correct": sum(s["correct"] is True for s in lines),
+            "unjudged": sum(s["correct"] is None for s in lines),
+            "errors": sum(bool(s["error"]) for s in lines),
+            "support": sum(supports) / len(supports) if supports else None,
+        }
+    return table
+
+
+SYSTEM_NAMES = {"rag": "Plain RAG", "graphrag": "GraphRAG"}
+
+
+def _pct(value: float | None) -> str:
+    return "-" if value is None else f"{value:.0%}"
+
+
+def _flat(value) -> str:
+    """One line for a table cell or a list item."""
+    text = "; ".join(value) if isinstance(value, list) else str(value)
+    return " ".join(text.split()).replace("|", "/")
+
+
+def report_markdown(title: str, systems: dict[str, tuple[list[dict], dict]], causes: dict) -> str:
+    """The results of one run: the table per group and system, then every
+    wrong answer with its cause. `systems` maps "rag"/"graphrag" to its
+    scored lines (final_scores) and stats (tokens, cost, p50, dropped,
+    experiment); `causes` maps system -> question id -> {cause, note}."""
+    lines = [f"## {title}", "",
+             "| System | Single-passage | Cross-document | All | Sources supported | Sources dropped "
+             "| Errors | Tokens | Cost | Median latency |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
+    for system, (scored, stats) in systems.items():
+        table = summary(scored)
+        cells = [f"{table[g]['correct']} of {table[g]['questions']}" for g in ("single", "cross", "all")]
+        lines.append(
+            f"| {SYSTEM_NAMES[system]} | {' | '.join(cells)} | {_pct(table['all']['support'])} "
+            f"| {stats['dropped']} | {table['all']['errors']} | {stats['tokens']:,} "
+            f"| US$ {stats['cost']:.2f} | {stats['p50']:.1f} s |")
+    lines += ["", "Experiments in LangSmith (dataset `contract-graphrag-golden`): "
+              + ", ".join(f"`{stats['experiment']}`" for _, stats in systems.values()) + "."]
+    for system, (scored, _) in systems.items():
+        wrong = [s for s in scored if s["correct"] is not True]
+        lines += ["", f"### {SYSTEM_NAMES[system]}: {len(wrong)} wrong answers", ""]
+        for s in wrong:
+            cause = causes.get(system, {}).get(s["id"], {"cause": "not classified", "note": ""})
+            lines += [
+                f"- **{_flat(s['question'])}** ({s['group']})",
+                f"  - Expected: {_flat(s['golden'])}",
+                f"  - Answer: {_flat(s['answer'] if s['answer'] is not None else s['error'])}",
+                f"  - Scored: {_flat(s['reason'])}",
+                f"  - Cause: **{cause['cause']}**. {_flat(cause['note'])}",
+            ]
+    return "\n".join(lines) + "\n"

@@ -3,6 +3,8 @@
     uv run --env-file .env python scripts/evaluate.py --system graphrag [--limit 5]
     uv run --env-file .env python scripts/evaluate.py --system rag [--limit 5]
     uv run --env-file .env python scripts/evaluate.py --feedback <verdicts.json>
+    uv run --env-file .env python scripts/evaluate.py --report run1 --verdicts <file> \
+        --causes <file> --experiments <rag experiment> <graphrag experiment>
 
 A run uploads the golden set as a dataset (once), asks every question to the
 chosen agent (paid: about US$ 0.017 a question with gpt-5.4-mini), scores what
@@ -34,6 +36,8 @@ from contract_graphrag.evaluation.experiment import (
     experiment_prefix,
     pick,
     feedback_items,
+    final_scores,
+    report_markdown,
     run_question,
     subagent_items,
 )
@@ -42,6 +46,8 @@ from contract_graphrag.evaluation.scoring import answer_evaluator
 from contract_graphrag.openarch import OpenArchClient
 
 OUT_DIR = Path("data/interim/phase6")
+REPORT_PATH = Path("docs/evaluation/phase-6-results.md")
+RUN_TITLES = {"run1": "Run 1: before any fix", "run2": "Run 2: after the fixes"}
 
 
 def upload_dataset(client: Client, golden: list[dict]) -> None:
@@ -117,13 +123,42 @@ def add_feedback(path: Path) -> None:
     print(f"{len(items)} feedback items added")
 
 
+def write_report(run: str, verdicts_path: Path, causes_path: Path, experiments: list[str]) -> None:
+    """Write one run's section of the report, between its markers: the other
+    run's section is kept as it is."""
+    client = Client()
+    verdicts = json.loads(verdicts_path.read_text())
+    causes = json.loads(causes_path.read_text())
+    systems = {}
+    for name in experiments:
+        rows = json.loads((OUT_DIR / f"{name}.json").read_text())
+        project = client.read_project(project_name=name, include_stats=True)
+        stats = {"tokens": project.total_tokens, "cost": float(project.total_cost or 0),
+                 "p50": project.latency_p50.total_seconds(), "experiment": name,
+                 "dropped": sum(r["outputs"]["dropped"] for r in rows)}
+        systems[name.split("-")[0]] = (final_scores(rows, verdicts), stats)
+    section = report_markdown(RUN_TITLES[run], systems, causes)
+    start, end = f"<!-- {run}:start -->", f"<!-- {run}:end -->"
+    text = REPORT_PATH.read_text()
+    before, rest = text.split(start)
+    _, after = rest.split(end)
+    REPORT_PATH.write_text(f"{before}{start}\n{section}{end}{after}")
+    print(f"{REPORT_PATH}: {run} written")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--system", choices=["rag", "graphrag"])
     parser.add_argument("--limit", type=int)
     parser.add_argument("--feedback", type=Path)
+    parser.add_argument("--report", choices=list(RUN_TITLES))
+    parser.add_argument("--verdicts", type=Path)
+    parser.add_argument("--causes", type=Path)
+    parser.add_argument("--experiments", nargs=2)
     args = parser.parse_args()
-    if args.feedback:
+    if args.report:
+        write_report(args.report, args.verdicts, args.causes, args.experiments)
+    elif args.feedback:
         add_feedback(args.feedback)
     elif args.system:
         run(args.system, args.limit)
