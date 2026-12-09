@@ -10,6 +10,7 @@ it (plan, Review Focus 6), and the subagents must see only checked sources,
 the ones the user would see.
 """
 
+import random
 from collections.abc import Callable
 
 from openai import APIStatusError, APITimeoutError
@@ -99,6 +100,33 @@ def subagent_items(rows: list[dict]) -> list[dict]:
             "judge": "both" if needs_answer and needs_sources else "answer" if needs_answer else "sources",
         })
     return items
+
+
+JUDGE_SEED = 6  # the same split every time, so a judge step can be redone
+
+
+def judge_batches(items: list[dict], count: int) -> list[list[dict]]:
+    """The judges' items in `count` batches, one per subagent. Both systems'
+    items are shuffled together, so a judge cannot tell which system wrote
+    an answer from its place in the file."""
+    mixed = list(items)
+    random.Random(JUDGE_SEED).shuffle(mixed)
+    return [mixed[n::count] for n in range(count)]
+
+
+def merge_verdicts(items: list[dict], batches: list[list[dict]]) -> list[dict]:
+    """The judges' verdicts in one list, in the order of the items. Raises
+    ValueError if a verdict has no run_id or an item has no verdict: a
+    skipped item would silently keep Python's None."""
+    verdicts = [v for batch in batches for v in batch]
+    if any("run_id" not in v for v in verdicts):
+        raise ValueError("a verdict has no run_id: the judges must copy it from the item")
+    by_run = {v["run_id"]: v for v in verdicts}
+    missing = [i["run_id"] for i in items if i["run_id"] not in by_run]
+    extra = sorted(set(by_run) - {i["run_id"] for i in items})
+    if missing or extra:
+        raise ValueError(f"verdicts do not match the items: missing {missing}, extra {extra}")
+    return [by_run[i["run_id"]] for i in items]
 
 
 def feedback_items(verdicts: list[dict], sessions: dict[str, str]) -> list[dict]:

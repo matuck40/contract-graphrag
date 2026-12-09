@@ -11,6 +11,7 @@ You are judging the answers of a question-answering system about 30 commercial c
 A JSON file with one item per answer:
 
 - `example_id`: the golden-set question id.
+- `run_id`: the id of the run that wrote the answer. Copy it into your verdict as it is.
 - `question`: the question asked.
 - `golden_answer`: the correct answer, taken from the CUAD annotations. A list of contracts names each contract in words; the answer may name them by a document title such as `NETGROCERINC_07_31_1998-EX-10.15-SPONSORSHIP AGREEMENT`.
 - `golden_contracts`: the file names of the contracts behind the golden answer.
@@ -40,7 +41,7 @@ For each source, read its quote and decide whether it supports the part of the a
 Write one JSON object per item, in a JSON array, and nothing else:
 
 ```json
-{"example_id": "...", "correct": true, "reason": "one line",
+{"example_id": "...", "run_id": "...", "correct": true, "reason": "one line",
  "sources": [{"chunk_id": "...", "supported": true, "reason": "one line"}]}
 ```
 

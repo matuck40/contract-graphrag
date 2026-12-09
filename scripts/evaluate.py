@@ -2,6 +2,8 @@
 
     uv run --env-file .env python scripts/evaluate.py --system graphrag [--limit 5]
     uv run --env-file .env python scripts/evaluate.py --system rag [--limit 5]
+    uv run python scripts/evaluate.py --judge-batches <run> --experiments <graphrag> <rag>
+    uv run python scripts/evaluate.py --merge-verdicts <run>
     uv run --env-file .env python scripts/evaluate.py --feedback <verdicts.json> --experiments <rag> <graphrag>
     uv run --env-file .env python scripts/evaluate.py --report run1 --verdicts <file> \
         --causes <file> --experiments <rag experiment> <graphrag experiment>
@@ -37,6 +39,8 @@ from contract_graphrag.evaluation.experiment import (
     failed_answer,
     pick,
     feedback_items,
+    judge_batches,
+    merge_verdicts,
     final_scores,
     report_markdown,
     run_question,
@@ -157,11 +161,37 @@ def write_report(run: str, verdicts_path: Path, causes_path: Path, experiments: 
     print(f"{REPORT_PATH}: {run} written")
 
 
+JUDGES = 4  # subagents per run, each with one batch
+
+
+def write_judge_batches(run: str, experiments: list[str]) -> None:
+    """data/interim/phase6/<run>-judge-items-<n>.json: one file per judge,
+    both systems shuffled together (judge-instructions.md is their prompt)."""
+    items = [i for name in experiments for i in json.loads((OUT_DIR / f"{name}-for-judges.json").read_text())]
+    for n, batch in enumerate(judge_batches(items, JUDGES), 1):
+        (OUT_DIR / f"{run}-judge-items-{n}.json").write_text(json.dumps(batch, indent=2, ensure_ascii=False))
+    print(f"{len(items)} items in {JUDGES} batches: {run}-judge-items-1..{JUDGES}.json")
+
+
+def write_merged_verdicts(run: str) -> None:
+    """data/interim/phase6/<run>-verdicts.json from the judges' files, checked
+    to hold one verdict per item."""
+    items, batches = [], []
+    for n in range(1, JUDGES + 1):
+        items += json.loads((OUT_DIR / f"{run}-judge-items-{n}.json").read_text())
+        batches.append(json.loads((OUT_DIR / f"{run}-verdicts-{n}.json").read_text()))
+    verdicts = merge_verdicts(items, batches)
+    (OUT_DIR / f"{run}-verdicts.json").write_text(json.dumps(verdicts, indent=2, ensure_ascii=False))
+    print(f"{len(verdicts)} verdicts: {run}-verdicts.json")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--system", choices=["rag", "graphrag"])
     parser.add_argument("--limit", type=int)
     parser.add_argument("--feedback", type=Path)
+    parser.add_argument("--judge-batches", metavar="RUN")
+    parser.add_argument("--merge-verdicts", metavar="RUN")
     parser.add_argument("--report", choices=list(RUN_TITLES))
     parser.add_argument("--verdicts", type=Path)
     parser.add_argument("--causes", type=Path)
@@ -169,6 +199,12 @@ def main() -> None:
     args = parser.parse_args()
     if args.report:
         write_report(args.report, args.verdicts, args.causes, args.experiments)
+    elif args.judge_batches:
+        if not args.experiments:
+            parser.error("--judge-batches needs --experiments <graphrag> <rag>")
+        write_judge_batches(args.judge_batches, args.experiments)
+    elif args.merge_verdicts:
+        write_merged_verdicts(args.merge_verdicts)
     elif args.feedback:
         if not args.experiments:
             parser.error("--feedback needs --experiments <rag> <graphrag>")

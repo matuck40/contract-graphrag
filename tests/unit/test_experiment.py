@@ -14,6 +14,8 @@ from contract_graphrag.evaluation.experiment import (
     experiment_prefix,
     failed_answer,
     feedback_items,
+    judge_batches,
+    merge_verdicts,
     run_question,
     subagent_items,
 )
@@ -182,3 +184,34 @@ def test_report_has_the_table_and_every_wrong_answer_with_its_cause():
     assert "| Plain RAG | 0 of 1 | 1 of 1 | 1 of 2 |" in text
     assert "retrieval" in text and "the law passage was not found" in text
     assert "What law?" in text and "How many?" not in text  # only wrong answers are listed
+
+
+# --- Review finding 6: the judge step from code -------------------------------
+
+
+def _items(*run_ids):
+    return [{"example_id": f"e-{r}", "run_id": r} for r in run_ids]
+
+
+def test_judge_batches_mix_both_systems_and_lose_nothing():
+    items = _items("rag1", "rag2", "rag3") + _items("gr1", "gr2", "gr3")
+    batches = judge_batches(items, 4)
+    assert len(batches) == 4
+    assert sorted(i["run_id"] for b in batches for i in b) == sorted(i["run_id"] for i in items)
+    assert batches == judge_batches(items, 4)  # the same split every time (fixed seed)
+    assert [i["run_id"] for i in batches[0]] != ["rag1", "rag2"]  # shuffled, not in file order
+
+
+def test_merge_verdicts_needs_one_verdict_per_item():
+    items = _items("r1", "r2")
+    good = [[{"run_id": "r1", "correct": True}], [{"run_id": "r2", "correct": None}]]
+    assert [v["run_id"] for v in merge_verdicts(items, good)] == ["r1", "r2"]
+    with pytest.raises(ValueError, match="r2"):
+        merge_verdicts(items, [[{"run_id": "r1", "correct": True}]])  # a judge skipped one
+    with pytest.raises(ValueError, match="run_id"):
+        merge_verdicts(items, [[{"example_id": "e-r1"}], [{"run_id": "r2"}]])  # no run_id
+
+
+def test_judge_instructions_ask_for_the_run_id():
+    text = open("docs/evaluation/judge-instructions.md").read()
+    assert '"run_id"' in text
