@@ -123,7 +123,7 @@ At most two full runs. Each run is announced with its cost before it starts. The
   - an answer Python cannot read goes to the subagents, and is not marked wrong;
   - source support is scored per source, and an answer with no source gets no score (not 100%).
 - [x] **Step 2:** The scorers in the `langsmith.evaluate` evaluator shape, and the subagent instructions. The subagents' verdicts are written as JSON with a fixed shape: `{example_id, correct, reason}`, and per source `{supported, reason}`.
-- [ ] **Review (done after the Task 4 dry run, which gives the first real answers):** run the subagents on about 15 of those answers that both of us have labeled. Report the agreement, and fix the instructions if it is low.
+- [x] **Review (done after the Task 4 dry run, which gives the first real answers):** the dry run gave 10 answers (5 per system), not 15. The subagent judged the 6 that Python could not score and 14 sources; its verdicts matched my labels, written before reading them, on all 6 answers. Its three close calls (a contract named vaguely but counted, a quote from a schedule, a quote naming Bank of America without saying it is a party) were judged reasonably. Found and fixed with a test: Python marked correct an answer that hedged between the golden date and another one; several dates now go to the subagents, as several numbers do.
 - [x] **Step 3: Commit** `feat(eval): scoring in Python and the subagent judge instructions`
 
 ### Task 4: The experiment runner and a dry run
@@ -131,10 +131,10 @@ At most two full runs. Each run is announced with its cost before it starts. The
 **Files:**
 - Create: `scripts/evaluate.py`; test `tests/unit/test_evaluate.py` for the pure parts
 
-- [ ] **Step 1:** Upload the golden set as a LangSmith dataset. The upload is idempotent: same name, same examples.
-- [ ] **Step 2:** `evaluate.py --system rag|graphrag [--limit N]` runs one experiment, named with the system, the model and the git commit. It records errors as wrong answers and saves the answers for the subagents. `evaluate.py --feedback <verdicts.json>` adds the subagents' verdicts to the experiment.
-- [ ] **Review (paid, about US$ 0.17):** a dry run on 5 questions for each system. Check the experiments in LangSmith (screenshots from the user).
-- [ ] **Step 3: Commit** `feat(eval): LangSmith experiments for both systems`
+- [x] **Step 1:** Upload the golden set as a LangSmith dataset. The upload is idempotent: same name, same examples.
+- [x] **Step 2:** `evaluate.py --system rag|graphrag [--limit N]` runs one experiment, named with the system, the model and the git commit. It records errors as wrong answers and saves the answers for the subagents. `evaluate.py --feedback <verdicts.json>` adds the subagents' verdicts to the experiment.
+- [x] **Review (paid, about US$ 0.17):** a dry run on 5 questions for each system; the user checked both experiments in LangSmith (dataset compare view: correct 0.60 for both, source_support 1.00 GraphRAG and 0.75 plain RAG; GraphRAG about half the latency and tokens). Fixed: a limited run sorted the examples by id and took three "agreement_date" questions out of five; it now follows the golden-set order (`pick`). `create_feedback` takes `run_id` by name. Seen, not fixed (no tuning before the honest run): GraphRAG answered two agreement dates from the graph without reading the text ("the Effective Date", "not stated"), where plain RAG found both. Pending before the PR: LangSmith warns that this API key called one deprecated endpoint (it stops working on February 15, 2027); find which call and whether a newer `langsmith` fixes it (a dependency change, asked first).
+- [x] **Step 3: Commit** `feat(eval): LangSmith experiments for both systems`
 
 ### Task 5: First full run and the results table
 

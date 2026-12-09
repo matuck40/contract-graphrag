@@ -1,0 +1,136 @@
+"""Phase 6: run one system on the golden set as a LangSmith experiment.
+
+    uv run --env-file .env python scripts/evaluate.py --system graphrag [--limit 5]
+    uv run --env-file .env python scripts/evaluate.py --system rag [--limit 5]
+    uv run --env-file .env python scripts/evaluate.py --feedback <verdicts.json>
+
+A run uploads the golden set as a dataset (once), asks every question to the
+chosen agent (paid: about US$ 0.017 a question with gpt-5.4-mini), scores what
+Python can (evaluation/scoring.py) and saves two files in data/interim/phase6/:
+the rows of the experiment, and the items for the subagent judges.
+--feedback adds the subagents' verdicts to the experiment's runs.
+
+The LangSmith key and project come from the environment (--env-file .env).
+"""
+
+import argparse
+import json
+import subprocess
+import sys
+import uuid
+from pathlib import Path
+
+from langsmith import Client
+from neo4j import GraphDatabase
+
+from contract_graphrag.agent.agent import ask, build_agent
+from contract_graphrag.agent.prompt import BASELINE_PROMPT, SYSTEM_PROMPT
+from contract_graphrag.agent.tools import build_baseline_tools, build_tools
+from contract_graphrag.api.app import embeddings_client
+from contract_graphrag.config import get_settings
+from contract_graphrag.evaluation.experiment import (
+    DATASET_NAME,
+    examples,
+    experiment_prefix,
+    pick,
+    feedback_items,
+    run_question,
+    subagent_items,
+)
+from contract_graphrag.evaluation.golden import OUT_PATH as GOLDEN_PATH
+from contract_graphrag.evaluation.scoring import answer_evaluator
+from contract_graphrag.openarch import OpenArchClient
+
+OUT_DIR = Path("data/interim/phase6")
+
+
+def upload_dataset(client: Client, golden: list[dict]) -> None:
+    """Create the dataset, or add the questions it lacks: running twice
+    never duplicates an example."""
+    if not client.has_dataset(dataset_name=DATASET_NAME):
+        client.create_dataset(DATASET_NAME, description="Phase 6 golden set, built from the CUAD annotations")
+    have = {e.metadata.get("id") for e in client.list_examples(dataset_name=DATASET_NAME)}
+    missing = [e for e in examples(golden) if e["metadata"]["id"] not in have]
+    if missing:
+        client.create_examples(dataset_name=DATASET_NAME, examples=missing)
+    print(f"dataset {DATASET_NAME}: {len(have) + len(missing)} examples ({len(missing)} added)")
+
+
+def commit() -> str:
+    return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+
+
+def run(system: str, limit: int | None) -> None:
+    settings = get_settings()
+    client = Client()
+    golden = [json.loads(line) for line in GOLDEN_PATH.read_text().splitlines()]
+    upload_dataset(client, golden)
+    every = list(client.list_examples(dataset_name=DATASET_NAME))
+    data = pick(every, [q["id"] for q in golden], limit)
+
+    with GraphDatabase.driver(settings.neo4j_uri,
+                              auth=(settings.neo4j_user, settings.neo4j_password.get_secret_value())) as driver:
+        deps = {"driver": driver, "oa": OpenArchClient.from_settings(settings), "settings": settings,
+                "openai_client": embeddings_client(settings)}
+        if system == "rag":
+            agent = build_agent(build_baseline_tools(deps), settings, system_prompt=BASELINE_PROMPT)
+        else:
+            agent = build_agent(build_tools(deps), settings, system_prompt=SYSTEM_PROMPT)
+
+        def target(inputs: dict) -> dict:
+            # A new thread per question: no question sees another's tool results.
+            return run_question(lambda q: ask(agent, q, str(uuid.uuid4()), settings), inputs["question"])
+
+        print(f"{system}: {len(data)} questions, about US$ {0.017 * len(data):.2f}")
+        results = client.evaluate(
+            target, data=data, evaluators=[answer_evaluator],
+            experiment_prefix=experiment_prefix(system, settings.llm_model, commit()),
+            metadata={"system": system, "model": settings.llm_model, "commit": commit()},
+            max_concurrency=2,
+        )
+        rows = []
+        for row in results:
+            example, evaluation = row["example"], row["evaluation_results"]["results"][0]
+            rows.append({
+                "run_id": str(row["run"].id),
+                "example": {"id": example.metadata["id"], "group": example.metadata["group"],
+                            "question": example.inputs["question"], **example.outputs},
+                "outputs": row["run"].outputs,
+                "python": {"score": evaluation.score, "comment": evaluation.comment},
+            })
+
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    name = results.experiment_name
+    (OUT_DIR / f"{name}.json").write_text(json.dumps(rows, indent=2, ensure_ascii=False))
+    items = subagent_items(rows)
+    (OUT_DIR / f"{name}-for-judges.json").write_text(json.dumps(items, indent=2, ensure_ascii=False))
+    scored = [r["python"]["score"] for r in rows if r["python"]["score"] is not None]
+    print(f"experiment {name}: {len(rows)} answers, Python scored {len(scored)} "
+          f"({sum(scored)} correct); {len(items)} items for the subagents")
+
+
+def add_feedback(path: Path) -> None:
+    client = Client()
+    items = feedback_items(json.loads(path.read_text()))
+    for item in items:
+        client.create_feedback(run_id=item["run_id"], key=item["key"], score=item["score"], comment=item["comment"])
+    print(f"{len(items)} feedback items added")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--system", choices=["rag", "graphrag"])
+    parser.add_argument("--limit", type=int)
+    parser.add_argument("--feedback", type=Path)
+    args = parser.parse_args()
+    if args.feedback:
+        add_feedback(args.feedback)
+    elif args.system:
+        run(args.system, args.limit)
+    else:
+        parser.print_help()
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()

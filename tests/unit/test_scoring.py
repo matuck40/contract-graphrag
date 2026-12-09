@@ -156,3 +156,12 @@ def test_every_golden_answer_written_plainly_is_scored_correct():
         }[kind]
         verdict = score_answer(question, text)
         assert verdict.correct is True, (question["id"], verdict.reason)
+
+
+def test_the_golden_date_among_others_goes_to_the_subagents():
+    # Dry run: "appears to be November 4, 2010, though one schedule refers to
+    # it as dated November 5, 2010". A hedge between two dates is for the
+    # judges, as several numbers are (judge-instructions: right and wrong
+    # value together is incorrect).
+    text = "It appears to be November 4, 2010, though one schedule says November 5, 2010."
+    assert score_answer(q("date", "2010-11-04"), text).correct is None

@@ -1,0 +1,103 @@
+"""The parts of the LangSmith experiment runner that need no network: the
+dataset examples, one question's run (errors included), and the subagents'
+verdicts turned into feedback."""
+
+import json
+
+from contract_graphrag.agent.agent import AgentAnswer, AgentLimitError, Source, ToolResult
+from contract_graphrag.evaluation.experiment import (
+    examples,
+    experiment_prefix,
+    feedback_items,
+    run_question,
+    subagent_items,
+)
+
+GOLDEN = [
+    {"id": "governing_law:n2k", "group": "single", "type": "governing_law",
+     "question": "What law governs the N2K agreement?", "answer": "New York",
+     "answer_kind": "law", "contracts": ["n2k"]},
+    {"id": "contracts_of_party:excite", "group": "cross", "type": "contracts_of_party",
+     "question": "Which contracts is Excite a party to?", "answer": ["a", "b"],
+     "answer_kind": "contracts", "contracts": ["x", "y"]},
+]
+PASSAGE = json.dumps({"chunks": [{"chunk_id": "c1", "doc_id": "d1",
+                                  "text": "This Agreement will be governed by the laws of the State of New York."}]})
+
+
+def test_examples_put_the_question_in_and_the_golden_answer_out():
+    (first, _) = examples(GOLDEN)
+    assert first["inputs"] == {"question": "What law governs the N2K agreement?"}
+    assert first["outputs"] == {"answer": "New York", "answer_kind": "law", "contracts": ["n2k"]}
+    assert first["metadata"] == {"id": "governing_law:n2k", "group": "single", "type": "governing_law"}
+
+
+def test_a_run_keeps_the_answer_the_checked_sources_and_the_path():
+    def ask(question):
+        return AgentAnswer(
+            answer="New York law.",
+            sources=[Source(chunk_id="c1", quote="governed by the laws of the State of New York"),
+                     Source(chunk_id="c1", quote="governed by California law")],
+            tool_calls=["search_chunks"],
+            tool_results=[ToolResult(tool="search_chunks", content=PASSAGE)])
+
+    out = run_question(ask, "What law governs the N2K agreement?")
+    assert out["answer"] == "New York law."
+    assert out["sources"] == [{"doc_id": "d1", "chunk_id": "c1",
+                               "quote": "governed by the laws of the State of New York"}]
+    assert out["dropped"] == 1  # the invented quote never reaches the judges
+    assert out["tool_calls"] == ["search_chunks"] and out["error"] is None
+
+
+def test_a_limit_or_a_service_error_is_an_answer_of_none_not_a_crash():
+    def ask(question):
+        raise AgentLimitError("no answer within 60 seconds")
+
+    out = run_question(ask, "Anything?")
+    assert out["answer"] is None and "60 seconds" in out["error"]
+
+
+def test_experiment_prefix_names_system_model_and_commit():
+    assert experiment_prefix("rag", "gpt-5.4-mini", "a4ea399") == "rag-gpt-5.4-mini-a4ea399"
+
+
+def test_subagents_get_what_python_could_not_score_and_every_answer_with_sources():
+    rows = [
+        {"run_id": "r1", "example": GOLDEN[0], "python": {"score": 1, "comment": "names New York"},
+         "outputs": {"answer": "New York.", "sources": [{"chunk_id": "c1", "quote": "q"}]}},
+        {"run_id": "r2", "example": GOLDEN[1], "python": {"score": None, "comment": "subagents"},
+         "outputs": {"answer": "Two.", "sources": []}},
+        {"run_id": "r3", "example": GOLDEN[0], "python": {"score": 0, "comment": "wrong"},
+         "outputs": {"answer": None, "sources": []}},
+    ]
+    items = subagent_items(rows)
+    assert [(i["run_id"], i["judge"]) for i in items] == [("r1", "sources"), ("r2", "answer")]
+    assert items[1]["golden_answer"] == ["a", "b"] and items[1]["golden_contracts"] == ["x", "y"]
+
+
+def test_feedback_from_the_verdicts():
+    verdicts = [
+        {"example_id": "e1", "run_id": "r1", "correct": None, "reason": "",
+         "sources": [{"chunk_id": "c1", "supported": True, "reason": "states the law"},
+                     {"chunk_id": "c2", "supported": False, "reason": "other contract"}]},
+        {"example_id": "e2", "run_id": "r2", "correct": True, "reason": "both contracts", "sources": []},
+    ]
+    assert feedback_items(verdicts) == [
+        {"run_id": "r1", "key": "source_support", "score": 0.5,
+         "comment": "c1: states the law | c2: other contract"},
+        {"run_id": "r2", "key": "correct", "score": 1, "comment": "both contracts"},
+    ]
+
+
+def test_a_limited_run_follows_the_golden_order_and_alternates_groups():
+    # The golden file already takes the question types in turn; sorting by id
+    # instead gave three "agreement_date" questions out of five (dry run).
+    from types import SimpleNamespace
+
+    from contract_graphrag.evaluation.experiment import pick
+
+    order = ["s:law", "s:date", "s:parties", "c:count", "c:list"]
+    group = {"s": "single", "c": "cross"}
+    shuffled = [SimpleNamespace(metadata={"id": i, "group": group[i[0]]}) for i in reversed(order)]
+    assert [e.metadata["id"] for e in pick(shuffled, order, 3)] == ["s:law", "c:count", "s:date"]
+    assert [e.metadata["id"] for e in pick(shuffled, order, None)] == order

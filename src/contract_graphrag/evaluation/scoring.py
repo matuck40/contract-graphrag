@@ -88,8 +88,10 @@ def _without_dates(text: str) -> str:
 
 def _score_date(golden: str, text: str) -> Verdict:
     found = _dates(text)
-    if golden in found:
+    if found == {golden}:
         return Verdict(True, f"gives {golden}")
+    if golden in found:
+        return Verdict(None, f"several dates: {', '.join(sorted(found))}")
     if found:
         return Verdict(False, f"gives {', '.join(sorted(found))}, not {golden}")
     if _NOT_FOUND.search(text):
