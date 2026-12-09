@@ -205,4 +205,155 @@ Each fix is general (it is not written for one question) and is measured first w
 - **Not in this phase: a clause sweep per category.** 23 clauses CUAD marks were never extracted. Asking one question per contract and category, as CUAD's annotators did, would target them (990 small LLM calls, about US$ 1), but it is a new extraction pass; it is documented here as the next step.
 
 <!-- run2:start -->
+## Run 2: after the fixes
+
+| System | Single-passage | Cross-document | All | Sources supported | Sources dropped | Errors | Tokens | Cost | Median latency |
+|---|---|---|---|---|---|---|---|---|---|
+| Plain RAG | 18 of 20 | 5 of 20 | 23 of 40 | 69% | 19 | 1 | 434,468 | US$ 0.29 | 4.0 s |
+| GraphRAG | 19 of 20 | 12 of 20 | 31 of 40 | 84% | 4 | 0 | 209,453 | US$ 0.09 | 2.6 s |
+
+Experiments in LangSmith (dataset `contract-graphrag-golden`): `rag-gpt-5.4-mini-df5b01d-05091d37`, `graphrag-gpt-5.4-mini-df5b01d-7513a793`.
+
+### Plain RAG: 17 wrong answers
+
+- **What is the agreement date of the internet channel cooperation agreement between Baidu and Beijing Yisheng Leju?** (single)
+  - Expected: 2010-04-29
+  - Answer: The agreement date was not found in the contract text returned by the search results.
+  - Scored: says not found; the answer is 2010-04-29
+  - Cause: **retrieval**. Right in run 1; this time the search did not return the passage with the date.
+- **What is the agreement date of the software license, customization and maintenance agreement between Bank of America and Cardlytics?** (single)
+  - Expected: 2010-11-04
+  - Answer: The agreement date appears to be November 4, 2010 / November 5, 2010, depending on the document version returned.
+  - Scored: Gives the correct November 4, 2010 and also a wrong November 5, 2010.
+  - Cause: **retrieval**. Right in run 1; this time the search returned the agreement and a schedule with the same title, and the answer gave both dates.
+- **Which contracts is Federated Investment Management a party to?** (cross)
+  - Expected: the first amendment to the services agreement between Federated Investment Management and Federated Advisory Services; the limited power of attorney between Federated Investment Management and Federated Advisory Services; the second amendment to the services agreement between Federated Investment Management and Federated Advisory Services; the services agreement between Federated Investment Management and Federated Advisory Services
+  - Answer: Federated Investment Management Company is a party to at least three contracts found in the contracts: a Services Agreement, a Second Amendment to Services Agreement, and a Limited Power of Attorney. One of the Services Agreement records also shows a March 30, 2009 Amendment to Services Agreement.
+  - Scored: Says 'at least three' contracts and folds the 2009 amendment into a record instead of giving the exact four
+  - Cause: **retrieval**. Found 2 of the 4 documents ('at least two').
+- **How many contracts are governed by the laws of New York?** (cross)
+  - Expected: 2
+  - Answer: I found 3 contracts governed by the laws of New York.
+  - Scored: counts [3], not 2
+  - Cause: **retrieval**. Right in run 1; this time it counted 3 contracts from the passages found instead of 2.
+- **How many of Excite's contracts have a Revenue/Profit Sharing clause?** (cross)
+  - Expected: 2
+  - Answer: Excite has 1 contract with a Revenue/Profit Sharing clause.
+  - Scored: counts [1], not 2
+  - Cause: **retrieval**. Counted 4 from passages that mention payments, without a way to tell which are revenue sharing in which contract.
+- **Which parties are in a contract with a Warranty Duration clause?** (cross)
+  - Expected: Bank of America; Cardlytics; Converge; Vertical Enterprises (VerticalNet Solutions); VerticalNet
+  - Answer: The contract with a Warranty Duration clause is between Bank of America and Supplier.
+  - Scored: missing Cardlytics, Converge, Vertical Enterprises (VerticalNet Solutions), VerticalNet
+  - Cause: **retrieval**. Listed the defined terms of the passages found ('Licensee and Licensor', 'Excite and Sponsor') instead of the parties.
+- **Which contracts is Bank of America a party to?** (cross)
+  - Expected: the customization schedule to the Bank of America and Cardlytics software license agreement; the product license schedule to the Bank of America and Cardlytics software license agreement; the schedule dated March 2011 to the Bank of America and Cardlytics software license agreement; the software license, customization and maintenance agreement between Bank of America and Cardlytics
+  - Answer: Bank of America is a party to the contract in doc_id e394730f-fe81-4e29-ad17-5c17f1402d5c.
+  - Scored: Gold lists four Bank of America and Cardlytics contracts; answer names a single doc id.
+  - Cause: **retrieval**. Found the main agreement only; the three schedules are separate documents.
+- **Which parties are in a contract with an Irrevocable Or Perpetual License clause?** (cross)
+  - Expected: Bank of America; Cardlytics; Converge; Vertical Enterprises (VerticalNet Solutions); VerticalNet
+  - Answer: The contracts found are between Bank of America and its Supplier, and between Converge and Vert.
+  - Scored: missing Cardlytics, Vertical Enterprises (VerticalNet Solutions), VerticalNet
+  - Cause: **retrieval**. Found 2 of the 3 contracts and named parties by their defined terms ('Supplier', 'VNE').
+- **How many of Federated Advisory Services' contracts have an Insurance clause?** (cross)
+  - Expected: 0
+  - Answer: 1 contract has an Insurance clause.
+  - Scored: counts [1], not 0
+  - Cause: **retrieval**. Counted a passage that is not an insurance clause.
+- **How many contracts are governed by the laws of Pennsylvania?** (cross)
+  - Expected: 8
+  - Answer: OpenAIConnectionError: Connection error.
+  - Scored: no answer (error or timeout)
+  - Cause: **error**. No answer: an OpenAI connection error during the run.
+- **Which contracts is Excite a party to?** (cross)
+  - Expected: the sponsorship agreement between Excite and CyberShop; the sponsorship agreement between Excite and N2K; the sponsorship agreement between Excite and NetGrocer; the sponsorship agreement between Excite and Vitamin Shoppe
+  - Answer: Excite is a party to four contracts found in the contracts: one with CyberShop, one with NetGrocer, one with N2K Inc., and one with e-centives, Inc.
+  - Scored: Misses the Vitamin Shoppe contract and adds an extra e-centives contract.
+  - Cause: **retrieval**. Missed the Vitamin Shoppe agreement and added the e-centives co-branding agreement, whose title mentions Excite@Home.
+- **Which contracts is Beijing Yisheng Leju Information Services a party to?** (cross)
+  - Expected: the domain name and content license agreement between Beijing SINA and Beijing Yisheng Leju filed by China Real Estate Information Corp; the domain name and content license agreement between Beijing SINA and Beijing Yisheng Leju filed by Leju Holdings; the internet channel cooperation agreement between Baidu and Beijing Yisheng Leju
+  - Answer: Beijing Yisheng Leju Information Services is a party to at least 3 contracts found in the contracts set.
+  - Scored: Gold lists three specific contracts; answer gives only 'at least 3' without naming them.
+  - Cause: **retrieval**. Right in run 1; this time 'at least 3' from the passages found, not the full list.
+- **Which parties are in a contract with a No-Solicit Of Customers clause?** (cross)
+  - Expected: At Home; e-centives
+  - Answer: The contracts found with a No-Solicit Of Customers clause are between: Excite@Home and e-centives; Excite, Inc. and N2K Inc.; Excite, Inc. and CyberShop; and i3 Integrative Creative Solutions, LLC and Bravatek Solutions, Inc.
+  - Scored: missing At Home; extra Bravatek Solutions, CyberShop, Excite, N2K, i3 Integrative Creative Solutions
+  - Cause: **retrieval**. Found a CyberShop passage, missed the e-centives agreement.
+- **How many of Premier Nutrition's contracts have a Volume Restriction clause?** (cross)
+  - Expected: 0
+  - Answer: 1 contract has a Volume Restriction clause.
+  - Scored: counts [1], not 0
+  - Cause: **retrieval**. Counted a purchase order passage as a volume restriction.
+- **Which parties are in a contract with a Competitive Restriction Exception clause?** (cross)
+  - Expected: At Home; Excite; N2K; Neoforma.com; NetGrocer; PaperExchange.com; VerticalNet; e-centives
+  - Answer: The contracts returned by search mention restrictions involving competitive competitors, but I did not find a clause actually named "Competitive Restriction Exception." So the parties in a contract with that exact clause were not found in the contracts.
+  - Scored: missing At Home, Excite, N2K, Neoforma.com, NetGrocer, PaperExchange.com, VerticalNet, e-centives
+  - Cause: **retrieval**. The search found no passage it read as an exception.
+- **How many of Federated Advisory Services' contracts have an Audit Rights clause?** (cross)
+  - Expected: 1
+  - Answer: I found 5 Federated Advisory Services contracts with an Audit Rights clause.
+  - Scored: counts [5], not 1
+  - Cause: **retrieval**. Right in run 1; this time it counted 5 contracts from passages that mention records or books instead of 1.
+- **Which parties are in a contract with an Unlimited/All-You-Can-Eat-License clause?** (cross)
+  - Expected: Converge; Vertical Enterprises (VerticalNet Solutions); VerticalNet
+  - Answer: I found one contract with an unlimited/all-you-can-eat style license clause, and the parties are Licensor and Licensee.
+  - Scored: missing Converge, Vertical Enterprises (VerticalNet Solutions), VerticalNet
+  - Cause: **retrieval**. The search found no passage it read as an unlimited license.
+
+### GraphRAG: 9 wrong answers
+
+- **What is the agreement date of the internet channel cooperation agreement between Baidu and Beijing Yisheng Leju?** (single)
+  - Expected: 2010-04-29
+  - Answer: The agreement date is not stated explicitly in the extracted text, but the contract says it is effective as of its execution date. It also says the channel was expected to be uploaded on August 1, 2010, with Phase I commencing on August 1, 2010.
+  - Scored: gives 2010-08-01, not 2010-04-29
+  - Cause: **retrieval**. Fix A worked here: the hint sent the agent to search_chunks. The search did not return the passage with the date, so it answered 'not stated explicitly'; plain RAG missed it the same way in this run.
+- **How many of Excite's contracts have a Revenue/Profit Sharing clause?** (cross)
+  - Expected: 2
+  - Answer: 3 contracts have a Revenue/Profit Sharing clause.
+  - Scored: counts [3], not 2
+  - Cause: **extraction**. The graph also has a Revenue/Profit Sharing clause in the Vitamin Shoppe agreement, which CUAD does not mark (3 instead of 2).
+- **Which parties are in a contract with a Warranty Duration clause?** (cross)
+  - Expected: Bank of America; Cardlytics; Converge; Vertical Enterprises (VerticalNet Solutions); VerticalNet
+  - Answer: Bank of America, N.A. and Cardlytics, Inc. are the parties in the contract with a Warranty Duration clause.
+  - Scored: missing Converge, Vertical Enterprises (VerticalNet Solutions), VerticalNet
+  - Cause: **extraction**. Fix B brought Cardlytics back (both Bank of America and Cardlytics are now named); the VerticalNet-Converge agreement still has no Warranty Duration clause in the graph.
+- **Which contracts is Bank of America a party to?** (cross)
+  - Expected: the customization schedule to the Bank of America and Cardlytics software license agreement; the product license schedule to the Bank of America and Cardlytics software license agreement; the schedule dated March 2011 to the Bank of America and Cardlytics software license agreement; the software license, customization and maintenance agreement between Bank of America and Cardlytics
+  - Answer: Bank of America is a party to 4 contracts.
+  - Scored: Answer gives only a count of 4 and names none of the contracts the golden list asks for.
+  - Cause: **tool**. The count (4) is right, but two documents share the title 'Software License, Customization and Maintenance Agreement', so the agent listed one title twice and the customization schedule under it.
+- **Which parties are in a contract with an Irrevocable Or Perpetual License clause?** (cross)
+  - Expected: Bank of America; Cardlytics; Converge; Vertical Enterprises (VerticalNet Solutions); VerticalNet
+  - Answer: The parties are Converge, Inc., VerticalNet, Inc., and VerticalNet Enterprises LLC.
+  - Scored: missing Bank of America, Cardlytics, Vertical Enterprises (VerticalNet Solutions)
+  - Cause: **extraction**. The Cardlytics agreement was extracted again for fix B and this time came back without its Irrevocable Or Perpetual License clause (LLM noise): Bank of America and Cardlytics are missing.
+- **Which parties are in a contract with a No-Solicit Of Customers clause?** (cross)
+  - Expected: At Home; e-centives
+  - Answer: The contracts with a No-Solicit Of Customers clause are between these parties: - e-centives, Inc. and At Home Corporation - CyberShop and Excite, Inc.
+  - Scored: extra CyberShop, Excite
+  - Cause: **extraction**. The graph also has a No-Solicit Of Customers clause in the CyberShop agreement, which CUAD does not mark.
+- **How many of Premier Nutrition's contracts have a Volume Restriction clause?** (cross)
+  - Expected: 0
+  - Answer: 1 contract has a Volume Restriction clause.
+  - Scored: counts [1], not 0
+  - Cause: **extraction**. The graph has a Volume Restriction clause in a Bellring amendment, which CUAD does not mark (1 instead of 0).
+- **Which parties are in a contract with a Competitive Restriction Exception clause?** (cross)
+  - Expected: At Home; Excite; N2K; Neoforma.com; NetGrocer; PaperExchange.com; VerticalNet; e-centives
+  - Answer: Three contracts have a Competitive Restriction Exception clause. The parties are VerticalNet, Inc. and Neoforma.com, Inc.; PaperExchange.com, LLC and VerticalNet, Inc.; and Excite, Inc. and N2K Inc.
+  - Scored: missing At Home, NetGrocer, e-centives
+  - Cause: **extraction**. The clause was not extracted from the e-centives and NetGrocer agreements.
+- **Which parties are in a contract with an Unlimited/All-You-Can-Eat-License clause?** (cross)
+  - Expected: Converge; Vertical Enterprises (VerticalNet Solutions); VerticalNet
+  - Answer: Not found in the contracts.
+  - Scored: missing Converge, Vertical Enterprises (VerticalNet Solutions), VerticalNet
+  - Cause: **extraction**. The clause was not extracted from the VerticalNet-Converge maintenance agreement, the only contract CUAD marks.
 <!-- run2:end -->
+
+### What run 2 shows
+
+- **GraphRAG went from 26 to 31 of 40, and no question got worse.** Five answers turned right: two dates, where the hint of fix A sent the agent to read the text (Cardlytics, NetGrocer), and three questions about the parties fix B brought back (Bravatek, Federated Investment Management, Cardlytics). Its cost and tokens did not change (US$ 0.09, about 210k tokens).
+- **Plain RAG stayed at 23, but not on the same questions.** Its code did not change; five answers turned right and five turned wrong, and one question got no answer (an OpenAI connection error). This is the run-to-run noise of an LLM agent: a difference of a few questions between two runs is not, by itself, a result.
+- **GraphRAG's 9 wrong answers are now almost all the extraction** (7): clauses the graph lacks or has in excess. One of them is new and comes from the fix itself: the Cardlytics agreement, extracted again for fix B, came back without a clause it had before. The clause sweep (D) and a held-out measure are the next steps; both are weighed after this phase.
+- **Caveat:** the fixes were chosen by reading run 1's failures on these same 40 questions, so run 2 is not an independent test of them.
