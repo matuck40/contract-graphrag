@@ -382,3 +382,52 @@ def test_party_in_second_preamble_chunk_is_kept():
     # Provenance: the chunk where each party's quote really is.
     assert {r.chunk_id for r in graph.relationships if r.type == "PARTY_TO"} == {"p1"}
     assert report.discarded_quotes == []
+
+
+# --- Phase 6, fix B: parties named in the preamble, not in their quote -------
+
+FEDERATED = "Federated Investment Management Company"
+
+
+def _one_party_build(text: str, party: PartyFact):
+    chunks = [{"id": "p0", "text": text}]
+    header = HEADER.model_copy(update={"parties": [party], "quote": text.split("\n")[0][:20]})
+    return build_contract_graph(KEY, chunks, header, {"p0": facts()})
+
+
+def _party_problems(report):
+    # The test header's title is not in its quote; only party messages matter here.
+    return [m for m in report.value_mismatches if m.startswith("party")]
+
+
+def test_party_name_split_by_markdown_bold_is_kept():
+    # Phase 6 run 1: the power of attorney's text has "INVESTMENT **MANAGEMENT",
+    # so the name was "not in its quote" and the party was dropped.
+    text = ('LIMITED POWER OF ATTORNEY dated as of January 1, 2004, that FEDERATED INVESTMENT '
+            '**MANAGEMENT COMPANY, a statutory trust (the "Adviser"), does** hereby appoint someone.')
+    party = PartyFact(name=FEDERATED, role="Adviser", aliases=["Adviser"],
+                      quote='FEDERATED INVESTMENT **MANAGEMENT COMPANY, a statutory trust (the "Adviser")')
+    graph, report = _one_party_build(text, party)
+    assert [p.name for p in graph.parties] == [FEDERATED]
+    assert _party_problems(report) == []
+
+
+def test_party_defined_by_reference_and_named_in_a_table_is_kept():
+    # Phase 6 run 1: "the company set forth below ("Company")", with the name
+    # only in the table after it (Bravatek, Cardlytics).
+    text = ('This Reseller Agreement is made by i3 ICS ("Reseller") and the company set forth below '
+            '("Company"):\n| Company: Bravatek Solutions, Inc. (BVTK) | Telephone: 1-866 |')
+    party = PartyFact(name="Bravatek Solutions, Inc.", role="Company", aliases=["Company"],
+                      quote='the company set forth below ("Company")')
+    graph, report = _one_party_build(text, party)
+    assert [p.name for p in graph.parties] == ["Bravatek Solutions, Inc."]
+
+
+def test_party_named_nowhere_in_the_preamble_is_still_dropped():
+    # The guard against an invented party stays: no name in the text, no party.
+    text = 'This Agreement is made by the company set forth below ("Company").'
+    party = PartyFact(name="Invented Corp.", role="Company", aliases=["Company"],
+                      quote='the company set forth below ("Company")')
+    graph, report = _one_party_build(text, party)
+    assert graph.parties == []
+    assert _party_problems(report) == ["party Invented Corp.: name not in its quote or the preamble"]

@@ -61,8 +61,10 @@ class BuildReport:
 
 
 def _plain(text: str) -> str:
-    """Lower case, whitespace collapsed: the form used by the value check."""
-    return re.sub(r"\s+", " ", text).strip().lower()
+    """Lower case, markdown bold/italic stars removed, whitespace collapsed:
+    the form used by the value check. The stars come from the PDF-to-markdown
+    step and can fall inside a name ("INVESTMENT **MANAGEMENT", phase 6)."""
+    return re.sub(r"\s+", " ", text.replace("*", "")).strip().lower()
 
 
 def _names_in_quote(quote: str, names: list[str] | tuple[str, ...]) -> bool:
@@ -142,8 +144,13 @@ class _Merger:
             if found is None:
                 self.report.discarded_quotes.append(f"party {party.name}: quote not in the preamble ({pre[0]['id']}...)")
                 continue
-            if not _names_in_quote(party.quote, [party.name]):
-                self.report.value_mismatches.append(f"party {party.name}: name not in its quote")
+            # The name is usually in the party's own quote. Some contracts define
+            # the party by reference ("the company set forth below") and write
+            # the name in a table after it: the whole preamble is accepted then.
+            # A name written nowhere in the preamble is still an invention.
+            preamble_text = " ".join(chunk["text"] for chunk in pre)
+            if not _names_in_quote(party.quote, [party.name]) and not _names_in_quote(preamble_text, [party.name]):
+                self.report.value_mismatches.append(f"party {party.name}: name not in its quote or the preamble")
                 continue
             self.parties.append(party)
             self.party_chunk[party.name] = found["id"]
