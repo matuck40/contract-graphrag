@@ -4,6 +4,7 @@ the rest (None) go to the subagents. No LLM, no network."""
 import pytest
 
 from contract_graphrag.evaluation.scoring import (
+    _companies,
     answer_evaluator,
     score_answer,
     source_support,
@@ -182,3 +183,10 @@ def test_none_next_to_a_total_goes_to_the_judges():
     # count; "none" and a number together need reading.
     verdict = score_answer(q("count", 0), "None of Premier Nutrition's 5 contracts has it.")
     assert verdict.correct is None
+
+
+@pytest.mark.parametrize("text", ["VerticalNet Solutions and Converge", "Vertical Enterprises LLC and Converge, Inc."])
+def test_vertical_enterprises_by_its_short_names(text):
+    # Review finding 5: only CUAD's full name ("Vertical Enterprises LLC
+    # formerly known as Tradeum...") was read, so the company was always missing.
+    assert _companies(text) == {"Vertical Enterprises (VerticalNet Solutions)", "Converge"}

@@ -171,8 +171,16 @@ def _plain(text: str) -> str:
 
 # Each company by every form it may be written in: its CUAD key and its
 # readable name ("bank of america n a", "bank of america").
+# Short names CUAD's key does not hold (review finding 5): its key for this
+# company is "vertical enterprises llc formerly known as tradeum inc which
+# d b a verticalnet solutions", which no answer writes out.
+_SHORT_FORMS = {
+    "vertical enterprises": "Vertical Enterprises (VerticalNet Solutions)",
+    "verticalnet solutions": "Vertical Enterprises (VerticalNet Solutions)",
+}
 _PARTY_FORMS = sorted(
-    {(form, display) for key, display in PARTY_NAMES.items() for form in (key, party_key(display))},
+    {(form, display) for key, display in PARTY_NAMES.items() for form in (key, party_key(display))}
+    | set(_SHORT_FORMS.items()),
     key=lambda pair: len(pair[0]), reverse=True)
 
 
