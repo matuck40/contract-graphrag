@@ -200,8 +200,8 @@ Experiments in LangSmith (dataset `contract-graphrag-golden`): `rag-gpt-5.4-mini
 Each fix is general (it is not written for one question) and is measured first where it acts: the extraction against CUAD (phase 3 report), then the golden set again.
 
 - **A. An empty field sends the agent to the text.** When the graph has no date for a contract, the tool says it was not extracted and to search the text.
-- **B. Parties of the preamble.** A party named in a contract's opening ("by and between X and Y") but missing from its graph is extracted again.
-- **C. A recalibrated clause check.** The second LLM pass of phase 3 dropped 23 clauses CUAD marks; it gets the neighbouring passages and drops a clause only on a clear "no".
+- **B. Parties of the preamble.** The header LLM had found the three missing parties; our own quote check dropped them (markdown inside the name, or a party defined by reference and named in a table). The check now accepts a name written anywhere in the preamble, and the three contracts were extracted again. Party recall against CUAD: 90.5% -> 95.2%. Clause recall fell 74.7% -> 72.0% on the same re-extraction, because the LLM does not return the same clauses twice: part of the run 2 difference is that noise.
+- **C. A recalibrated clause check, tried and reverted.** The check wrongly dropped 23 clauses CUAD marks, but most of those quotes were on another topic (CUAD's clause is elsewhere in the contract). Neighbouring passages and two readings from CUAD's category questions gave clause recall 74.7% -> 75.3% and precision 77.7% -> 75.7%, so the old check stays. The extraction quoting the wrong place is what the sweep below targets.
 - **Not in this phase: a clause sweep per category.** 23 clauses CUAD marks were never extracted. Asking one question per contract and category, as CUAD's annotators did, would target them (990 small LLM calls, about US$ 1), but it is a new extraction pass; it is documented here as the next step.
 
 <!-- run2:start -->

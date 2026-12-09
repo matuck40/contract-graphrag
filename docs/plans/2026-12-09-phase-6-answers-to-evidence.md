@@ -174,7 +174,12 @@ Rules for each fix:
 - prefer the tool or the data over the prompt;
 - one commit per fix.
 
-- [ ] **Step 1:** the fixes, one per commit.
+- [x] **Step 1:** the fixes, one per commit. Measured with the phase 3 extraction report against CUAD (30 contracts):
+  - **A** (`0c3cd91`): `get_contract_details` returns a hint naming the missing fields. Tested on Neo4j; its effect shows in run 2.
+  - **B** (`f0d4c25`): the cause was not the LLM but our own check. The header LLM had the three parties; `add_parties` dropped them as "name not in its quote" (markdown `**` inside the name, or a party defined by reference and named in a table below). Markdown stars are now removed before the value check, and a name written anywhere in the preamble is accepted. The three contracts were extracted again (110 calls, 306k input + 12k output tokens, about US$ 0.15-0.30, above the US$ 0.10-0.15 estimate). Party recall 90.5% -> 95.2%. The other 27 contracts keep their old extraction; the code change applies to later extractions.
+  - Re-extraction is not deterministic: the three contracts came back with slightly different clauses, and clause recall fell 74.7% -> 72.0% (136 -> 131), precision 77.7% -> 78.0%. Part of any run 1 -> run 2 difference is this noise, not a fix.
+  - **C, tried and reverted.** Of the 75 clauses the check rejected, 52 are right (CUAD lacks them) and 23 wrong. Reading the 23: about 9 were the check being too strict or seeing too little text; about 14 were a quote on another topic (a table of contents line, a "change order" filed as Change Of Control) while CUAD's clause is elsewhere in the contract, never extracted. So "drop only on a clear no" would bring the wrong quotes back as evidence; C was redesigned as neighbouring passages, two CUAD readings taken from the category questions (an exclusive license is Exclusivity; named affiliates are third party beneficiaries) and re-asking only the rejections (82 calls, 170k + 4k tokens). Result: clause recall 74.7% -> 75.3%, precision 77.7% -> 75.7%. Not worth it: reverted (code, prompt and verdicts), the old check run on the new clauses (12 calls). The remaining wrong drops come from the extraction quoting the wrong place, which is what D targets.
+  - Overfitting risk, written down: the check's rules and the golden set both come from CUAD on the same 30 contracts. A held-out measure (about 10 new CUAD contracts, about US$ 1-2) is the real cure; the user decides after run 2.
 - [ ] **Step 2 (paid, about US$ 1.36):** a second full run, then the subagent scoring. Its numbers go next to the first run's in the results table, never in their place.
 - [ ] **Review:** the before and after table.
 
