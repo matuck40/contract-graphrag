@@ -119,7 +119,8 @@ def short_quote(text: str) -> str:
     (the answer's sources are checked that way)."""
     if len(text) <= QUOTE_CHARS:
         return text
-    return text[: text.rfind(" ", 0, QUOTE_CHARS + 1)]
+    cut = text.rfind(" ", 0, QUOTE_CHARS + 1)
+    return text[: cut if cut > 0 else QUOTE_CHARS]  # no space to cut at: cut mid-word
 
 
 class Quote(BaseModel):

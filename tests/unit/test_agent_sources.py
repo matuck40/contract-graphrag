@@ -54,7 +54,7 @@ def test_a_quote_from_another_chunk_is_dropped():
 
 
 def test_a_chunk_no_tool_returned_is_dropped():
-    kept, [reason] = check_sources([Source(chunk_id="made-up-id", quote="anything")], [FILTER])
+    kept, [reason] = check_sources([Source(chunk_id="made-up-id", quote="Neither party may assign")], [FILTER])
     assert kept == [] and "no tool returned" in reason
 
 
@@ -79,3 +79,11 @@ def test_the_same_source_twice_is_kept_once():
     source = Source(chunk_id=N2K, quote="Neither party may assign")
     kept, _ = check_sources([source, source], [FILTER])
     assert len(kept) == 1
+
+
+def test_a_quote_of_one_or_two_words_is_dropped():
+    # Review finding 7: "Delaware" or even "of" is in the text, word for word,
+    # but proves nothing about the claim.
+    kept, dropped = check_sources([Source(chunk_id=N2K, quote="Neither"), Source(chunk_id=N2K, quote="may assign")],
+                                  [FILTER])
+    assert kept == [] and all("too short" in reason for reason in dropped)

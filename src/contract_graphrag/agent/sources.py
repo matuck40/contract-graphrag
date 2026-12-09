@@ -38,6 +38,9 @@ def _passages(value, doc_id: str | None, found: dict[str, list[tuple[str, str | 
             _passages(item, doc_id, found)
 
 
+MIN_QUOTE_WORDS = 3
+
+
 def check_sources(sources: list[Source], tool_results: list[ToolResult]) -> tuple[list[CheckedSource], list[str]]:
     """The sources that hold, with their doc_id, and the reason for each one
     dropped (for the logs; the user never sees a dropped source)."""
@@ -51,9 +54,13 @@ def check_sources(sources: list[Source], tool_results: list[ToolResult]) -> tupl
     kept: list[CheckedSource] = []
     dropped: list[str] = []
     for source in sources:
+        # One or two words ("Delaware", "of") are in many texts and prove nothing.
+        if len(source.quote.split()) < MIN_QUOTE_WORDS:
+            dropped.append(f"chunk {source.chunk_id}: quote too short to prove anything: {source.quote!r}")
+            continue
         texts = passages.get(source.chunk_id)
         if not texts:
-            dropped.append(f"chunk {source.chunk_id}: no tool returned its text in this question")
+            dropped.append(f"chunk {source.chunk_id}: no tool returned its text in this conversation")
             continue
         docs = [doc_id for text, doc_id in texts if quote_in_chunk(source.quote, text)]
         if not docs:

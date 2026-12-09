@@ -21,3 +21,9 @@ def test_a_long_text_is_cut_at_a_word_and_stays_verbatim():
     assert LONG.startswith(cut)  # a prefix: no word changed, nothing added
     assert LONG[len(cut)] == " "  # cut between two words, not inside one
     assert quote_in_chunk(cut, LONG)  # passes the same check as the answer's sources
+
+
+def test_a_text_with_no_space_is_still_cut():
+    # Review finding 8: with no space to cut at, the whole text came back.
+    text = "x" * (QUOTE_CHARS + 100)
+    assert short_quote(text) == "x" * QUOTE_CHARS
