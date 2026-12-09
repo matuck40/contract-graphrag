@@ -165,3 +165,13 @@ def test_the_golden_date_among_others_goes_to_the_subagents():
     # value together is incorrect).
     text = "It appears to be November 4, 2010, though one schedule says November 5, 2010."
     assert score_answer(q("date", "2010-11-04"), text).correct is None
+
+
+@pytest.mark.parametrize("text", [
+    "Governed by Delaware law; disputes in New York courts.",
+    "Not found in the contracts. The New York office is mentioned.",
+])
+def test_the_golden_law_next_to_another_law_or_not_found_goes_to_the_judges(text):
+    # Review finding 2: naming the golden law anywhere scored correct, while
+    # the judges count "the right value and also a wrong one" as incorrect.
+    assert score_answer(q("law", "New York"), text).correct is None

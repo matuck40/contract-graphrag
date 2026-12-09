@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from contract_graphrag.evaluation.golden import PARTY_NAMES
-from contract_graphrag.graph.normalize import LAW_ALIASES, party_key
+from contract_graphrag.graph.normalize import LAW_ALIASES, US_STATES, party_key
 
 
 @dataclass(frozen=True)
@@ -40,11 +40,23 @@ def _law_names(law: str) -> list[str]:
     return [law, *short]
 
 
+# Every law a golden answer can be: the US states and the laws with aliases.
+_KNOWN_LAWS = set(US_STATES.values()) | set(LAW_ALIASES.values())
+
+
+def _names_law(law: str, text: str) -> bool:
+    return any(re.search(rf"\b{re.escape(name)}\b", text, re.I) for name in _law_names(law))
+
+
 def _score_law(golden: str, text: str) -> Verdict:
-    for name in _law_names(golden):
-        if re.search(rf"\b{re.escape(name)}\b", text, re.I):
-            return Verdict(True, f"names {golden}")
-    return Verdict(False, f"does not name {golden}")
+    if not _names_law(golden, text):
+        return Verdict(False, f"does not name {golden}")
+    # The right law next to another law or a "not found" is for the judges:
+    # the answer may say the other one governs (review finding 2).
+    others = sorted(law for law in _KNOWN_LAWS - {golden} if _names_law(law, text))
+    if others or _NOT_FOUND.search(text):
+        return Verdict(None, f"names {golden} and also {', '.join(others) or 'not found'}")
+    return Verdict(True, f"names {golden}")
 
 
 # --- Dates --------------------------------------------------------------------
