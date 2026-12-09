@@ -114,7 +114,7 @@ At most two full runs. Each run is announced with its cost before it starts. The
 **Files:**
 - Create: `src/contract_graphrag/evaluation/scoring.py`, `tests/unit/test_scoring.py`, `docs/evaluation/judge-instructions.md` (what each subagent is given and must answer)
 
-- [ ] **Step 1:** Failing tests for the Python scorers:
+- [x] **Step 1:** Failing tests for the Python scorers:
   - lists: the order does not matter, and an extra or a missing item is wrong;
   - names are normalized as in phase 3;
   - a count must be the same number;
@@ -122,9 +122,9 @@ At most two full runs. Each run is announced with its cost before it starts. The
   - yes/no answers are read from the answer;
   - an answer Python cannot read goes to the subagents, and is not marked wrong;
   - source support is scored per source, and an answer with no source gets no score (not 100%).
-- [ ] **Step 2:** The scorers in the `langsmith.evaluate` evaluator shape, and the subagent instructions. The subagents' verdicts are written as JSON with a fixed shape: `{example_id, correct, reason}`, and per source `{supported, reason}`.
+- [x] **Step 2:** The scorers in the `langsmith.evaluate` evaluator shape, and the subagent instructions. The subagents' verdicts are written as JSON with a fixed shape: `{example_id, correct, reason}`, and per source `{supported, reason}`.
 - [ ] **Review (done after the Task 4 dry run, which gives the first real answers):** run the subagents on about 15 of those answers that both of us have labeled. Report the agreement, and fix the instructions if it is low.
-- [ ] **Step 3: Commit** `feat(eval): scoring in Python and the subagent judge instructions`
+- [x] **Step 3: Commit** `feat(eval): scoring in Python and the subagent judge instructions`
 
 ### Task 4: The experiment runner and a dry run
 
