@@ -183,7 +183,7 @@ Rules for each fix:
 
 ### Task 8: Pending from phase 4
 
-- [ ] Regenerate `docs/evaluation/phase-4-tools.md` on the current graph, which has had edge texts since phase 5. Commit if anything changed.
+- [x] Regenerate `docs/evaluation/phase-4-tools.md` on the current graph, which has had edge texts since phase 5. 9 calls, no shape problems. `filter_contracts` now carries its quotes (largest call 865 -> 2,387 characters) and `get_contract_details` its hint. The largest result, 6,460 characters, is far below Deep Agents' offload limit (about 80,000), so the hidden `read_file` gap is not reached today.
 
 ### Task 9: Before the PR
 

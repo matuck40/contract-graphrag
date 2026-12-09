@@ -6,13 +6,13 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
 |---|---|---|---|---|
 | 1 | `search_chunks` | query='Who owns the user data in the Vitamin Shoppe agreement?', k=5 | ok | 6,879 |
 | 2 | `get_graph_context` | chunk_ids=[5 ids], hops=2 | ok | 6,030 |
-| 3 | `filter_contracts` | party='Excite', clause_category='Anti-Assignment', side='BINDS' | ok | 865 |
-| 4 | `filter_contracts` | party='Excite', jurisdiction='California' | ok | 542 |
-| 5 | `get_contract_details` | doc_id='461a7f79-4ccc-48c2-b40c-e7c09e45b4a9' | ok | 3,826 |
-| 6 | `get_contract_details` | doc_id='5d055f3c-2cb5-410d-8ae7-1f32f9a99df3' | ok | 3,188 |
+| 3 | `filter_contracts` | party='Excite', clause_category='Anti-Assignment', side='BINDS' | ok | 2,387 |
+| 4 | `filter_contracts` | party='Excite', jurisdiction='California' | ok | 1,868 |
+| 5 | `get_contract_details` | doc_id='461a7f79-4ccc-48c2-b40c-e7c09e45b4a9' | ok | 4,038 |
+| 6 | `get_contract_details` | doc_id='5d055f3c-2cb5-410d-8ae7-1f32f9a99df3' | ok | 3,384 |
 | 7 | `search_chunks` | query='Which agreement caps liability for damages?', k=5 | ok | 5,684 |
 | 8 | `get_graph_context` | chunk_ids=[5 ids], hops=1 | ok | 2,084 |
-| 9 | `get_contract_details` | doc_id='0380386b-222d-4c04-bd7c-645c9f8360b2' | ok | 6,264 |
+| 9 | `get_contract_details` | doc_id='0380386b-222d-4c04-bd7c-645c9f8360b2' | ok | 6,460 |
 
 ## Who owns the user data in the Vitamin Shoppe agreement?
 
@@ -88,6 +88,12 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
    "jurisdiction": "New York",
    "chunk_ids": [
     "c33d7fe5-839f-5915-90a5-82fe0b1c5331"
+   ],
+   "quotes": [
+    {
+     "chunk_id": "c33d7fe5-839f-5915-90a5-82fe0b1c5331",
+     "text": "Neither party may assign this Agreement, in whole or in part, without the other party's wr…"
+    }
    ]
   },
   {
@@ -99,6 +105,12 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
    "jurisdiction": "California",
    "chunk_ids": [
     "60e0caa2-6f15-5582-9d8d-ce4573ca80ce"
+   ],
+   "quotes": [
+    {
+     "chunk_id": "60e0caa2-6f15-5582-9d8d-ce4573ca80ce",
+     "text": "Neither party may assign this Agreement, in whole or in part, without the other party's wr…"
+    }
    ]
   },
   {
@@ -110,6 +122,12 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
    "jurisdiction": "California",
    "chunk_ids": [
     "83605a41-bf25-50f3-8889-20ad1e653a97"
+   ],
+   "quotes": [
+    {
+     "chunk_id": "83605a41-bf25-50f3-8889-20ad1e653a97",
+     "text": "Neither party may assign this Agreement, in whole or in part, without the other party's wr…"
+    }
    ]
   },
   {
@@ -121,9 +139,16 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
    "jurisdiction": "New York",
    "chunk_ids": [
     "f99b62c4-89cd-5d1f-84b7-a01b8dd1b1e7"
+   ],
+   "quotes": [
+    {
+     "chunk_id": "f99b62c4-89cd-5d1f-84b7-a01b8dd1b1e7",
+     "text": "Neither party may assign this Agreement, in whole or in part, without the other party's wr…"
+    }
    ]
   }
- ]
+ ],
+ "hint": null
 }
 ```
 
@@ -145,6 +170,16 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
    "chunk_ids": [
     "a4d5c206-2a7f-52c0-9682-76936e062823",
     "60e0caa2-6f15-5582-9d8d-ce4573ca80ce"
+   ],
+   "quotes": [
+    {
+     "chunk_id": "a4d5c206-2a7f-52c0-9682-76936e062823",
+     "text": "This agreement (\"Agreement\") is entered into as of the 23rd day of September 1998 (\"Effect…"
+    },
+    {
+     "chunk_id": "60e0caa2-6f15-5582-9d8d-ce4573ca80ce",
+     "text": "This Agreement will be governed by and construed in accordance with the laws of the State …"
+    }
    ]
   },
   {
@@ -157,9 +192,20 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
    "chunk_ids": [
     "b1cab95b-ec4d-53f0-860a-cf7546e7a72e",
     "83605a41-bf25-50f3-8889-20ad1e653a97"
+   ],
+   "quotes": [
+    {
+     "chunk_id": "b1cab95b-ec4d-53f0-860a-cf7546e7a72e",
+     "text": "This agreement (\"Agreement\") is entered into as of the 15th day of December, 1997 (\"Effect…"
+    },
+    {
+     "chunk_id": "83605a41-bf25-50f3-8889-20ad1e653a97",
+     "text": "This Agreement will be governed by and construed in accordance with the laws of the State …"
+    }
    ]
   }
- ]
+ ],
+ "hint": null
 }
 ```
 
@@ -206,8 +252,8 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
    "text": "EXCEPT UNDER SECTIONS 13(a) AND 13(b), THE LIABILITY OF EITHER PARTY FOR DAMAGES OR ALLEGE…",
    "chunk_id": "5e71f243-2fdc-58b6-b751-afadd92a21d9",
    "binds": [
-    "Vitamin Shoppe Industries Inc.",
-    "Excite, Inc."
+    "Excite, Inc.",
+    "Vitamin Shoppe Industries Inc."
    ],
    "benefits": [
     "Excite, Inc.",
@@ -219,8 +265,8 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
    "text": "Client will be promoted as the preferred and dominant reseller of Vitamins in the Health C…",
    "chunk_id": "7c8393e3-a503-5f16-8e19-331d843f7e4f",
    "binds": [
-    "Excite, Inc.",
-    "Vitamin Shoppe Industries Inc."
+    "Vitamin Shoppe Industries Inc.",
+    "Excite, Inc."
    ],
    "benefits": [
     "Excite, Inc.",
@@ -232,8 +278,8 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
    "text": "Each party hereby grants to the other a non-exclusive, limited license to use its trademar…",
    "chunk_id": "0eab1602-0b39-5b5a-9f06-56c04e314ffd",
    "binds": [
-    "Excite, Inc.",
-    "Vitamin Shoppe Industries Inc."
+    "Vitamin Shoppe Industries Inc.",
+    "Excite, Inc."
    ],
    "benefits": [
     "Vitamin Shoppe Industries Inc.",
@@ -243,7 +289,8 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
   "…"
  ],
  "amends": [],
- "amended_by": []
+ "amended_by": [],
+ "hint": "Not in the graph: agreement_date, expiration_date. This means the extraction did not find …"
 }
 ```
 
@@ -281,8 +328,8 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
     "Excite, Inc."
    ],
    "benefits": [
-    "Excite, Inc.",
-    "NetGrocer, Inc."
+    "NetGrocer, Inc.",
+    "Excite, Inc."
    ]
   },
   {
@@ -297,8 +344,8 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
    "text": "Each party hereby grants to the other a non-exclusive, limited license to use its trademar…",
    "chunk_id": "e15c6aa8-ff17-598f-8604-a59fef2e0cc2",
    "binds": [
-    "Excite, Inc.",
-    "NetGrocer, Inc."
+    "NetGrocer, Inc.",
+    "Excite, Inc."
    ],
    "benefits": [
     "NetGrocer, Inc.",
@@ -317,7 +364,8 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
   "…"
  ],
  "amends": [],
- "amended_by": []
+ "amended_by": [],
+ "hint": "Not in the graph: expiration_date. This means the extraction did not find them, not that t…"
 }
 ```
 
@@ -417,8 +465,8 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
     "e-centives, Inc."
    ],
    "benefits": [
-    "e-centives, Inc.",
-    "At Home Corporation"
+    "At Home Corporation",
+    "e-centives, Inc."
    ]
   },
   {
@@ -437,8 +485,8 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
    "text": "Application Provider will not feature non-Excite@Home Community Products on the Co-Branded…",
    "chunk_id": "16fe1878-c2e2-572b-afe5-91d8417fc34a",
    "binds": [
-    "e-centives, Inc.",
-    "At Home Corporation"
+    "At Home Corporation",
+    "e-centives, Inc."
    ],
    "benefits": [
     "At Home Corporation",
@@ -448,6 +496,7 @@ Written by `uv run python -m contract_graphrag.tools.check`: the questions of sp
   "…"
  ],
  "amends": [],
- "amended_by": []
+ "amended_by": [],
+ "hint": "Not in the graph: expiration_date. This means the extraction did not find them, not that t…"
 }
 ```
