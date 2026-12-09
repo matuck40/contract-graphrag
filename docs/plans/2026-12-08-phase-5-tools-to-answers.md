@@ -29,6 +29,7 @@
 4. A follow-up in the same `thread_id` ("and which of those are governed by New York law?"). Expected: the agent uses the previous turn; with a new `thread_id` it does not (Task 6).
 5. A question that makes the agent loop. Expected: it stops at 12 steps or 60 seconds and the API returns `504` (Task 7).
 6. Neo4j, OpenArch or Postgres down. Expected: `/health` says which one and returns `503`; `/ask` returns `503`, not `500` (Task 8).
+7. Two questions at once in one `thread_id`. Expected: the second gets `409` and the saved conversation keeps both turns of the first, in order (Task 8).
 
 ## Decisions taken before Task 1 (proposed; the user confirms at the plan review)
 
@@ -73,8 +74,8 @@
 - Create: `src/contract_graphrag/agent/prompt.py`
 - Test: `tests/unit/test_agent_prompt.py`
 
-- [ ] **Step 1:** Short prompt: what the corpus is, the four paths of spec 5.2, cite only what a tool returned, fetch the passage before quoting (D4), say so when nothing is found. Tests: length cap, every tool named, the citing rule present.
-- [ ] **Review:** read the prompt line by line.
+- [x] **Step 1:** Short prompt: what the corpus is, the four paths of spec 5.2, cite only what a tool returned, fetch the passage before quoting (D4), say so when nothing is found. Tests: length cap, every tool named, the citing rule present.
+- [x] **Review:** read the prompt line by line. Done: 1,601 characters (~400 tokens); tool details stay in the docstrings; added "independent calls in the same step" because recursion_limit counts graph steps (about 4 tool rounds fit in 12).
 - [ ] **Step 2: Commit** `feat(agent): system prompt`
 
 ### Task 4: The agent loop with a structured answer
@@ -130,7 +131,7 @@
 - Create: `src/contract_graphrag/api/__init__.py`, `src/contract_graphrag/api/app.py`
 - Test: `tests/unit/test_api.py` (FastAPI `TestClient`, fake agent and fake health checks)
 
-- [ ] **Step 1: Failing tests:** `POST /ask` 200 shape (spec 6.2), new `thread_id` when absent; `422` on empty question; `504` on `AgentLimitError`; `503` when a service is down; `500` with no detail on any other error; `GET /health` 200 / 503 per service.
+- [ ] **Step 1: Failing tests:** `POST /ask` 200 shape (spec 6.2), new `thread_id` when absent; `422` on empty question; `504` on `AgentLimitError`; `503` when a service is down; `500` with no detail on any other error; `409` when a question arrives for a `thread_id` that is still answering (added at Task 2: two runs on one thread would each save over the other's memory); `GET /health` 200 / 503 per service.
 - [ ] **Step 2:** Implement: clients and agent created once at startup (lifespan); `/ask` runs the agent, checks the sources, answers.
 - [ ] **Step 3:** Run it: `uv run uvicorn contract_graphrag.api.app:app` and one `curl`.
 - [ ] **Review:** Swagger at `/docs`; Review Focus 6 by stopping Neo4j.
