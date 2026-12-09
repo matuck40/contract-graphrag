@@ -9,6 +9,7 @@ from `real_services` when it starts; tests hand it fakes instead.
 import logging
 import threading
 import uuid
+from typing import Annotated
 from collections.abc import Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
@@ -20,13 +21,13 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from neo4j import GraphDatabase
 from neo4j.exceptions import ServiceUnavailable, SessionExpired
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, StringConstraints
 
 from contract_graphrag.agent.agent import AgentAnswer, AgentLimitError, ask, build_agent
-from contract_graphrag.agent.memory import open_checkpointer
+from contract_graphrag.agent.memory import open_checkpointer, ping_postgres
 from contract_graphrag.agent.sources import CheckedSource, check_sources
 from contract_graphrag.agent.tools import build_tools
-from contract_graphrag.config import get_settings
+from contract_graphrag.config import Settings, get_settings
 from contract_graphrag.openarch import OpenArchClient, OpenArchError
 
 log = logging.getLogger(__name__)
@@ -46,7 +47,8 @@ class Services:
 
 
 class AskRequest(BaseModel):
-    question: str = Field(min_length=1, max_length=2000)
+    # Spaces are stripped first, so a question of spaces only is empty (422).
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
     thread_id: str | None = None  # same thread_id = same conversation
 
 
@@ -54,6 +56,13 @@ class AskResponse(BaseModel):
     answer: str
     sources: list[CheckedSource]
     thread_id: str
+
+
+def embeddings_client(settings: Settings) -> openai.OpenAI:
+    """The OpenAI client search_chunks embeds questions with: like the chat
+    model, one call may last at most the time limit, with no retry."""
+    return openai.OpenAI(api_key=settings.openai_api_key.get_secret_value(),
+                         timeout=settings.agent_timeout_s, max_retries=0)
 
 
 @contextmanager
@@ -66,13 +75,12 @@ def real_services() -> Iterator[Services]:
         open_checkpointer(settings) as saver,
     ):
         oa = OpenArchClient.from_settings(settings)
-        deps = {"driver": driver, "oa": oa, "settings": settings,
-                "openai_client": openai.OpenAI(api_key=settings.openai_api_key.get_secret_value())}
+        deps = {"driver": driver, "oa": oa, "settings": settings, "openai_client": embeddings_client(settings)}
         agent = build_agent(build_tools(deps), settings, checkpointer=saver)
         yield Services(
             ask=lambda question, thread_id: ask(agent, question, thread_id, settings),
             checks={"neo4j": driver.verify_connectivity, "openarch": oa.ping,
-                    "postgres": lambda: saver.conn.execute("SELECT 1")},
+                    "postgres": lambda: ping_postgres(saver)},
         )
 
 
@@ -110,6 +118,10 @@ def create_app(services: Services | None = None) -> FastAPI:
             result = app.state.services.ask(request.question, thread_id)
         except AgentLimitError as error:
             raise HTTPException(504, f"The agent stopped: {error}.") from error
+        except openai.APITimeoutError as error:
+            # Checked before SERVICE_ERRORS: openai counts a timeout as a
+            # connection error, but it is the time limit (spec 6.4).
+            raise HTTPException(504, "The agent stopped: the language model did not answer in time.") from error
         except SERVICE_ERRORS as error:
             log.exception("a service is down")
             raise HTTPException(503, "A service the agent needs is unavailable; try again later.") from error

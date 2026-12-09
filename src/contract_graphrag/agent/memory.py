@@ -10,8 +10,8 @@ from contextlib import contextmanager
 
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
-from psycopg import Connection
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 from contract_graphrag.config import Settings
 
@@ -25,13 +25,26 @@ SAVED_TYPES = [("contract_graphrag.agent.agent", "FinalAnswer"), ("contract_grap
 @contextmanager
 def open_checkpointer(settings: Settings) -> Iterator[PostgresSaver]:
     """A checkpointer on POSTGRES_URL, its tables created if missing; the
-    connection closes when the `with` block ends."""
+    connections close when the `with` block ends.
+
+    It holds a pool of connections, not one: the pool checks a connection
+    before lending it and replaces a broken one, so a Postgres restart costs
+    one failed question at most, not every question until the API restarts.
+    It also lets two threads' questions use Postgres at the same time."""
     if settings.postgres_url is None:
         raise RuntimeError("POSTGRES_URL is not set: the agent's memory needs Postgres (see .env.example)")
     # The same connection options as PostgresSaver.from_conn_string, which
     # cannot take a serializer.
-    with Connection.connect(settings.postgres_url.get_secret_value(),
-                            autocommit=True, prepare_threshold=0, row_factory=dict_row) as conn:
-        saver = PostgresSaver(conn, serde=JsonPlusSerializer(allowed_msgpack_modules=SAVED_TYPES))
+    options = {"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row}
+    with ConnectionPool(settings.postgres_url.get_secret_value(), kwargs=options, min_size=1, max_size=4,
+                        check=ConnectionPool.check_connection) as pool:
+        saver = PostgresSaver(pool, serde=JsonPlusSerializer(allowed_msgpack_modules=SAVED_TYPES))
         saver.setup()  # creates or migrates the checkpoint tables; safe to run every time
         yield saver
+
+
+def ping_postgres(saver: PostgresSaver) -> None:
+    """Raise unless Postgres answers, on a connection from the saver's pool
+    (the API's /health)."""
+    with saver.conn.connection() as conn:
+        conn.execute("SELECT 1")

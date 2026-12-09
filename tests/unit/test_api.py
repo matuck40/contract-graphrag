@@ -3,12 +3,15 @@
 import json
 import threading
 
+import httpx
+import openai
 import pytest
 from fastapi.testclient import TestClient
 from neo4j.exceptions import ServiceUnavailable
 
 from contract_graphrag.agent.agent import AgentAnswer, AgentLimitError, Source, ToolResult
-from contract_graphrag.api.app import Services, create_app
+from contract_graphrag.api.app import Services, create_app, embeddings_client
+from contract_graphrag.config import Settings
 
 CLAUSE = "Neither party may assign this Agreement, in whole or in part"
 RESULT = ToolResult(tool="filter_contracts", content=json.dumps({"count": 1, "contracts": [{
@@ -57,7 +60,7 @@ def test_an_answer_whose_sources_all_fail_says_so():
     assert "could not be verified" in body["answer"]
 
 
-@pytest.mark.parametrize("question", ["", "x" * 2001])
+@pytest.mark.parametrize("question", ["", "   ", "x" * 2001])  # spaces only: review finding 6
 def test_an_empty_or_too_long_question_is_422(question):
     assert client().post("/ask", json={"question": question}).status_code == 422
 
@@ -69,6 +72,21 @@ def test_the_limits_are_504():
     response = client(ask).post("/ask", json={"question": "Which contracts?"})
     assert response.status_code == 504
     assert "12 steps" in response.json()["detail"]
+
+
+def test_an_llm_timeout_is_504_not_503():
+    # Review finding 1: openai's timeout error is a kind of connection error,
+    # so it fell into the 503 group; it is the time limit, so 504.
+    def ask(question, thread_id):
+        raise openai.APITimeoutError(request=httpx.Request("POST", "https://api.openai.com/v1/responses"))
+
+    assert client(ask).post("/ask", json={"question": "Which contracts?"}).status_code == 504
+
+
+def test_the_embeddings_client_has_the_same_limit():
+    client_ = embeddings_client(Settings(_env_file=None, openarch_url="x", openarch_user="u", openarch_password="p",
+                                         openai_api_key="k", neo4j_password="n", agent_timeout_s=7))
+    assert client_.max_retries == 0 and client_.timeout == 7
 
 
 def test_a_service_down_is_503():
