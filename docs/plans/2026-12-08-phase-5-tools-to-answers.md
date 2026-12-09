@@ -120,9 +120,9 @@
 
 ### Task 7: Step and time limits
 
-- [ ] **Step 1: Failing unit test:** a fake model that never stops → `AgentLimitError` after 12 steps; a slow tool → `AgentLimitError` after the timeout (set low in the test).
-- [ ] **Step 2:** `recursion_limit` from settings; the timeout around the call.
-- [ ] **Review:** Review Focus 5.
+- [x] **Step 1: Failing unit test:** a fake model that never stops → `AgentLimitError` after 12 steps; a slow tool → `AgentLimitError` after the timeout (set low in the test).
+- [x] **Step 2:** `recursion_limit` from settings; the timeout around the call. Changed: `invoke` cannot be stopped from outside (a thread cannot be killed, and `ainvoke` would need the async Postgres checkpointer), so `ask` runs `stream()` and checks the clock after every step; one step is bounded by the LLM call's own `timeout`. `agent_timeout_s` is now a float.
+- [x] **Review:** Review Focus 5. Measured with the scripted LLM: with 12 steps, 4 tool rounds made one at a time fit and the 5th stops (the prompt asks for independent calls in one step). A stop can leave the saved conversation ending in a tool call with no answer; a test shows the next question of the thread still answers (Deep Agents' PatchToolCalls repairs it).
 - [ ] **Step 3: Commit** `feat(agent): step and time limits`
 
 ### Task 8: The API

@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     postgres_url: SecretStr | None = None
     # Limits per question (spec 9.1): steps of the agent loop and seconds.
     agent_recursion_limit: int = 12
-    agent_timeout_s: int = 60
+    agent_timeout_s: float = 60
 
 
 @lru_cache

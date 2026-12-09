@@ -6,6 +6,8 @@ the model, the tools, the prompt and the answer's shape. `ask` runs the
 graph once for one question and returns what the API needs.
 """
 
+import time
+
 from deepagents import HarnessProfile, create_deep_agent, register_harness_profile
 from langchain.agents.structured_output import ProviderStrategy
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -13,6 +15,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool
 from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.errors import GraphRecursionError
 from pydantic import BaseModel, Field
 
 from contract_graphrag.agent.prompt import SYSTEM_PROMPT
@@ -22,6 +25,10 @@ from contract_graphrag.config import Settings
 # contracts, and their definitions cost about 2,600 tokens on every step
 # (scripts/show_agent_tools.py), so the LLM is not shown them.
 BUILT_IN_TOOLS = frozenset({"ls", "read_file", "write_file", "edit_file", "delete", "glob", "grep", "execute", "task"})
+
+
+class AgentLimitError(RuntimeError):
+    """The question ran past the step or time limit (the API answers 504)."""
 
 
 class Source(BaseModel):
@@ -53,7 +60,8 @@ def build_agent(tools: list[BaseTool], settings: Settings, *, model: BaseChatMod
     """The compiled graph. `model` is for tests (a scripted LLM); by default
     the OpenAI model of LLM_MODEL. Without a checkpointer there is no memory."""
     if model is None:
-        model = ChatOpenAI(model=settings.llm_model, temperature=0,
+        # One LLM call may not take the whole time limit on its own.
+        model = ChatOpenAI(model=settings.llm_model, temperature=0, timeout=settings.agent_timeout_s,
                            api_key=settings.openai_api_key.get_secret_value())
     # Deep Agents looks the profile up by provider:model when the graph is built.
     register_harness_profile(f"openai:{settings.llm_model}", HarnessProfile(excluded_tools=BUILT_IN_TOOLS))
@@ -67,12 +75,28 @@ def build_agent(tools: list[BaseTool], settings: Settings, *, model: BaseChatMod
     )
 
 
-def ask(agent, question: str, thread_id: str) -> AgentAnswer:
-    """Run the graph once (one question) in the conversation `thread_id`."""
-    state = agent.invoke(
-        {"messages": [HumanMessage(question)]},
-        config={"configurable": {"thread_id": thread_id}},
-    )
+def ask(agent, question: str, thread_id: str, settings: Settings | None = None) -> AgentAnswer:
+    """Run the graph once (one question) in the conversation `thread_id`,
+    within the step and time limits (spec 9.1; the Settings defaults when
+    no settings are given)."""
+    steps = settings.agent_recursion_limit if settings else Settings.model_fields["agent_recursion_limit"].default
+    seconds = settings.agent_timeout_s if settings else Settings.model_fields["agent_timeout_s"].default
+    deadline = time.monotonic() + seconds
+    try:
+        # stream() hands over the state after every graph step, so the clock is
+        # checked between steps; a step itself is bounded by the LLM's timeout.
+        # LangGraph counts the steps and stops at recursion_limit.
+        for state in agent.stream(
+            {"messages": [HumanMessage(question)]},
+            config={"configurable": {"thread_id": thread_id}, "recursion_limit": steps},
+            stream_mode="values",
+        ):
+            if time.monotonic() > deadline:
+                raise AgentLimitError(f"no answer within {seconds:g} seconds")
+    except GraphRecursionError as error:
+        raise AgentLimitError(f"no answer within {steps} steps") from error
+    # A stop can leave a tool call without its answer in the saved state; the
+    # next question of the thread repairs it (Deep Agents' PatchToolCalls).
     # The state holds the whole conversation; this question's part starts at
     # its own (last) human message.
     messages = state["messages"]
