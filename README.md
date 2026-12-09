@@ -279,6 +279,24 @@ cent) and writes [docs/evaluation/phase-4-tools.md](docs/evaluation/phase-4-tool
 uv run python -m contract_graphrag.tools.check
 ```
 
+**11. Ask the agent.** Starts the API on port 8000 (Swagger at
+`http://localhost:8000/docs`). Each question costs about one cent:
+
+```bash
+uv run uvicorn contract_graphrag.api.app:app --env-file .env
+curl -X POST localhost:8000/ask -H 'content-type: application/json' \
+  -d '{"question": "Which contracts are governed by the laws of Delaware?"}'
+curl localhost:8000/health
+```
+
+Send the returned `thread_id` with the next question to keep the
+conversation. Tracing is optional: with `LANGSMITH_TRACING=true` and a
+`LANGSMITH_API_KEY` in `.env`, every question appears in
+[LangSmith](https://smith.langchain.com) under the `contract-graphrag` project,
+each LLM call with the exact messages and tools it was sent. `--env-file .env`
+is what makes that work: the LangSmith library reads the process environment,
+and the app's settings do not export `.env` there.
+
 ### Reproducing the numbers
 
 The LLM is used twice, in steps 6 and 7. Step 6 writes the facts: one call

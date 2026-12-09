@@ -139,9 +139,9 @@
 
 ### Task 9: LangSmith traces
 
-- [ ] **Step 1:** The user creates a free LangSmith account and puts the key in `.env` (Claude never sees the value).
-- [ ] **Step 2:** One question; open the trace and check that the tool path is visible.
-- [ ] **Review:** read a trace together.
+- [x] **Step 1:** The user creates a free LangSmith account and puts the key in `.env` (Claude never sees the value).
+- [x] **Step 2:** One question; open the trace and check that the tool path is visible.
+- [x] **Review:** read a trace together. Done: "Which contracts are governed by the laws of Delaware?" gave one trace, 6.4 s, 3,392 tokens, the path `model → tools (filter_contracts) → model`; LangSmith groups the traces by `thread_id` on its own. Found: (1) the LangSmith library reads the process environment and our `Settings` does not export `.env`, so the API is started with `uvicorn --env-file .env` (no tracing code, D6 holds); the README says so. (2) Each LLM call resends the whole conversation, the four tool definitions and the answer format; the call's Input in LangSmith shows exactly that. (3) A filter by law only returns `chunk_ids` and no `quotes`, the agent did not fetch the text before citing and quoted the bare word "Delaware": both sources were dropped and the answer said so. To look at in Task 10 (prompt, or a short text for law-only matches).
 - [ ] **Step 3: Commit** (docs only if anything changed) `docs: LangSmith tracing`
 
 ### Task 10: Done-when run
@@ -154,6 +154,8 @@
 - [ ] **Step 2: Commit** `docs: phase 5 answers on the example questions`
 
 ### Task 11: Review, README, PR
+
+**Figures (noted at Task 9):** the README has no phase 5 figure yet. Main figure: the flow question → agent (LLM ⇄ 4 tools) → source check → answer, with a real question and answer from Task 10 and the 409 in the errors. Detail links under it: the agent graph and where each part is written, and one conversation step by step (what each checkpoint saves); drafts in `notes/figuras/` (`agent_graph_en`, `agent_run_en`), without the Task labels. The OpenArch box of `architecture.svg` said "vector search"; fixed to "hybrid search" at Task 9.
 
 - [ ] Full test suite; reviewer subagent with only the branch and the goal; findings to the user.
 - [ ] README: phase 5 status and "How phase 5 works" with one figure (question → agent loop → tools → checked sources → answer).
