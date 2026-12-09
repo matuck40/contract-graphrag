@@ -101,13 +101,19 @@ def test_filter_by_jurisdiction(driver, tool_graph):
     assert [c.doc_id for c in result.contracts] == [tool_graph.second_id]
     # The source of the match: the chunk the GOVERNED_BY fact was read from.
     assert result.contracts[0].chunk_ids == [tool_graph.name("c2000000-0000-4000-8000-000000000003")]
+    # And the sentence of that chunk naming the law, to quote (phase 5, Task 10).
+    law = tool_graph.name("New York")
+    assert [(q.chunk_id, q.text) for q in result.contracts[0].quotes] == [
+        (tool_graph.name("c2000000-0000-4000-8000-000000000003"), f"This Agreement shall be governed by the laws of {law}.")]
 
 
 def test_filter_by_party_cites_the_party_to_fact(driver, tool_graph):
     result = filter_contracts(party=tool_graph.name("Acme Search"), driver=driver)
     assert result.contracts[0].chunk_ids == [tool_graph.name("c2000000-0000-4000-8000-000000000001")]
-    # Edges hold no text: without a clause filter there is nothing to quote.
-    assert result.contracts[0].quotes == []
+    # Without a clause filter, the quote is the sentence naming the party.
+    party = tool_graph.name("Acme Search Corp.")
+    assert [(q.chunk_id, q.text) for q in result.contracts[0].quotes] == [
+        (tool_graph.name("c2000000-0000-4000-8000-000000000001"), f"This Agreement is made by {party}.")]
 
 
 def test_filter_by_date_alone_still_cites_a_source(driver, tool_graph):

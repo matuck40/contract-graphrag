@@ -137,8 +137,9 @@ class ContractMatch(BaseModel):
     # with only a date filter, the chunk that names the parties (the
     # contract's header). Never empty.
     chunk_ids: list[str]
-    # The matching clauses' text, to quote; empty without a clause filter,
-    # because the other facts (party, law) are edges and hold no text.
+    # Text to quote, each with its chunk_id: the matching clauses; with no
+    # clause filter, the sentence naming the party; with a law filter, the
+    # sentence naming the law (kept on those edges at load, graph.evidence).
     quotes: list[Quote] = []
 
 
@@ -184,6 +185,11 @@ RETURN size(matched) AS count,
      header: [(:Party)-[r:PARTY_TO]->(c) | r.chunk_id],
      quotes: CASE WHEN $category IS NULL AND $side IS NULL THEN []
              ELSE [(c)-[:HAS_CLAUSE]->(k:Clause) WHERE {_CLAUSE_MATCHES} | {{chunk_id: k.chunk_id, text: k.text}}] END
+           + CASE WHEN $category IS NULL AND $side IS NULL
+                  THEN [(:Party {{name: $party}})-[r:PARTY_TO]->(c) WHERE r.text IS NOT NULL
+                        | {{chunk_id: r.chunk_id, text: r.text}}] ELSE [] END
+           + [(c)-[r:GOVERNED_BY]->(:Jurisdiction {{name: $jurisdiction}}) WHERE r.text IS NOT NULL
+              | {{chunk_id: r.chunk_id, text: r.text}}]
   }}] AS contracts
 """
 
@@ -227,8 +233,8 @@ def filter_contracts(
         limit: How many contracts to list, 1 to 50; count covers all of them.
 
     Returns count and, per contract, doc_id, title, the other parties, the law,
-    the chunk_ids where the match is found and, with a clause filter, quotes
-    (each matching clause's text with its chunk_id, to cite).
+    the chunk_ids where the match is found and quotes to cite (the matching
+    clauses, or the sentences naming the party or the law).
     """
     # Check every value first; names become the exact spelling of the graph.
     if party is not None:
