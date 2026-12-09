@@ -93,7 +93,7 @@ At most two full runs. Each run is announced with its cost before it starts. The
   - a missing CUAD answer, which makes no question.
 - [x] **Step 2:** Build the questions and the selection with a fixed seed. Write the JSONL with `id`, `group`, `type`, `question`, `answer`, `answer_kind` (`text`, `count`, `list`, `yes_no`) and the contract `doc_id`s behind the answer.
 - [x] **Review:** the user read a sample; I checked 10 answers by hand against the contract text. Found on the first generated set and fixed, each with a test: a wrong possessive ("Services's"); counts were mostly 0, so zero and non-zero now alternate like yes/no; a list of about 15 parties is luck to match exactly, so `parties_with_clause` keeps lists of at most 8; lists of contracts get their own answer kind (`contracts`), judged by the subagents, because the agent cites document titles, not our names. Hand check: 9 of 10 right (Pennsylvania law in the first Federated amendment and the power of attorney; VerticalNet-Converge ends March 31, 2003; CyberShop is New York law, dated March 31, 1998; Anti-Assignment in LeadersOnline; Minimum Commitment in Bellring amendment 1; no insurance clause in the four Federated documents; one Cardlytics affiliate licence; New York 2 and Pennsylvania 8 contracts). Dropped (in `EXCLUDED`): the Baidu-Leju expiration, which CUAD computed from an expected launch date. Its replacement, the NetGrocer expiration, ends "the later of December 15, 1999 or" the delivery of the guaranteed impressions: kept, with CUAD's date as the answer. The set is frozen: 40 questions, 20 per group, from 1,500 candidates.
-- [ ] **Step 3: Commit** `feat(eval): golden set from the CUAD annotations`
+- [x] **Step 3: Commit** `feat(eval): golden set from the CUAD annotations`
 
 ### Task 2: The plain RAG baseline
 
@@ -101,13 +101,13 @@ At most two full runs. Each run is announced with its cost before it starts. The
 - Modify: `src/contract_graphrag/agent/agent.py`, `src/contract_graphrag/agent/prompt.py`
 - Test: `tests/unit/test_agent_baseline.py`
 
-- [ ] **Step 1:** Failing tests:
+- [x] **Step 1:** Failing tests:
   - the baseline receives exactly the `search_chunks` tool;
   - its prompt does not name the other tools;
   - its answer has the same shape as GraphRAG's and goes through the same source check.
-- [ ] **Step 2:** `build_agent(..., tools=...)` and a prompt variant.
-- [ ] **Review:** compare both prompts side by side.
-- [ ] **Step 3: Commit** `feat(agent): a plain RAG baseline with one tool`
+- [x] **Step 2:** `build_agent(..., tools=...)` and a prompt variant.
+- [x] **Review:** compare both prompts side by side. Done: the answering rules are the same text (a test checks it), except the filter_contracts quote rule; for counts the baseline is told to search and count distinct doc_ids, its best strategy. Its search_chunks has the same arguments and a description without the sentence naming the other tools. The GraphRAG prompt is unchanged.
+- [x] **Step 3: Commit** `feat(agent): a plain RAG baseline with one tool`
 
 ### Task 3: Scoring
 
