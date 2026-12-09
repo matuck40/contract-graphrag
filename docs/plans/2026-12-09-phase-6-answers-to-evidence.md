@@ -156,9 +156,7 @@ At most two full runs. Each run is announced with its cost before it starts. The
 
 Spec 9.1 says `k` is tuned during evaluation, in a range of 3 to 10.
 
-- [ ] **Step 1 (paid, about US$ 0.50):** run plain RAG on the single-passage group with k = 3, 5 and 10.
-- [ ] **Review:** keep the default, or change it with the numbers that justify the change. Spec 9.1 is updated if the default changes.
-- [ ] **Step 2: Commit** if anything changed.
+**Cut (decided with the user after run 2).** Fixes A and B were chosen by reading run 1's failures, so the 40 golden questions now work as a dev set. Tuning `k` on them would be one more adjustment to the same questions, and the score would say less about contracts the system has not seen. The system is frozen for the rest of this phase; `k` keeps its default. Tuning it belongs with a held-out test set (new CUAD contracts, measured once), which the user weighs after this phase together with the clause sweep (D).
 
 ### Task 7: Fixes chosen from the failures
 
