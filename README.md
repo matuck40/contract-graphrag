@@ -24,7 +24,7 @@ The full design is in [docs/spec.md](docs/spec.md).
 | 3. Facts to graph | Clause check, normalization, Neo4j load, extraction evaluation | **Done** |
 | 4. Graph to tools | Four agent tools: hybrid chunk search and fixed Cypher queries | **Done** |
 | 5. Tools to answers | Agent with checked sources, conversation memory, `POST /ask`, traces | **Done** |
-| 6. Answers to evidence | Golden set, plain RAG baseline, evaluation | Planned |
+| 6. Answers to evidence | Golden set, plain RAG baseline, evaluation | **Done** |
 | 7. Delivery | Docker image, CI, local Kubernetes | Planned |
 | 8. Presentation | Results table, final README | Planned |
 
@@ -220,6 +220,51 @@ asked only after the fixes, are reported apart: two answered from the right
 contracts; the third, which parties are bound by exclusivity across all
 contracts, covers only one of the nine, because no tool call lists who is
 bound without naming a party. Phase 6 measures the agent on a golden set.
+
+## How phase 6 works
+
+Forty questions with exact answers, built from CUAD's human annotations, go
+to two systems: GraphRAG, the phase 5 agent with its four tools, and plain
+RAG, the same agent with `search_chunks` only. Python scores what rules can
+read; Claude subagents judge the rest and every cited source.
+
+![Phase 6: the steps from the CUAD annotations to a score for each system, on a real question](docs/evaluation-pipeline.svg)
+
+| Run | System | Single-passage | Cross-document | All | Sources supported | Cost |
+|---|---|---|---|---|---|---|
+| 1 | Plain RAG | 19 of 20 | 4 of 20 | 23 of 40 | 75% | US$ 0.33 |
+| 1 | GraphRAG | 17 of 20 | 9 of 20 | 26 of 40 | 83% | US$ 0.09 |
+| 2 | Plain RAG | 18 of 20 | 5 of 20 | 23 of 40 | 69% | US$ 0.29 |
+| 2 | GraphRAG | 19 of 20 | 12 of 20 | **31 of 40** | 84% | US$ 0.09 |
+
+- **The golden set.** Twenty questions answered by one passage (a law, a
+  date, a yes or no) and twenty that need several contracts (how many, which
+  ones, which parties). Every answer is computed from CUAD's annotations, not
+  written by hand, and the set is frozen in
+  [golden-set.jsonl](docs/evaluation/golden-set.jsonl).
+- **Rules first, judges second.** Laws, dates, yes or no, counts and company
+  lists are read by `evaluation/scoring.py`: free, and the same verdict every
+  time. An answer the rules cannot read, and every cited source, goes to four
+  Claude subagents that follow [the same instructions](docs/evaluation/judge-instructions.md)
+  and see both systems shuffled together.
+- **Run 1 is frozen; run 2 comes after two fixes.** Every wrong answer of run
+  1 got a cause. Two fixes followed: the tool says when a field is missing
+  from the graph, so the agent reads the text instead of answering "not
+  stated" (A), and our quote check no longer drops parties the LLM had found
+  (B). A third, a looser clause check, was measured, did not pay off and was
+  reverted (C). GraphRAG gained five answers and lost none; plain RAG, whose
+  code did not change, gained five and lost five: that is the run-to-run
+  noise of an LLM agent.
+- **What is left is the extraction.** Seven of GraphRAG's nine wrong answers
+  are clauses the graph lacks or has in excess. The fixes were chosen on these
+  same questions, so they now work as a dev set: the system is frozen, and an
+  honest next measure needs contracts it has never seen.
+
+**Result.** As the spec expected, GraphRAG is far ahead on cross-document
+questions (12 against 5 of 20) and level on single-passage ones, at a third
+of plain RAG's cost and half its tokens. Every answer, cause and source is
+in [the results report](docs/evaluation/phase-6-results.md); both runs are
+experiments in LangSmith.
 
 ## Running it
 

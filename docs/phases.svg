@@ -34,6 +34,8 @@
 <rect x="40" y="320" width="600" height="50" rx="8" fill="#3A2A12" stroke="#E3A04A" stroke-width="0.8"/>
 <text x="60" y="340" font-size="14" font-weight="bold" fill="#F5C77E" dominant-baseline="central">6. Answers to evidence</text>
 <text x="60" y="358" font-size="12" fill="#E3A04A" dominant-baseline="central">Done when: plain RAG vs GraphRAG scored in LangSmith</text>
+<rect x="548" y="333" width="80" height="24" rx="12" fill="#E3A04A"/>
+<text x="588" y="345" font-size="12" font-weight="bold" fill="#0D1117" text-anchor="middle" dominant-baseline="central">✓ Done</text>
 <line x1="340" y1="370" x2="340" y2="380" stroke="#888780" stroke-width="1"/>
 <rect x="40" y="380" width="600" height="50" rx="8" fill="#3A2A12" stroke="#E3A04A" stroke-width="0.8"/>
 <text x="60" y="400" font-size="14" font-weight="bold" fill="#F5C77E" dominant-baseline="central">7. Delivery</text>
