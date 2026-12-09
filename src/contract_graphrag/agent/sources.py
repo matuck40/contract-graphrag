@@ -3,7 +3,7 @@
 The LLM writes each source as a chunk_id and a quote. It can invent a quote
 or change a word while copying (both seen in the first real runs), so a
 source is kept only when its quote is written, word for word, in the text a
-tool returned for that same chunk_id in this question. The comparison is the
+tool returned for that same chunk_id in this conversation. The comparison is the
 phase 2 one (quote_in_chunk): only spacing and line breaks may differ.
 """
 

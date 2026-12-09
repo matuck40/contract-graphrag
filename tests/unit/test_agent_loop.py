@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from contract_graphrag.agent.agent import ask, build_agent
 from contract_graphrag.agent.prompt import SYSTEM_PROMPT
+from contract_graphrag.agent.sources import check_sources
 from contract_graphrag.agent.tools import build_tools
 from contract_graphrag.config import Settings
 
@@ -59,13 +60,41 @@ def test_the_llm_sees_our_prompt_and_only_our_tools():
         ["search_chunks", "get_graph_context", "filter_contracts", "get_contract_details"])
 
 
-def test_tool_results_are_only_those_of_this_question():
+def test_tool_calls_are_this_questions_and_tool_results_the_threads():
     llm, agent = make([call("filter_contracts", party="Excite"), final("Three contracts."),
                        final("Two of them.")], checkpointer=InMemorySaver())
     ask(agent, "How many contracts bind Excite?", thread_id="t1")
     second = ask(agent, "And under New York law?", thread_id="t1")
 
     assert second.answer == "Two of them."
-    assert second.tool_calls == [] and second.tool_results == []
+    # The path is this question's; the results to check sources against are
+    # the whole thread's, which the LLM still sees (review finding 5).
+    assert second.tool_calls == [] and [r.tool for r in second.tool_results] == ["filter_contracts"]
     # The memory: the second call to the LLM carried the first question.
     assert "How many contracts bind Excite?" in [m.content for m in llm.sent[2]]
+
+
+class Passage(BaseModel):
+    doc_id: str
+    chunk_id: str
+    text: str
+
+
+def read_clause(doc_id: str, *, driver) -> Passage:
+    """Read a clause."""
+    return Passage(doc_id=doc_id, chunk_id="c1", text="Neither party may assign this Agreement.")
+
+
+def test_a_follow_up_may_cite_a_tool_result_of_an_earlier_question():
+    # Review finding 5: the prompt says "what the tools returned in this
+    # conversation", but only this question's results were checked, so a
+    # source read in the first question was dropped in the second.
+    _, agent = make([call("read_clause", doc_id="d1"), final("It restricts assignment.", ("c1", "Neither party may assign")),
+                     final("Yes, without consent.", ("c1", "Neither party may assign"))],
+                    checkpointer=InMemorySaver(), functions=[read_clause])
+    ask(agent, "What does the assignment clause say?", thread_id="t1")
+    second = ask(agent, "Is that a restriction?", thread_id="t1")
+
+    assert second.tool_calls == []  # nothing called in this question
+    kept, dropped = check_sources(second.sources, second.tool_results)
+    assert [(s.doc_id, s.chunk_id) for s in kept] == [("d1", "c1")] and dropped == []

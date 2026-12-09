@@ -52,7 +52,17 @@ class AgentAnswer(BaseModel):
     answer: str
     sources: list[Source]  # as the LLM wrote them; checked later (agent/sources.py)
     tool_calls: list[str]  # tool names in the order they were called: the path
-    tool_results: list[ToolResult]  # this question's only
+    # Every tool result of the thread, earlier questions too: the LLM sees
+    # them all and may cite any (the prompt says "in this conversation").
+    tool_results: list[ToolResult]
+
+
+def chat_model(settings: Settings) -> ChatOpenAI:
+    """The OpenAI chat model of LLM_MODEL. One call may last at most the time
+    limit: the client's own retries (two by default) would make a hung call
+    last three times as long, so there are none."""
+    return ChatOpenAI(model=settings.llm_model, temperature=0, timeout=settings.agent_timeout_s, max_retries=0,
+                      api_key=settings.openai_api_key.get_secret_value())
 
 
 def build_agent(tools: list[BaseTool], settings: Settings, *, model: BaseChatModel | None = None,
@@ -116,5 +126,5 @@ def ask(agent, question: str, thread_id: str, settings: Settings | None = None) 
         answer=final.answer,
         sources=final.sources,
         tool_calls=[c["name"] for m in turn if isinstance(m, AIMessage) for c in m.tool_calls],
-        tool_results=[ToolResult(tool=m.name, content=m.content) for m in turn if isinstance(m, ToolMessage)],
+        tool_results=[ToolResult(tool=m.name, content=m.content) for m in messages if isinstance(m, ToolMessage)],
     )
