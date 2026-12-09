@@ -1,0 +1,186 @@
+# Phase 6: Answers to Evidence — Implementation Plan
+
+> Tasks are done one at a time, in order. Each ends with a **Review** step that is checked before the next task starts. Steps use checkboxes (`- [ ]`) to track progress. Claude writes all code and tests; each piece is explained before moving on (dev-com-lucca plugin: `modo-dev` + `professor`).
+
+**Goal:** Measure whether the graph helps. Ask the same questions to a plain RAG agent (tool 1 only) and to the GraphRAG agent (all four tools), score both against answers taken from the CUAD annotations, and check whether each cited passage supports what the answer claims. All runs are recorded as LangSmith experiments, and the results table is written.
+
+**Architecture:**
+- A new `evaluation/golden.py` builds the golden set from `master_clauses.csv`. Its answers come from CUAD, never from our graph, so the graph is not graded against itself.
+- `agent/agent.py` gets a plain RAG variant: the same model and the same structured answer, with `search_chunks` as its only tool.
+- `evaluation/scoring.py` scores in plain Python every answer it can: counts, lists, laws, dates and yes/no.
+- Claude subagents judge the rest: answers written in free text, and whether each cited quote supports its claim. No OpenAI judge.
+- `scripts/evaluate.py` uploads the golden set as a LangSmith dataset and runs one experiment per system with `langsmith.evaluate`. The Python scores are evaluators. The subagents' verdicts are added to the same experiment rows as LangSmith feedback.
+
+**Tech Stack:** what phase 5 installed (`langsmith`, `langchain-openai`, `deepagents`). No new dependency is expected.
+
+**Spec:** `docs/spec.md` (sections 8.3, 9 phase 6, 9.1)
+
+## Global Constraints
+
+- **Done when** (spec 9, phase 6): "Both systems scored in LangSmith; results table written".
+- **Same conditions for both systems:** the same LLM (`LLM_MODEL`, `temperature=0`), the same questions and the same limits (12 steps, 60 s). The only difference is the tools.
+- **Golden answers come from CUAD annotations.** For counts and lists, a question is correct only on an exact match.
+- **The golden set is frozen before the first scored run.** The first full run is the honest score. Every fix made after it is reported as a second run, next to the first run's numbers, which are never replaced. This is the overfitting rule from phase 5.
+- **Only the agents call OpenAI.** Their answers are what is measured. Scoring costs nothing on the OpenAI bill: Python, or Claude subagents.
+- **Unit tests run offline,** with a fake LLM for the agent. Anything that calls OpenAI, Neo4j, OpenArch or LangSmith is marked `integration`, and each paid run states its cost first.
+- **The repository is in English only.**
+
+## Cost estimate (gpt-5.4-mini, agents only)
+
+Measured in phase 5: about US$ 0.017 per question answered by the agent.
+
+| Run | Answers | OpenAI cost |
+|---|---|---|
+| Dry run: 5 questions × 2 systems | 10 | ~US$ 0.17 |
+| First full run: 40 questions × 2 systems | 80 | ~US$ 1.36 |
+| `k` tuning: 20 single-passage questions × k = 3 and 10 | 40 | ~US$ 0.50 |
+| Second full run, after the fixes | 80 | ~US$ 1.36 |
+| **Phase total** | | **~US$ 3.40** |
+
+At most two full runs. Each run is announced with its cost before it starts. The subagent scoring uses the user's Claude usage, not the OpenAI bill.
+
+## Review Focus
+
+1. **A golden answer that is wrong because CUAD is wrong or ambiguous.** For example, a party name written two ways, or a date only in the PDF title. Expected: a hand check of 10 questions against the contract text (Task 1). Ambiguous questions are dropped and listed with the reason, not silently fixed.
+2. **A subagent judge that is too lenient or too strict.** Expected: its verdicts are checked against my labels and the user's on about 15 answers before the full run (Task 3). The agreement is reported. A subagent gets the question, the golden answer, the agent's answer and its sources, but never the other system's answer or my opinion.
+3. **A right answer worded differently** ("New York" vs "the laws of the State of New York"). Expected: correct for the free-text judge. For a count, only the number matters.
+4. **A question the GraphRAG agent cannot answer by design** (the exclusivity limit of phase 5). Expected: it is scored as wrong and named in the results, not removed from the set.
+5. **The plain RAG agent seeing tools it should not have.** Expected: a test shows that it receives exactly one tool (Task 2).
+6. **A failed or timed-out run** (504, 503). Expected: it counts as wrong and is logged with its error. It is not retried until it passes.
+
+## Decisions taken before Task 1 (proposed; the user confirms at the plan review)
+
+- **D1. The golden set is generated, not written by hand.** A script reads the CUAD annotations of our 30 contracts and writes the questions and answers, as spec 8.3 says.
+  - **Single-passage questions,** about one named contract:
+    - its governing law;
+    - its agreement or effective date;
+    - its expiration date;
+    - its parties;
+    - "does it have a <clause> clause?"
+  - **Cross-document questions:**
+    - how many contracts, or which ones, are governed by law L;
+    - which contracts party P signed;
+    - how many of P's contracts have clause C;
+    - which parties are in a contract with clause C.
+
+  About 20 questions per group. They are chosen by a fixed seed, so that each question type and each company of the subset appears.
+- **D2. Ask the agents directly, not through the API.** The evaluation calls `build_agent` in the same process. This saves the HTTP round trip, and LangSmith links each experiment row to its trace. The API was already tested in phase 5.
+- **D3. Plain RAG uses the same agent code with one tool.** The prompt drops the rules about the other three tools and keeps the rest: cite word for word, and say "not found" when nothing fits. The source check stays on for both systems.
+- **D4. Scoring, with no OpenAI judge.**
+  - **In Python:** counts, lists, laws, dates and yes/no. Python finds the number, the names, the date or the yes/no in the answer, normalized as in phase 3 (`party_key`, `jurisdiction_name`), and compares it with the golden answer. A count or a list is correct only on an exact match.
+  - **By Claude subagents:** an answer Python cannot read, and every free-text answer. A subagent says correct or incorrect against the golden answer, with a one-line reason.
+  - **Source quality** (measurement 3): for each kept source, a subagent says whether the quote supports the claim it is cited for. The score is the share of supported sources.
+  - **How the verdicts reach LangSmith:** the subagents write their verdicts to a JSON file. `evaluate.py --feedback` adds them to the experiment rows as feedback.
+  - **What this costs us:** rerunning the evaluation is not one command, because the subagent step is run again by hand. In exchange, scoring costs nothing on the OpenAI bill.
+- **D5. Results are a table in `docs/evaluation/phase-6-results.md`.** It shows, per group and per system:
+  - correct answers;
+  - supported sources;
+  - errors and timeouts;
+  - cost and tokens.
+
+  It links the LangSmith experiments. The README table is phase 8.
+
+---
+
+### Task 1: The golden set
+
+**Files:**
+- Create: `src/contract_graphrag/evaluation/golden.py`, `tests/unit/test_golden.py`, `docs/evaluation/golden-set.jsonl` (committed, frozen after the Review)
+
+- [ ] **Step 1:** Write the tests for one question builder per type, on CUAD rows written in the test. They cover:
+  - the answer;
+  - the question text naming the contract without ambiguity (the two Excite sponsorships);
+  - a missing CUAD answer, which makes no question.
+- [ ] **Step 2:** Build the questions and the selection with a fixed seed. Write the JSONL with `id`, `group`, `type`, `question`, `answer`, `answer_kind` (`text`, `count`, `list`, `yes_no`) and the contract `doc_id`s behind the answer.
+- [ ] **Review:** the user reads a sample. I check 10 answers by hand against the contract text. Wrong or ambiguous questions are dropped, with the reason written here. Then the set is frozen.
+- [ ] **Step 3: Commit** `feat(eval): golden set from the CUAD annotations`
+
+### Task 2: The plain RAG baseline
+
+**Files:**
+- Modify: `src/contract_graphrag/agent/agent.py`, `src/contract_graphrag/agent/prompt.py`
+- Test: `tests/unit/test_agent_baseline.py`
+
+- [ ] **Step 1:** Failing tests:
+  - the baseline receives exactly the `search_chunks` tool;
+  - its prompt does not name the other tools;
+  - its answer has the same shape as GraphRAG's and goes through the same source check.
+- [ ] **Step 2:** `build_agent(..., tools=...)` and a prompt variant.
+- [ ] **Review:** compare both prompts side by side.
+- [ ] **Step 3: Commit** `feat(agent): a plain RAG baseline with one tool`
+
+### Task 3: Scoring
+
+**Files:**
+- Create: `src/contract_graphrag/evaluation/scoring.py`, `tests/unit/test_scoring.py`, `docs/evaluation/judge-instructions.md` (what each subagent is given and must answer)
+
+- [ ] **Step 1:** Failing tests for the Python scorers:
+  - lists: the order does not matter, and an extra or a missing item is wrong;
+  - names are normalized as in phase 3;
+  - a count must be the same number;
+  - dates are compared in any common format;
+  - yes/no answers are read from the answer;
+  - an answer Python cannot read goes to the subagents, and is not marked wrong;
+  - source support is scored per source, and an answer with no source gets no score (not 100%).
+- [ ] **Step 2:** The scorers in the `langsmith.evaluate` evaluator shape, and the subagent instructions. The subagents' verdicts are written as JSON with a fixed shape: `{example_id, correct, reason}`, and per source `{supported, reason}`.
+- [ ] **Review (done after the Task 4 dry run, which gives the first real answers):** run the subagents on about 15 of those answers that both of us have labeled. Report the agreement, and fix the instructions if it is low.
+- [ ] **Step 3: Commit** `feat(eval): scoring in Python and the subagent judge instructions`
+
+### Task 4: The experiment runner and a dry run
+
+**Files:**
+- Create: `scripts/evaluate.py`; test `tests/unit/test_evaluate.py` for the pure parts
+
+- [ ] **Step 1:** Upload the golden set as a LangSmith dataset. The upload is idempotent: same name, same examples.
+- [ ] **Step 2:** `evaluate.py --system rag|graphrag [--limit N]` runs one experiment, named with the system, the model and the git commit. It records errors as wrong answers and saves the answers for the subagents. `evaluate.py --feedback <verdicts.json>` adds the subagents' verdicts to the experiment.
+- [ ] **Review (paid, about US$ 0.17):** a dry run on 5 questions for each system. Check the experiments in LangSmith (screenshots from the user).
+- [ ] **Step 3: Commit** `feat(eval): LangSmith experiments for both systems`
+
+### Task 5: First full run and the results table
+
+**Files:**
+- Create: `docs/evaluation/phase-6-results.md` (generated by `evaluate.py --report`)
+
+- [ ] **Step 1 (paid, about US$ 1.36):** a full run of both systems, then the subagent scoring.
+- [ ] **Step 2:** The report: the table of D5 and a list of the wrong answers. Each wrong answer gets one cause:
+  - the golden set;
+  - the extraction (phase 2-3);
+  - a tool limit;
+  - the agent's choice;
+  - retrieval;
+  - the judge.
+- [ ] **Review:** read the failures with the user. Decide which causes are fixed in Task 7 and which only get written down.
+- [ ] **Step 3: Commit** `docs: phase 6 first results`
+
+### Task 6: Tune `k` in search_chunks
+
+Spec 9.1 says `k` is tuned during evaluation, in a range of 3 to 10.
+
+- [ ] **Step 1 (paid, about US$ 0.50):** run plain RAG on the single-passage group with k = 3, 5 and 10.
+- [ ] **Review:** keep the default, or change it with the numbers that justify the change. Spec 9.1 is updated if the default changes.
+- [ ] **Step 2: Commit** if anything changed.
+
+### Task 7: Fixes chosen from the failures
+
+The list is decided at Task 5's Review. Candidates known today:
+- **The exclusivity limit:** list who a clause binds without naming a party.
+- **The 3 weak evidence edges.**
+
+Rules for each fix:
+- a test first;
+- prefer the tool or the data over the prompt;
+- one commit per fix.
+
+- [ ] **Step 1:** the fixes, one per commit.
+- [ ] **Step 2 (paid, about US$ 1.36):** a second full run, then the subagent scoring. Its numbers go next to the first run's in the results table, never in their place.
+- [ ] **Review:** the before and after table.
+
+### Task 8: Pending from phase 4
+
+- [ ] Regenerate `docs/evaluation/phase-4-tools.md` on the current graph, which has had edge texts since phase 5. Commit if anything changed.
+
+### Task 9: Before the PR
+
+- [ ] The full test suite. The reviewer subagent gets only the branch and the goal, and its findings go to the user.
+- [ ] The README: the phase 6 status, and "How phase 6 works" with one figure (golden set → two agents → judges → LangSmith → table). Spec 8.3 gets the measured result.
+- [ ] The PR text in English. The user merges.
