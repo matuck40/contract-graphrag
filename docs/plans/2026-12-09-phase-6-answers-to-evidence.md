@@ -187,3 +187,8 @@ Rules for each fix:
 - [ ] The full test suite. The reviewer subagent gets only the branch and the goal, and its findings go to the user.
 - [ ] The README: the phase 6 status, and "How phase 6 works" with one figure (golden set → two agents → judges → LangSmith → table). Spec 8.3 gets the measured result.
 - [ ] The PR text in English. The user merges.
+
+## Notes for later (not in this phase)
+
+- **Large tool results and the hidden `read_file`.** Deep Agents' `FilesystemMiddleware` cannot be removed (the docs call it required scaffolding). It still offloads any tool result over 20,000 tokens (about 80,000 characters) to its virtual filesystem and leaves the LLM a 10-line preview with "use read_file". Our harness profile hides `read_file` (`BUILT_IN_TOOLS` in `agent/agent.py`), so such a result could not be read back. Our tools return a few passages at a time, far below the limit, but the largest real result was not measured. Options: show only `read_file` and `grep`, or a test that no tool result can pass the limit. Found by reading `deepagents` 0.7.46 (`graph.py`, `middleware/filesystem.py`) and https://docs.langchain.com/oss/python/deepagents/context-engineering#offloading.
+- **MCP and a second source (idea for a later phase).** Connect an MCP server, for example SharePoint, next to the Neo4j graph, so one agent answers over both. Deep Agents connects MCP servers; this project uses none yet.
