@@ -82,10 +82,13 @@ def test_feedback_from_the_verdicts():
                      {"chunk_id": "c2", "supported": False, "reason": "other contract"}]},
         {"example_id": "e2", "run_id": "r2", "correct": True, "reason": "both contracts", "sources": []},
     ]
-    assert feedback_items(verdicts) == [
-        {"run_id": "r1", "key": "source_support", "score": 0.5,
+    # session_id names each run's experiment: LangSmith deprecates feedback
+    # without it (the warning seen in phase 6, ends after Feb 15, 2027).
+    sessions = {"r1": "exp-a", "r2": "exp-b"}
+    assert feedback_items(verdicts, sessions) == [
+        {"run_id": "r1", "session_id": "exp-a", "key": "source_support", "score": 0.5,
          "comment": "c1: states the law | c2: other contract"},
-        {"run_id": "r2", "key": "correct", "score": 1, "comment": "both contracts"},
+        {"run_id": "r2", "session_id": "exp-b", "key": "correct", "score": 1, "comment": "both contracts"},
     ]
 
 

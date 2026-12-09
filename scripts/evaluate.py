@@ -2,7 +2,7 @@
 
     uv run --env-file .env python scripts/evaluate.py --system graphrag [--limit 5]
     uv run --env-file .env python scripts/evaluate.py --system rag [--limit 5]
-    uv run --env-file .env python scripts/evaluate.py --feedback <verdicts.json>
+    uv run --env-file .env python scripts/evaluate.py --feedback <verdicts.json> --experiments <rag> <graphrag>
     uv run --env-file .env python scripts/evaluate.py --report run1 --verdicts <file> \
         --causes <file> --experiments <rag experiment> <graphrag experiment>
 
@@ -115,11 +115,19 @@ def run(system: str, limit: int | None) -> None:
           f"({sum(scored)} correct); {len(items)} items for the subagents")
 
 
-def add_feedback(path: Path) -> None:
+def add_feedback(path: Path, experiments: list[str]) -> None:
     client = Client()
-    items = feedback_items(json.loads(path.read_text()))
+    # Each run's experiment id, from the rows saved by the run: LangSmith
+    # deprecates feedback that does not name it (ends after Feb 15, 2027).
+    sessions = {}
+    for name in experiments:
+        session = str(client.read_project(project_name=name).id)
+        rows = json.loads((OUT_DIR / f"{name}.json").read_text())
+        sessions.update({row["run_id"]: session for row in rows})
+    items = feedback_items(json.loads(path.read_text()), sessions)
     for item in items:
-        client.create_feedback(run_id=item["run_id"], key=item["key"], score=item["score"], comment=item["comment"])
+        client.create_feedback(run_id=item["run_id"], session_id=item["session_id"], key=item["key"],
+                               score=item["score"], comment=item["comment"])
     print(f"{len(items)} feedback items added")
 
 
@@ -159,7 +167,9 @@ def main() -> None:
     if args.report:
         write_report(args.report, args.verdicts, args.causes, args.experiments)
     elif args.feedback:
-        add_feedback(args.feedback)
+        if not args.experiments:
+            parser.error("--feedback needs --experiments <rag> <graphrag>")
+        add_feedback(args.feedback, args.experiments)
     elif args.system:
         run(args.system, args.limit)
     else:

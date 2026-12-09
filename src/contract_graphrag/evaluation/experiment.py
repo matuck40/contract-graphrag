@@ -96,20 +96,22 @@ def subagent_items(rows: list[dict]) -> list[dict]:
     return items
 
 
-def feedback_items(verdicts: list[dict]) -> list[dict]:
+def feedback_items(verdicts: list[dict], sessions: dict[str, str]) -> list[dict]:
     """The subagents' verdicts as LangSmith feedback on each run: `correct`
     where they judged the answer, `source_support` (the share of supported
-    sources, measurement 3) where they judged the sources."""
+    sources, measurement 3) where they judged the sources. `sessions` maps a
+    run id to its experiment's id: feedback without it is deprecated."""
     items = []
     for verdict in verdicts:
+        target = {"run_id": verdict["run_id"], "session_id": sessions[verdict["run_id"]]}
         if verdict.get("correct") is not None:
-            items.append({"run_id": verdict["run_id"], "key": "correct",
+            items.append({**target, "key": "correct",
                           "score": int(verdict["correct"]), "comment": verdict["reason"]})
         sources = verdict.get("sources") or []
         if sources:
             share = sum(s["supported"] for s in sources) / len(sources)
             comment = " | ".join(f"{s['chunk_id']}: {s['reason']}" for s in sources)
-            items.append({"run_id": verdict["run_id"], "key": "source_support",
+            items.append({**target, "key": "source_support",
                           "score": share, "comment": comment})
     return items
 
