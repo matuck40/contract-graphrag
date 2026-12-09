@@ -62,9 +62,9 @@
 **Interfaces:**
 - Produces: `build_tools(driver, oa, openai_client, settings) -> list[BaseTool]`.
 
-- [ ] **Step 1: Failing tests:** the schema of each tool has only the LLM's arguments (no `driver`); the description is the phase 4 docstring; a `ToolInputError` comes back as text; the result is the JSON of the Pydantic model.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS; full suite green.
-- [ ] **Review:** print one tool's JSON Schema, side by side with the function signature.
+- [x] **Step 1: Failing tests:** the schema of each tool has only the LLM's arguments (no `driver`); the description is the phase 4 docstring; a `ToolInputError` comes back as text; the result is the JSON of the Pydantic model.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS; full suite green.
+- [x] **Review:** print one tool's JSON Schema, side by side with the function signature. Done: 6 tests; the description is the docstring without the code's indentation (`inspect.cleandoc`).
 - [ ] **Step 5: Commit** `feat(agent): the four tools for the agent`
 
 ### Task 3: System prompt
