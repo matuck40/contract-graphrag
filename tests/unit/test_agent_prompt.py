@@ -33,3 +33,13 @@ def test_it_says_to_quote_the_quotes_and_name_parties_as_the_tools_do():
     assert "filter_contracts returns quotes" in text
     # Task 10: asked about "Exite", it answered "Exite, Inc." after the tool said "Excite, Inc.".
     assert "as the tools write them" in text
+
+
+def test_it_says_to_search_inside_the_contract_the_question_names():
+    text = SYSTEM_PROMPT.lower()
+    # Task 10: "the Vitamin Shoppe agreement" was answered with the same
+    # sentence from the CyberShop contract: two Excite contracts share it.
+    assert "doc_id first" in text
+    # A second run added a guessed clause_category to that first filter and found nothing.
+    assert "party only" in text
+    assert "the one the question names" in text

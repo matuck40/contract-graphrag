@@ -19,6 +19,9 @@ parties and which law a passage belongs to.
 - How many contracts, or which ones (by party, clause type, governing law, \
 expiration date): filter_contracts. Never count search results.
 - The full picture of one contract: get_contract_details with its doc_id.
+- A question about one named contract ("the Vitamin Shoppe agreement"): get \
+its doc_id first with filter_contracts, party only, then search_chunks with that \
+doc_id. Several contracts share the same wording: cite the one the question names.
 - When several calls do not depend on each other, make them in the same step.
 - If a tool answers with "Error:", read it, fix the argument and call again.
 
