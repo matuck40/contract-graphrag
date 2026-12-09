@@ -60,9 +60,7 @@ def build_agent(tools: list[BaseTool], settings: Settings, *, model: BaseChatMod
     """The compiled graph. `model` is for tests (a scripted LLM); by default
     the OpenAI model of LLM_MODEL. Without a checkpointer there is no memory."""
     if model is None:
-        # One LLM call may not take the whole time limit on its own.
-        model = ChatOpenAI(model=settings.llm_model, temperature=0, timeout=settings.agent_timeout_s,
-                           api_key=settings.openai_api_key.get_secret_value())
+        model = chat_model(settings)
     # Deep Agents looks the profile up by provider:model when the graph is built.
     register_harness_profile(f"openai:{settings.llm_model}", HarnessProfile(excluded_tools=BUILT_IN_TOOLS))
     return create_deep_agent(
@@ -73,6 +71,14 @@ def build_agent(tools: list[BaseTool], settings: Settings, *, model: BaseChatMod
         response_format=ProviderStrategy(FinalAnswer),
         checkpointer=checkpointer,
     )
+
+
+def _answered(state: dict) -> bool:
+    """True when this step was the final answer: the last message is the LLM's
+    reply with no tool call. (structured_response alone is not enough: the
+    saved state keeps the previous question's answer.)"""
+    last = state["messages"][-1]
+    return isinstance(last, AIMessage) and not last.tool_calls and "structured_response" in state
 
 
 def ask(agent, question: str, thread_id: str, settings: Settings | None = None) -> AgentAnswer:
@@ -91,7 +97,10 @@ def ask(agent, question: str, thread_id: str, settings: Settings | None = None) 
             config={"configurable": {"thread_id": thread_id}, "recursion_limit": steps},
             stream_mode="values",
         ):
-            if time.monotonic() > deadline:
+            # A final answer that arrives late is still kept: it is saved in the
+            # thread already, and throwing it away would leave the thread
+            # remembering a reply the user never saw.
+            if time.monotonic() > deadline and not _answered(state):
                 raise AgentLimitError(f"no answer within {seconds:g} seconds")
     except GraphRecursionError as error:
         raise AgentLimitError(f"no answer within {steps} steps") from error
