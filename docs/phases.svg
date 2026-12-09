@@ -16,14 +16,20 @@
 <rect x="40" y="140" width="600" height="50" rx="8" fill="#0F2E25" stroke="#3FB68B" stroke-width="0.8"/>
 <text x="60" y="160" font-size="14" font-weight="bold" fill="#7EE2B8" dominant-baseline="central">3. Facts to graph</text>
 <text x="60" y="178" font-size="12" fill="#3FB68B" dominant-baseline="central">Done when: 30 contracts in Neo4j, extraction scored against CUAD</text>
+<rect x="548" y="153" width="80" height="24" rx="12" fill="#3FB68B"/>
+<text x="588" y="165" font-size="12" font-weight="bold" fill="#0D1117" text-anchor="middle" dominant-baseline="central">✓ Done</text>
 <line x1="340" y1="190" x2="340" y2="200" stroke="#888780" stroke-width="1"/>
 <rect x="40" y="200" width="600" height="50" rx="8" fill="#221F45" stroke="#9D95F0" stroke-width="0.8"/>
 <text x="60" y="220" font-size="14" font-weight="bold" fill="#C4BEFF" dominant-baseline="central">4. Graph to tools</text>
 <text x="60" y="238" font-size="12" fill="#9D95F0" dominant-baseline="central">Done when: the 4 tools return the shapes of section 5</text>
+<rect x="548" y="213" width="80" height="24" rx="12" fill="#9D95F0"/>
+<text x="588" y="225" font-size="12" font-weight="bold" fill="#0D1117" text-anchor="middle" dominant-baseline="central">✓ Done</text>
 <line x1="340" y1="250" x2="340" y2="260" stroke="#888780" stroke-width="1"/>
 <rect x="40" y="260" width="600" height="50" rx="8" fill="#221F45" stroke="#9D95F0" stroke-width="0.8"/>
 <text x="60" y="280" font-size="14" font-weight="bold" fill="#C4BEFF" dominant-baseline="central">5. Tools to answers</text>
 <text x="60" y="298" font-size="12" fill="#9D95F0" dominant-baseline="central">Done when: POST /ask answers with sources; traces show the tool path</text>
+<rect x="548" y="273" width="80" height="24" rx="12" fill="#9D95F0"/>
+<text x="588" y="285" font-size="12" font-weight="bold" fill="#0D1117" text-anchor="middle" dominant-baseline="central">✓ Done</text>
 <line x1="340" y1="310" x2="340" y2="320" stroke="#888780" stroke-width="1"/>
 <rect x="40" y="320" width="600" height="50" rx="8" fill="#3A2A12" stroke="#E3A04A" stroke-width="0.8"/>
 <text x="60" y="340" font-size="14" font-weight="bold" fill="#F5C77E" dominant-baseline="central">6. Answers to evidence</text>

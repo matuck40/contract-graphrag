@@ -23,7 +23,7 @@ The full design is in [docs/spec.md](docs/spec.md).
 | 2. Chunks to facts | LLM extraction into a fixed schema, verbatim-quote check | **Done** |
 | 3. Facts to graph | Clause check, normalization, Neo4j load, extraction evaluation | **Done** |
 | 4. Graph to tools | Four agent tools: hybrid chunk search and fixed Cypher queries | **Done** |
-| 5. Tools to answers | Agent, conversation memory, `POST /ask` | Planned |
+| 5. Tools to answers | Agent with checked sources, conversation memory, `POST /ask`, traces | **Done** |
 | 6. Answers to evidence | Golden set, plain RAG baseline, evaluation | Planned |
 | 7. Delivery | Docker image, CI, local Kubernetes | Planned |
 | 8. Presentation | Results table, final README | Planned |
@@ -173,6 +173,53 @@ description.
 the full graph ([report](docs/evaluation/phase-4-tools.md)): 9 calls, every
 answer in the expected shape, from 542 to 6,879 characters (about 140 to
 1,700 tokens) of JSON for the LLM to read.
+
+## How phase 5 works
+
+A question goes to `POST /ask`. The agent reads it, picks one of the four
+tools, reads the JSON it gets back, and repeats until it can answer. Every
+quote in the answer is then checked against what the tools returned, before
+the answer leaves the API.
+
+![Phase 5: the steps from a question to an answer with checked sources, on a real run](docs/agent-pipeline.svg)
+
+- **Deep Agents builds the loop; we give it what runs inside.** The model
+  (`gpt-5.4-mini`, `temperature=0`), the system prompt, the four phase 4
+  functions as tools, and the answer's shape: `{answer, sources: [{chunk_id,
+  quote}]}`, enforced by OpenAI's structured output. Deep Agents' own tools
+  (files, to-do list, sub-agents) are switched off: the LLM sees only ours.
+- **A source is kept only if it can be checked.** Its quote must be written,
+  word for word, in a tool result of the conversation with the same
+  `chunk_id`, and be at least three words long; our code then adds the
+  contract's `doc_id`. In the first real runs the LLM invented quotes and
+  changed words in real ones; both are dropped and logged, never shown.
+- **Every fact comes with text to quote.** `filter_contracts` returns the
+  matching clauses, and the sentence that names the party or the law: at
+  load time each party and law edge of the graph keeps the sentence of its
+  chunk that names it.
+- **Memory per conversation.** LangGraph saves the conversation in Postgres
+  after every step, keyed by `thread_id`; sending the same `thread_id` again
+  continues it. A second question on a thread that is still answering gets
+  `409`.
+- **Limits and errors.** At most 12 graph steps and 60 seconds per question
+  (`504`); a service down gives `503`, any other error `500` with no details.
+  `GET /health` names the service that is down.
+- **Traced.** With a LangSmith key in `.env`, every question appears in
+  LangSmith with each LLM call, its exact messages and tools, and each tool
+  call with its arguments and result.
+
+More diagrams: [the agent graph and where each part is written](docs/agent-graph.svg)
+and [one conversation, step by step: what each checkpoint saves](docs/agent-conversation.svg).
+
+**Result.** The questions of spec 5.2 and the plan's checks, through the
+running API ([report](docs/evaluation/phase-5-answers.md)): every answer
+cites the right contract, and the question about something the contracts do
+not cover is answered "not found" with no source. Those questions were also
+used to find and fix the agent's mistakes, so three held-out questions,
+asked only after the fixes, are reported apart: two answered from the right
+contracts; the third, which parties are bound by exclusivity across all
+contracts, covers only one of the nine, because no tool call lists who is
+bound without naming a party. Phase 6 measures the agent on a golden set.
 
 ## Running it
 
