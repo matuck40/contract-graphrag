@@ -243,6 +243,11 @@ Response `200` when everything is reachable, `503` otherwise:
 Kubernetes uses it for readiness and liveness probes: traffic is held while a
 dependency is down, and the container is restarted if the API stops responding.
 
+The connections are opened when the API starts: if Neo4j or Postgres is down
+at that moment, the API does not start and Kubernetes restarts it until the
+dependency is back. A dependency lost later gives `503` and is reconnected
+on its own.
+
 ### 6.4 Errors
 
 | Code | When |
