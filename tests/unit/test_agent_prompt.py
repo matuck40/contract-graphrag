@@ -24,3 +24,12 @@ def test_it_says_how_to_cite():
 
 def test_it_says_what_to_do_when_nothing_is_found():
     assert "not found" in SYSTEM_PROMPT.lower()
+
+
+def test_it_says_to_quote_the_quotes_and_name_parties_as_the_tools_do():
+    text = SYSTEM_PROMPT.lower()
+    # Task 10: with a law or party filter the agent quoted a bare "Delaware";
+    # filter_contracts now returns the sentence naming them, in quotes.
+    assert "filter_contracts returns quotes" in text
+    # Task 10: asked about "Exite", it answered "Exite, Inc." after the tool said "Excite, Inc.".
+    assert "as the tools write them" in text
