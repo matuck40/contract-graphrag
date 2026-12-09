@@ -175,3 +175,10 @@ def test_the_golden_law_next_to_another_law_or_not_found_goes_to_the_judges(text
     # Review finding 2: naming the golden law anywhere scored correct, while
     # the judges count "the right value and also a wrong one" as incorrect.
     assert score_answer(q("law", "New York"), text).correct is None
+
+
+def test_none_next_to_a_total_goes_to_the_judges():
+    # Review finding 4: the 5 is how many contracts were looked at, not the
+    # count; "none" and a number together need reading.
+    verdict = score_answer(q("count", 0), "None of Premier Nutrition's 5 contracts has it.")
+    assert verdict.correct is None

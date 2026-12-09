@@ -149,6 +149,10 @@ def _score_count(golden: int, text: str) -> Verdict:
         return Verdict(True, f"counts {golden}")
     if golden in found:
         return Verdict(None, f"several numbers: {sorted(found)}")
+    # "None of its 5 contracts": the number may be a total, not the count
+    # (review finding 4).
+    if found and _ZERO.search(text):
+        return Verdict(None, f"says none and also {sorted(found)}")
     if found:
         return Verdict(False, f"counts {sorted(found)}, not {golden}")
     if _ZERO.search(text):
