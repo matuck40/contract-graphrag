@@ -410,6 +410,7 @@ def test_party_name_split_by_markdown_bold_is_kept():
     graph, report = _one_party_build(text, party)
     assert [p.name for p in graph.parties] == [FEDERATED]
     assert _party_problems(report) == []
+    assert report.weak_quotes == []  # the name is in its quote once the stars are gone
 
 
 def test_party_defined_by_reference_and_named_in_a_table_is_kept():
@@ -421,6 +422,9 @@ def test_party_defined_by_reference_and_named_in_a_table_is_kept():
                       quote='the company set forth below ("Company")')
     graph, report = _one_party_build(text, party)
     assert [p.name for p in graph.parties] == ["Bravatek Solutions, Inc."]
+    # Review finding 7: kept, but its PARTY_TO quote does not name it, and
+    # the report says so (not counted as dropped).
+    assert report.weak_quotes == ["party Bravatek Solutions, Inc.: name not in its quote, only in the preamble"]
 
 
 def test_party_named_nowhere_in_the_preamble_is_still_dropped():

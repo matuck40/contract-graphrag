@@ -58,6 +58,7 @@ class BuildReport:
     discarded_quotes: list[str] = field(default_factory=list)  # quote not in its chunk
     unknown_parties: list[str] = field(default_factory=list)  # mention not in the header
     value_mismatches: list[str] = field(default_factory=list)  # value not in its quote
+    weak_quotes: list[str] = field(default_factory=list)  # kept, but its quote does not name it
 
 
 def _plain(text: str) -> str:
@@ -149,9 +150,13 @@ class _Merger:
             # the name in a table after it: the whole preamble is accepted then.
             # A name written nowhere in the preamble is still an invention.
             preamble_text = " ".join(chunk["text"] for chunk in pre)
-            if not _names_in_quote(party.quote, [party.name]) and not _names_in_quote(preamble_text, [party.name]):
-                self.report.value_mismatches.append(f"party {party.name}: name not in its quote or the preamble")
-                continue
+            if not _names_in_quote(party.quote, [party.name]):
+                if not _names_in_quote(preamble_text, [party.name]):
+                    self.report.value_mismatches.append(f"party {party.name}: name not in its quote or the preamble")
+                    continue
+                # Kept, but its PARTY_TO evidence does not name it: said in
+                # the report, not counted as dropped (review finding 7).
+                self.report.weak_quotes.append(f"party {party.name}: name not in its quote, only in the preamble")
             self.parties.append(party)
             self.party_chunk[party.name] = found["id"]
             for name in [party.name, party.role, *party.aliases]:
