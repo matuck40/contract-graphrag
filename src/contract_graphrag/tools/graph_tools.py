@@ -108,6 +108,25 @@ def get_contract_details(doc_id: str, *, driver: Driver) -> ContractDetails:
 # --- filter_contracts -------------------------------------------------------
 
 
+# A clause text sent with filter_contracts is cut to about this many
+# characters (the average is 259, the longest 1,885).
+QUOTE_CHARS = 300
+
+
+def short_quote(text: str) -> str:
+    """The text, or its first words up to QUOTE_CHARS. Cut between two words
+    and with nothing added, so it is still a word-for-word copy of the passage
+    (the answer's sources are checked that way)."""
+    if len(text) <= QUOTE_CHARS:
+        return text
+    return text[: text.rfind(" ", 0, QUOTE_CHARS + 1)]
+
+
+class Quote(BaseModel):
+    chunk_id: str
+    text: str  # word for word from that chunk (checked in phase 2)
+
+
 class ContractMatch(BaseModel):
     doc_id: str
     title: str
@@ -118,6 +137,9 @@ class ContractMatch(BaseModel):
     # with only a date filter, the chunk that names the parties (the
     # contract's header). Never empty.
     chunk_ids: list[str]
+    # The matching clauses' text, to quote; empty without a clause filter,
+    # because the other facts (party, law) are edges and hold no text.
+    quotes: list[Quote] = []
 
 
 class FilterResult(BaseModel):
@@ -159,7 +181,9 @@ RETURN size(matched) AS count,
              + CASE WHEN $category IS NULL AND $side IS NULL
                     THEN [(:Party {{name: $party}})-[r:PARTY_TO]->(c) | r.chunk_id] ELSE [] END
              + [(c)-[r:GOVERNED_BY]->(:Jurisdiction {{name: $jurisdiction}}) | r.chunk_id],
-     header: [(:Party)-[r:PARTY_TO]->(c) | r.chunk_id]
+     header: [(:Party)-[r:PARTY_TO]->(c) | r.chunk_id],
+     quotes: CASE WHEN $category IS NULL AND $side IS NULL THEN []
+             ELSE [(c)-[:HAS_CLAUSE]->(k:Clause) WHERE {_CLAUSE_MATCHES} | {{chunk_id: k.chunk_id, text: k.text}}] END
   }}] AS contracts
 """
 
@@ -188,8 +212,8 @@ def filter_contracts(
     """Count and list contracts by party, clause type, governing law or expiration date.
 
     Use for "how many" and "which contracts" questions across contracts: the
-    count is exact. Do not use to read clause text (use get_contract_details
-    or search_chunks).
+    count is exact. Do not use to read a contract in full (use
+    get_contract_details or search_chunks).
 
     Args:
         party: A company name as written in the question, e.g. "Excite".
@@ -202,8 +226,9 @@ def filter_contracts(
         expires_after: Date as YYYY-MM-DD; same rule.
         limit: How many contracts to list, 1 to 50; count covers all of them.
 
-    Returns count and, per contract, doc_id, title, the other parties, the law
-    and the chunk_ids where the match is found (to cite).
+    Returns count and, per contract, doc_id, title, the other parties, the law,
+    the chunk_ids where the match is found and, with a clause filter, quotes
+    (each matching clause's text with its chunk_id, to cite).
     """
     # Check every value first; names become the exact spelling of the graph.
     if party is not None:
@@ -232,7 +257,8 @@ def filter_contracts(
         # empty when the filter is off. Repeats dropped, order kept.
         sources = item.pop("evidence") or item["header"]
         del item["header"]
-        contracts.append({**item, "chunk_ids": list(dict.fromkeys(sources))})
+        quotes = [{**q, "text": short_quote(q["text"])} for q in item.pop("quotes")]
+        contracts.append({**item, "chunk_ids": list(dict.fromkeys(sources)), "quotes": quotes})
     return FilterResult(count=row["count"], contracts=contracts)
 
 

@@ -90,6 +90,10 @@ def test_filter_item_cites_the_matching_clause(driver, tool_graph):
     assert item.chunk_ids == [tool_graph.name("c2000000-0000-4000-8000-000000000003")]
     assert item.counterparties == [tool_graph.name("Excite, Inc.")]
     assert item.jurisdiction == tool_graph.name("New York")
+    # The clause's own text comes along, so the answer can quote it word for word.
+    assert [(q.chunk_id, q.text) for q in item.quotes] == [(
+        tool_graph.name("c2000000-0000-4000-8000-000000000003"),
+        "During the term, Provider shall not offer search services to any other web portal.")]
 
 
 def test_filter_by_jurisdiction(driver, tool_graph):
@@ -102,6 +106,8 @@ def test_filter_by_jurisdiction(driver, tool_graph):
 def test_filter_by_party_cites_the_party_to_fact(driver, tool_graph):
     result = filter_contracts(party=tool_graph.name("Acme Search"), driver=driver)
     assert result.contracts[0].chunk_ids == [tool_graph.name("c2000000-0000-4000-8000-000000000001")]
+    # Edges hold no text: without a clause filter there is nothing to quote.
+    assert result.contracts[0].quotes == []
 
 
 def test_filter_by_date_alone_still_cites_a_source(driver, tool_graph):
