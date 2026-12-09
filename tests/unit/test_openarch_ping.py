@@ -1,0 +1,25 @@
+"""OpenArchClient.ping, the /health probe: reads the root folder's record,
+which needs a valid login."""
+
+import httpx
+import pytest
+
+from contract_graphrag.openarch import OpenArchClient, OpenArchError
+
+
+def client(status: int, seen: list) -> OpenArchClient:
+    oa = OpenArchClient("http://openarch.test", "user", "password")
+    oa._http = httpx.Client(base_url="http://openarch.test", transport=httpx.MockTransport(
+        lambda request: (seen.append(request), httpx.Response(status, json={"sys_id": "root"}))[1]))
+    return oa
+
+
+def test_ping_reads_the_root_folder():
+    seen = []
+    client(200, seen).ping()
+    assert seen[0].url.path == "/api/documents/path/"
+
+
+def test_ping_fails_on_a_bad_login():
+    with pytest.raises(OpenArchError, match="401"):
+        client(401, []).ping()

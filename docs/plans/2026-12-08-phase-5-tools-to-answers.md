@@ -131,10 +131,10 @@
 - Create: `src/contract_graphrag/api/__init__.py`, `src/contract_graphrag/api/app.py`
 - Test: `tests/unit/test_api.py` (FastAPI `TestClient`, fake agent and fake health checks)
 
-- [ ] **Step 1: Failing tests:** `POST /ask` 200 shape (spec 6.2), new `thread_id` when absent; `422` on empty question; `504` on `AgentLimitError`; `503` when a service is down; `500` with no detail on any other error; `409` when a question arrives for a `thread_id` that is still answering (added at Task 2: two runs on one thread would each save over the other's memory); `GET /health` 200 / 503 per service.
-- [ ] **Step 2:** Implement: clients and agent created once at startup (lifespan); `/ask` runs the agent, checks the sources, answers.
-- [ ] **Step 3:** Run it: `uv run uvicorn contract_graphrag.api.app:app` and one `curl`.
-- [ ] **Review:** Swagger at `/docs`; Review Focus 6 by stopping Neo4j.
+- [x] **Step 1: Failing tests:** `POST /ask` 200 shape (spec 6.2), new `thread_id` when absent; `422` on empty question; `504` on `AgentLimitError`; `503` when a service is down; `500` with no detail on any other error; `409` when a question arrives for a `thread_id` that is still answering (added at Task 2: two runs on one thread would each save over the other's memory); `GET /health` 200 / 503 per service.
+- [x] **Step 2:** Implement: clients and agent created once at startup (lifespan); `/ask` runs the agent, checks the sources, answers.
+- [x] **Step 3:** Run it: `uv run uvicorn contract_graphrag.api.app:app` and one `curl`.
+- [x] **Review:** Swagger at `/docs`; Review Focus 6 by stopping Neo4j. Done: 13 tests (11 API, 2 for the new `OpenArchClient.ping`, the OpenArch health probe). A real question took 7.5 s: 200, 17 sources kept, 1 dropped (its quote was not word for word in the clause). With Neo4j stopped, `/health` gave 503 naming `neo4j` and `/ask` gave 503; after restarting it, 200. Found: FastAPI's `TestClient` runs the lifespan only inside `with`, so the given services are set on `app.state` at once and the lifespan opens only the real ones. The 409 lock lives in one process; several API workers would need a shared lock. Spec 6.4 now lists the 409.
 - [ ] **Step 4: Commit** `feat(api): POST /ask and GET /health`
 
 ### Task 9: LangSmith traces
