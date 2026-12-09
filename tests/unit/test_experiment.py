@@ -4,10 +4,15 @@ verdicts turned into feedback."""
 
 import json
 
+import httpx
+import openai
+import pytest
+
 from contract_graphrag.agent.agent import AgentAnswer, AgentLimitError, Source, ToolResult
 from contract_graphrag.evaluation.experiment import (
     examples,
     experiment_prefix,
+    failed_answer,
     feedback_items,
     run_question,
     subagent_items,
@@ -55,6 +60,27 @@ def test_a_limit_or_a_service_error_is_an_answer_of_none_not_a_crash():
 
     out = run_question(ask, "Anything?")
     assert out["answer"] is None and "60 seconds" in out["error"]
+
+
+@pytest.mark.parametrize("status, error", [(429, openai.RateLimitError), (500, openai.InternalServerError)])
+def test_an_openai_rate_limit_or_server_error_is_an_answer_of_none(status, error):
+    # Review finding 1: these escaped, LangSmith kept outputs=None and the
+    # script crashed after the paid run.
+    response = httpx.Response(status, request=httpx.Request("POST", "https://api.openai.com/v1/responses"))
+
+    def ask(question):
+        raise error("busy", response=response, body=None)
+
+    out = run_question(ask, "Anything?")
+    assert out["answer"] is None and error.__name__ in out["error"]
+
+
+def test_a_run_with_no_outputs_becomes_a_failed_answer_the_judges_skip():
+    outputs = failed_answer("ValueError: boom")
+    assert outputs == {"answer": None, "sources": [], "dropped": 0, "tool_calls": [], "error": "ValueError: boom"}
+    row = {"run_id": "r1", "outputs": outputs, "python": {"score": 0, "comment": ""},
+           "example": {"id": "e1", "question": "q", "answer": "a", "contracts": []}}
+    assert subagent_items([row]) == []
 
 
 def test_experiment_prefix_names_system_model_and_commit():

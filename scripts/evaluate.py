@@ -34,6 +34,7 @@ from contract_graphrag.evaluation.experiment import (
     DATASET_NAME,
     examples,
     experiment_prefix,
+    failed_answer,
     pick,
     feedback_items,
     final_scores,
@@ -101,7 +102,9 @@ def run(system: str, limit: int | None) -> None:
                 "run_id": str(row["run"].id),
                 "example": {"id": example.metadata["id"], "group": example.metadata["group"],
                             "question": example.inputs["question"], **example.outputs},
-                "outputs": row["run"].outputs,
+                # A run that raised has no outputs: kept as a failed answer, so
+                # the judges' items and the report still work (review finding 1).
+                "outputs": row["run"].outputs or failed_answer(f"no outputs: {row['run'].error}"),
                 "python": {"score": evaluation.score, "comment": evaluation.comment},
             })
 

@@ -12,7 +12,7 @@ the ones the user would see.
 
 from collections.abc import Callable
 
-from openai import APITimeoutError
+from openai import APIStatusError, APITimeoutError
 
 from contract_graphrag.agent.agent import AgentAnswer, AgentLimitError
 from contract_graphrag.agent.sources import check_sources
@@ -47,14 +47,19 @@ def pick(every: list, order: list[str], limit: int | None) -> list:
     return [e for pair in zip(single, cross) for e in pair][:limit]
 
 
+def failed_answer(error: str) -> dict:
+    """The outputs of a question that got no answer: scored wrong, no sources."""
+    return {"answer": None, "sources": [], "dropped": 0, "tool_calls": [], "error": error}
+
+
 def run_question(ask: Callable[[str], AgentAnswer], question: str) -> dict:
-    """One question through one agent. A limit, a timeout or a service down
-    is an answer of None with the error: scored wrong, never retried."""
+    """One question through one agent. A limit, a timeout, a service down or
+    an OpenAI error status (429 rate limit, 5xx) is an answer of None with
+    the error: scored wrong, never retried."""
     try:
         result = ask(question)
-    except (AgentLimitError, APITimeoutError, *SERVICE_ERRORS) as error:
-        return {"answer": None, "sources": [], "dropped": 0, "tool_calls": [],
-                "error": f"{type(error).__name__}: {error}"}
+    except (AgentLimitError, APITimeoutError, APIStatusError, *SERVICE_ERRORS) as error:
+        return failed_answer(f"{type(error).__name__}: {error}")
     kept, dropped = check_sources(result.sources, result.tool_results)
     return {
         "answer": result.answer,
