@@ -6,7 +6,7 @@ What: read every contract graph (data/interim/facts_checked: extracted in
 phase 2, clauses checked in Task 6b), give party and jurisdiction names one
 spelling across contracts, replace each contract's
 placeholder doc_id (its file name) with its OpenArch document id, write the
-contracts to Neo4j, then the AMENDS edges between them, and print the counts.
+contracts to Neo4j (each law and party edge with the sentence that names it), then the AMENDS edges between them, and print the counts.
 
 Why: the agent filters chunk searches by the OpenArch id (spec 4.2), so the
 graph must use the same id. All ids are looked up first: if one contract is
@@ -23,6 +23,7 @@ from contract_graphrag.extraction.clause_check import CHECKED_DIR, stale_checks
 from contract_graphrag.extraction.extract import CHUNKS_DIR, load_chunks
 from contract_graphrag.extraction.schema import ContractGraph, Relationship
 from contract_graphrag.graph.amends import amendment_links
+from contract_graphrag.graph.evidence import edge_texts
 from contract_graphrag.graph.neo4j_load import (
     create_constraints,
     graph_counts,
@@ -146,14 +147,21 @@ def main() -> None:
         if opts.reset:
             reset_graph(driver)
         create_constraints(driver)
+        with_text = edges = 0
         for key, graph in prepared.items():
-            load_contract(driver, graph)
+            # Each law and party edge keeps the sentence of its chunk that names it.
+            chunks = {c["id"]: c["text"] for c in load_chunks(CHUNKS_DIR / f"{key}.json")}
+            texts = edge_texts(graph, chunks)
+            with_text += len(texts)
+            edges += sum(r.type in ("PARTY_TO", "GOVERNED_BY") for r in graph.relationships)
+            load_contract(driver, graph, texts)
             print(f"loaded {key}")
         load_amends(driver, amends)
         counts = graph_counts(driver)
 
     print(f"\n{len(prepared)} contracts, {len(amends)} AMENDS edges. Neo4j now holds:")
     print("  " + ", ".join(f"{name} {n}" for name, n in counts.items()))
+    print(f"  {with_text} of {edges} law and party edges hold the sentence that names them")
     sys.exit(0)
 
 

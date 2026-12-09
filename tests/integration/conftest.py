@@ -88,6 +88,10 @@ class ToolGraph:
         return f"{self.prefix}-{value}"
 
 
+EDGE_TEXT = {"GOVERNED_BY": "This Agreement shall be governed by the laws of {}.",
+             "PARTY_TO": "This Agreement is made by {}."}
+
+
 @pytest.fixture
 def tool_graph(driver, prefix) -> ToolGraph:
     """Vitamin Shoppe and the second contract loaded together: Excite is one
@@ -95,6 +99,9 @@ def tool_graph(driver, prefix) -> ToolGraph:
     ids = ToolGraph(prefix, vitamin_id=str(uuid.uuid4()), second_id=str(uuid.uuid4()))
     for path, doc_id in ((VITAMIN, ids.vitamin_id), (SECOND, ids.second_id)):
         graph = prefixed(read_graph(path), prefix, doc_id)
-        load_contract(driver, graph)
+        # Law and party edges hold the sentence naming them (graph.evidence).
+        texts = {(r.type, r.source, r.target): EDGE_TEXT[r.type].format(r.target if r.type == "GOVERNED_BY" else r.source)
+                 for r in graph.relationships if r.type in EDGE_TEXT}
+        load_contract(driver, graph, texts)
         driver.execute_query("MATCH (c:Contract {doc_id: $d}) SET c.test_prefix = $p", d=doc_id, p=prefix)
     return ids

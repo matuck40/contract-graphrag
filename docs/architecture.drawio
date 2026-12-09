@@ -58,7 +58,7 @@
         <mxCell id="8hiZ7aZumVpDDdp2fzoA-63" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" value="&lt;b&gt;LLM&lt;/b&gt;&lt;br&gt;external API" vertex="1">
           <mxGeometry height="60" width="120" x="1090" y="274" as="geometry" />
         </mxCell>
-        <mxCell id="8hiZ7aZumVpDDdp2fzoA-64" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=12;" value="&lt;b&gt;OpenArch&lt;/b&gt;&lt;br&gt;vector search" vertex="1">
+        <mxCell id="8hiZ7aZumVpDDdp2fzoA-64" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=12;" value="&lt;b&gt;OpenArch&lt;/b&gt;&lt;br&gt;hybrid search" vertex="1">
           <mxGeometry height="60" width="130" x="330" y="434" as="geometry" />
         </mxCell>
         <mxCell id="8hiZ7aZumVpDDdp2fzoA-65" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=12;" value="&lt;b&gt;Neo4j&lt;/b&gt;&lt;br&gt;prebuilt queries" vertex="1">

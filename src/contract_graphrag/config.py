@@ -17,7 +17,8 @@ class Settings(BaseSettings):
     if it is missing, creating Settings fails at once with a clear message."""
 
     # Read .env from the current folder (the repository root); variables
-    # meant for later phases (POSTGRES_*) are ignored here.
+    # read by other tools (POSTGRES_PASSWORD for Docker, LANGSMITH_*) are
+    # ignored here.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     openarch_url: str
@@ -34,6 +35,12 @@ class Settings(BaseSettings):
     neo4j_uri: str = "bolt://localhost:7687"
     neo4j_user: str = "neo4j"
     neo4j_password: SecretStr
+    # Postgres, the agent's conversation memory (phase 5). Optional: only the
+    # agent with memory needs it. Secret because the URL holds the password.
+    postgres_url: SecretStr | None = None
+    # Limits per question (spec 9.1): steps of the agent loop and seconds.
+    agent_recursion_limit: int = 12
+    agent_timeout_s: float = 60
 
 
 @lru_cache

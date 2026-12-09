@@ -45,7 +45,7 @@ REL_QUERIES = {
         f"UNWIND $rows AS row "
         f"MATCH (a:{src} {{{NODE_KEYS[src]}: row.source}}) "
         f"MATCH (b:{dst} {{{NODE_KEYS[dst]}: row.target}}) "
-        f"MERGE (a)-[r:{rel}]->(b) SET r.chunk_id = row.chunk_id, r.role = row.role"
+        f"MERGE (a)-[r:{rel}]->(b) SET r.chunk_id = row.chunk_id, r.role = row.role, r.text = row.text"
     )
     for rel, (src, dst) in _ENDPOINTS.items()
 }
@@ -67,8 +67,11 @@ DELETE p
 """
 
 
-def graph_to_rows(graph: ContractGraph) -> dict[str, list[dict]]:
+def graph_to_rows(graph: ContractGraph, texts: dict[tuple[str, str, str], str] | None = None) -> dict[str, list[dict]]:
     """Plain rows per node label and per relationship type, for UNWIND $rows.
+
+    texts gives some edges the sentence that proves them, by (type, source,
+    target) (graph.evidence); every other edge gets text None.
 
     mode="json" turns dates into ISO text ("1998-09-23"), a type the driver
     can send; every key of counts() is present, empty lists included.
@@ -80,7 +83,8 @@ def graph_to_rows(graph: ContractGraph) -> dict[str, list[dict]]:
         rows[label] = [item.model_dump(mode="json") for item in items]
     for rel in graph.relationships:
         rows[rel.type].append({"source": rel.source, "target": rel.target,
-                               "chunk_id": rel.chunk_id, "role": rel.role})
+                               "chunk_id": rel.chunk_id, "role": rel.role,
+                               "text": (texts or {}).get((rel.type, rel.source, rel.target))})
     return rows
 
 
@@ -90,10 +94,10 @@ def create_constraints(driver: Driver) -> None:
         driver.execute_query(query)
 
 
-def _write(tx: ManagedTransaction, graph: ContractGraph) -> None:
+def _write(tx: ManagedTransaction, graph: ContractGraph, texts: dict | None = None) -> None:
     """Clear the contract's old facts, then MERGE nodes before the edges that need them."""
     tx.run(_CLEAR_CONTRACT, doc_ids=[c.doc_id for c in graph.contracts])
-    rows = graph_to_rows(graph)
+    rows = graph_to_rows(graph, texts)
     for label, query in NODE_QUERIES.items():
         if rows[label]:
             tx.run(query, rows=rows[label])
@@ -102,10 +106,10 @@ def _write(tx: ManagedTransaction, graph: ContractGraph) -> None:
             tx.run(query, rows=rows[rel])
 
 
-def load_contract(driver: Driver, graph: ContractGraph) -> None:
+def load_contract(driver: Driver, graph: ContractGraph, texts: dict | None = None) -> None:
     """Write one contract graph in a single transaction: all of it or nothing."""
     with driver.session() as session:
-        session.execute_write(_write, graph)
+        session.execute_write(_write, graph, texts)
 
 
 def load_amends(driver: Driver, rels: list[Relationship]) -> None:
@@ -114,7 +118,7 @@ def load_amends(driver: Driver, rels: list[Relationship]) -> None:
     Kept apart from load_contract: putting the base contract inside the
     amendment's graph would make load_contract clear the base's clauses.
     """
-    rows = [{"source": r.source, "target": r.target, "chunk_id": r.chunk_id, "role": None}
+    rows = [{"source": r.source, "target": r.target, "chunk_id": r.chunk_id, "role": None, "text": None}
             for r in rels if r.type == "AMENDS"]
     if rows:
         driver.execute_query(REL_QUERIES["AMENDS"], rows=rows)

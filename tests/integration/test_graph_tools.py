@@ -90,6 +90,10 @@ def test_filter_item_cites_the_matching_clause(driver, tool_graph):
     assert item.chunk_ids == [tool_graph.name("c2000000-0000-4000-8000-000000000003")]
     assert item.counterparties == [tool_graph.name("Excite, Inc.")]
     assert item.jurisdiction == tool_graph.name("New York")
+    # The clause's own text comes along, so the answer can quote it word for word.
+    assert [(q.chunk_id, q.text) for q in item.quotes] == [(
+        tool_graph.name("c2000000-0000-4000-8000-000000000003"),
+        "During the term, Provider shall not offer search services to any other web portal.")]
 
 
 def test_filter_by_jurisdiction(driver, tool_graph):
@@ -97,11 +101,19 @@ def test_filter_by_jurisdiction(driver, tool_graph):
     assert [c.doc_id for c in result.contracts] == [tool_graph.second_id]
     # The source of the match: the chunk the GOVERNED_BY fact was read from.
     assert result.contracts[0].chunk_ids == [tool_graph.name("c2000000-0000-4000-8000-000000000003")]
+    # And the sentence of that chunk naming the law, to quote (phase 5, Task 10).
+    law = tool_graph.name("New York")
+    assert [(q.chunk_id, q.text) for q in result.contracts[0].quotes] == [
+        (tool_graph.name("c2000000-0000-4000-8000-000000000003"), f"This Agreement shall be governed by the laws of {law}.")]
 
 
 def test_filter_by_party_cites_the_party_to_fact(driver, tool_graph):
     result = filter_contracts(party=tool_graph.name("Acme Search"), driver=driver)
     assert result.contracts[0].chunk_ids == [tool_graph.name("c2000000-0000-4000-8000-000000000001")]
+    # Without a clause filter, the quote is the sentence naming the party.
+    party = tool_graph.name("Acme Search Corp.")
+    assert [(q.chunk_id, q.text) for q in result.contracts[0].quotes] == [
+        (tool_graph.name("c2000000-0000-4000-8000-000000000001"), f"This Agreement is made by {party}.")]
 
 
 def test_filter_by_date_alone_still_cites_a_source(driver, tool_graph):
@@ -186,3 +198,16 @@ def test_context_does_not_spread_through_the_law(driver, tool_graph):
     text = "\n".join(context.statements)
     assert "OTHER_CALIFORNIA_CONTRACT" not in text
     assert "-PARTY_TO" in text  # the contract's own parties are there
+
+
+def test_an_empty_filter_on_a_known_party_says_why_and_names_its_contracts(driver, tool_graph):
+    # Task 11: "the Vitamin Shoppe agreement" filtered with a guessed clause
+    # type gave count 0, and the agent concluded the contract did not exist.
+    result = filter_contracts(party=tool_graph.name("Acme Search"), clause_category="Exclusivity", driver=driver)
+    assert result.count == 0
+    assert "Acme Search Corp." in result.hint and tool_graph.second_id in result.hint
+    assert "search_chunks" in result.hint
+
+
+def test_no_hint_when_something_matches(driver, tool_graph):
+    assert filter_contracts(party=tool_graph.name("Acme Search"), driver=driver).hint is None

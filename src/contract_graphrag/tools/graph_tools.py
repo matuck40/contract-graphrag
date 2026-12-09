@@ -108,6 +108,26 @@ def get_contract_details(doc_id: str, *, driver: Driver) -> ContractDetails:
 # --- filter_contracts -------------------------------------------------------
 
 
+# A clause text sent with filter_contracts is cut to about this many
+# characters (the average is 259, the longest 1,885).
+QUOTE_CHARS = 300
+
+
+def short_quote(text: str) -> str:
+    """The text, or its first words up to QUOTE_CHARS. Cut between two words
+    and with nothing added, so it is still a word-for-word copy of the passage
+    (the answer's sources are checked that way)."""
+    if len(text) <= QUOTE_CHARS:
+        return text
+    cut = text.rfind(" ", 0, QUOTE_CHARS + 1)
+    return text[: cut if cut > 0 else QUOTE_CHARS]  # no space to cut at: cut mid-word
+
+
+class Quote(BaseModel):
+    chunk_id: str
+    text: str  # word for word from that chunk (checked in phase 2)
+
+
 class ContractMatch(BaseModel):
     doc_id: str
     title: str
@@ -118,11 +138,32 @@ class ContractMatch(BaseModel):
     # with only a date filter, the chunk that names the parties (the
     # contract's header). Never empty.
     chunk_ids: list[str]
+    # Text to quote, each with its chunk_id: the matching clauses; with no
+    # clause filter, the sentence naming the party; with a law filter, the
+    # sentence naming the law (kept on those edges at load, graph.evidence).
+    quotes: list[Quote] = []
 
 
 class FilterResult(BaseModel):
     count: int  # every matching contract, also those beyond `limit`
     contracts: list[ContractMatch]  # the first `limit` ones, by title
+    # Why nothing matched, when a known party was given: its contracts, so an
+    # empty answer is not read as "this contract does not exist".
+    hint: str | None = None
+
+
+_PARTY_CONTRACTS = """
+MATCH (:Party {name: $party})-[:PARTY_TO]->(c:Contract)
+RETURN c.doc_id AS doc_id, c.title AS title ORDER BY c.title, c.doc_id
+"""
+
+
+def _empty_hint(driver: Driver, party: str) -> str:
+    """What to do when a filter on a known party matched nothing."""
+    found = driver.execute_query(_PARTY_CONTRACTS, party=party).records
+    listed = "; ".join(f"{r['title']} (doc_id {r['doc_id']})" for r in found[:10])
+    return (f"{party} is a party to {len(found)} contract(s), but none matches the other filters: {listed}. "
+            "To read what one says, use search_chunks with its doc_id, or get_contract_details.")
 
 
 # A clause "matches" when it has the category (if given) and binds or
@@ -159,7 +200,14 @@ RETURN size(matched) AS count,
              + CASE WHEN $category IS NULL AND $side IS NULL
                     THEN [(:Party {{name: $party}})-[r:PARTY_TO]->(c) | r.chunk_id] ELSE [] END
              + [(c)-[r:GOVERNED_BY]->(:Jurisdiction {{name: $jurisdiction}}) | r.chunk_id],
-     header: [(:Party)-[r:PARTY_TO]->(c) | r.chunk_id]
+     header: [(:Party)-[r:PARTY_TO]->(c) | r.chunk_id],
+     quotes: CASE WHEN $category IS NULL AND $side IS NULL THEN []
+             ELSE [(c)-[:HAS_CLAUSE]->(k:Clause) WHERE {_CLAUSE_MATCHES} | {{chunk_id: k.chunk_id, text: k.text}}] END
+           + CASE WHEN $category IS NULL AND $side IS NULL
+                  THEN [(:Party {{name: $party}})-[r:PARTY_TO]->(c) WHERE r.text IS NOT NULL
+                        | {{chunk_id: r.chunk_id, text: r.text}}] ELSE [] END
+           + [(c)-[r:GOVERNED_BY]->(:Jurisdiction {{name: $jurisdiction}}) WHERE r.text IS NOT NULL
+              | {{chunk_id: r.chunk_id, text: r.text}}]
   }}] AS contracts
 """
 
@@ -188,8 +236,8 @@ def filter_contracts(
     """Count and list contracts by party, clause type, governing law or expiration date.
 
     Use for "how many" and "which contracts" questions across contracts: the
-    count is exact. Do not use to read clause text (use get_contract_details
-    or search_chunks).
+    count is exact. Do not use to read a contract in full (use
+    get_contract_details or search_chunks).
 
     Args:
         party: A company name as written in the question, e.g. "Excite".
@@ -202,8 +250,10 @@ def filter_contracts(
         expires_after: Date as YYYY-MM-DD; same rule.
         limit: How many contracts to list, 1 to 50; count covers all of them.
 
-    Returns count and, per contract, doc_id, title, the other parties, the law
-    and the chunk_ids where the match is found (to cite).
+    Returns count and, per contract, doc_id, title, the other parties, the law,
+    the chunk_ids where the match is found and quotes to cite (the matching
+    clauses, or the sentences naming the party or the law). If nothing
+    matches a known party, hint lists its contracts.
     """
     # Check every value first; names become the exact spelling of the graph.
     if party is not None:
@@ -232,8 +282,10 @@ def filter_contracts(
         # empty when the filter is off. Repeats dropped, order kept.
         sources = item.pop("evidence") or item["header"]
         del item["header"]
-        contracts.append({**item, "chunk_ids": list(dict.fromkeys(sources))})
-    return FilterResult(count=row["count"], contracts=contracts)
+        quotes = [{**q, "text": short_quote(q["text"])} for q in item.pop("quotes")]
+        contracts.append({**item, "chunk_ids": list(dict.fromkeys(sources)), "quotes": quotes})
+    hint = _empty_hint(driver, party) if row["count"] == 0 and party is not None else None
+    return FilterResult(count=row["count"], contracts=contracts, hint=hint)
 
 
 # --- get_graph_context ------------------------------------------------------

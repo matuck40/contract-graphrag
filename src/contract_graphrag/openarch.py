@@ -102,6 +102,11 @@ class OpenArchClient:
             raise OpenArchError(f"{method} {url} -> {response.status_code}: {response.text[:500]}")
         return response
 
+    def ping(self) -> None:
+        """Raise unless OpenArch answers: reads the root folder's record, which
+        also checks the login. Used by the API's /health."""
+        self._call("GET", "/api/documents/path/")
+
     # --- Documents (records in MongoDB) ------------------------------------
 
     def get(self, doc_id: str) -> dict:
