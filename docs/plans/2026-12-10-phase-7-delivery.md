@@ -80,14 +80,25 @@
 
 ### Task 4: The manifests (`k8s/`)
 
-- [ ] Ask before installing `kind` (`brew install kind`).
-- [ ] `k8s/kind-config.yaml` with the `data/` mount.
-- [ ] ConfigMap with the public settings; the Secret command (`kubectl create secret generic ... --from-env-file=.env`) written in the README, not a file.
-- [ ] Postgres and Neo4j StatefulSets with volumes and Services.
-- [ ] MongoDB, its replica-set init Job, OpenSearch and OpenArch, translated from `infra/docker-compose.yml`, with volumes.
-- [ ] API Deployment (1 replica, readiness and liveness on `/health`, memory requests) and Service.
-- [ ] Ingestion Job (same image, `python -m contract_graphrag.pipeline`, the `data/` volume, `backoffLimit` set).
-- [ ] **Review (the "done when"):** a fresh `kind create cluster`, `kind load docker-image`, the Secret, `kubectl apply -f k8s/`; all pods ready; the Job completes with 30 and 30; `kubectl port-forward` and two `POST /ask` answered with sources (~US$ 0.05, said before running). Output pasted. The cluster is deleted afterwards.
+- [x] Ask before installing `kind` (`brew install kind`).
+- [x] `infra/kind-config.yaml` with the `data/` mount (kept in `infra/`, not in `k8s/`, so that `kubectl apply -f k8s/` does not try to apply it).
+- [x] ConfigMap with the public settings; the Secret command (`kubectl create secret generic ... --from-env-file=.env`) kept out of `k8s/`; it goes in the README in Task 6.
+- [x] Postgres and Neo4j StatefulSets with volumes and Services.
+- [x] MongoDB, its replica-set init Job, OpenSearch and OpenArch, translated from `infra/docker-compose.yml`, with volumes.
+- [x] API Deployment (1 replica, readiness on `/health`, liveness on the TCP port only, memory requests) and Service.
+- [x] Ingestion Job (same image, `python -m contract_graphrag.pipeline`, the `data/` volume, `backoffLimit: 3`).
+- [x] **Review (the "done when"):** a fresh `kind create cluster`, `kind load docker-image`, the Secret, `kubectl apply -f k8s/`; all pods ready; the Job completes with 30 and 30; `kubectl port-forward` and two `POST /ask` answered with sources (~US$ 0.05, said before running). Output pasted. The cluster is deleted afterwards.
+- Result: on a fresh cluster, every pod was ready with 0 restarts and the Job completed on its first try in about 6 minutes: `30 contracts, 618 chunks, 0 failed`, then `Contract 30, Party 31, Clause 168, Jurisdiction 8, PARTY_TO 62, HAS_CLAUSE 168, BINDS 247, BENEFITS 225, GOVERNED_BY 24, AMENDS 2`. Through the port-forward, "Which contracts are governed by the laws of Delaware?" answered with 2 contracts and 2 quoted sources (HTTP 200), and the follow-up "How many of them are there?" on the same thread answered "2 contracts" (HTTP 200), so the Postgres memory works in the cluster.
+- Deviations and findings:
+  - Neo4j crashed at start with `Unrecognized setting ... PORT.7687.TCP.PORT`: Kubernetes adds service-link variables such as `NEO4J_PORT_7687_TCP_PORT`, and the Neo4j image reads every `NEO4J_*` variable as a setting. Fixed with `enableServiceLinks: false` on the Neo4j pod.
+  - `kind load docker-image` fails for the public multi-platform images; the node pulls them from the internet instead. Only our image needs loading.
+  - On the first, non-fresh cluster, deleting and recreating the Job let two Job pods overlap, and one failed with a 409 "concurrent update" from OpenArch; the retry passed. On the fresh cluster it did not happen.
+  - The first `POST /ask` gave HTTP 500 because the OpenAI key had expired. The API reports an upstream auth error as 500; a 503 would be clearer (for the review).
+
+### Task 4b: One command for the local cluster (`scripts/kind-up.sh`, added on 2026-12-10)
+
+- [ ] Added at the user's request: creating the Secret by hand is easy to forget after changing `.env`. A script creates the cluster if it does not exist, loads the image, recreates the Secret from `.env`, applies `k8s/` and restarts the API.
+- [ ] **Review:** run it on the existing cluster (it must be safe to rerun) and on a fresh one; all pods ready.
 
 ### Task 5: CI (`.github/workflows/ci.yml`)
 
