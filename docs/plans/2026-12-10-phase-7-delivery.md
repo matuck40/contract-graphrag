@@ -71,10 +71,12 @@
 
 ### Task 3: The API in Kubernetes conditions
 
-- [ ] Test first: with Postgres down at startup, the app still starts; `/health` answers 503 and names Postgres; once Postgres answers, `/health` is 200 and `/ask` works.
-- [ ] Test first: a Neo4j query that runs past its timeout ends with a clear error instead of hanging.
-- [ ] The code changes for both.
-- [ ] **Review:** tests green; the earlier API tests still pass.
+- [x] Test first: with Postgres down at startup, the app still starts; `/health` answers 503 and names Postgres; once Postgres answers, `/health` is 200 and `/ask` works.
+- [x] Test first: a Neo4j query that runs past its timeout ends with a clear error instead of hanging.
+- [x] The code changes for both.
+- [x] **Review:** tests green; the earlier API tests still pass.
+- Result: the checkpointer opens without waiting for Postgres and creates its tables on the first health check or question (`LazyPostgresSaver.ensure_tables`); `/health` waits at most 2 s for Postgres. The tools get a `TimedDriver`: each query carries `NEO4J_QUERY_TIMEOUT_S` (default 10), and a timed-out query is a 504. By hand: API started with Postgres stopped, `/health` 503 naming Postgres; Postgres started, `/health` 200 two seconds later. 373 offline tests and the 5 memory integration tests (scripted LLM, free) pass.
+- Note for Task 4: liveness should not depend on Postgres, or a Postgres outage would restart the API for nothing. Readiness uses `/health`; liveness needs a check of the process only.
 
 ### Task 4: The manifests (`k8s/`)
 

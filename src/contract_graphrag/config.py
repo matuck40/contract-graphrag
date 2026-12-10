@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     # Limits per question (spec 9.1): steps of the agent loop and seconds.
     agent_recursion_limit: int = 12
     agent_timeout_s: float = 60
+    # Limit per Neo4j query of the tools (phase 7): a stuck query fails, it
+    # does not hold the question.
+    neo4j_query_timeout_s: float = 10
 
 
 @lru_cache

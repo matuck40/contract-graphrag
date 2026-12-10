@@ -12,6 +12,7 @@ from neo4j.exceptions import ServiceUnavailable
 from contract_graphrag.agent.agent import AgentAnswer, AgentLimitError, Source, ToolResult
 from contract_graphrag.api.app import Services, create_app, embeddings_client
 from contract_graphrag.config import Settings
+from contract_graphrag.tools.timeout import GraphQueryTimeout
 
 CLAUSE = "Neither party may assign this Agreement, in whole or in part"
 RESULT = ToolResult(tool="filter_contracts", content=json.dumps({"count": 1, "contracts": [{
@@ -127,6 +128,15 @@ def test_a_second_question_while_the_thread_is_answering_is_409():
     assert first["r"].status_code == 200
     # Once the first one is done, the thread takes questions again.
     assert api.post("/ask", json={"question": "d", "thread_id": "t"}).status_code == 200
+
+
+def test_a_graph_query_past_its_time_limit_is_504():
+    def ask(question, thread_id):
+        raise GraphQueryTimeout("a graph query did not finish within 10 s")
+
+    response = client(ask=ask).post("/ask", json={"question": "q"})
+    assert response.status_code == 504
+    assert "graph" in response.json()["detail"]
 
 
 def test_health_ok():

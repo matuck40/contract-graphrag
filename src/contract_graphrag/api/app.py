@@ -29,6 +29,7 @@ from contract_graphrag.agent.sources import CheckedSource, check_sources
 from contract_graphrag.agent.tools import build_tools
 from contract_graphrag.config import Settings, get_settings
 from contract_graphrag.openarch import OpenArchClient, OpenArchError
+from contract_graphrag.tools.timeout import GraphQueryTimeout, TimedDriver
 
 log = logging.getLogger(__name__)
 
@@ -75,7 +76,9 @@ def real_services() -> Iterator[Services]:
         open_checkpointer(settings) as saver,
     ):
         oa = OpenArchClient.from_settings(settings)
-        deps = {"driver": driver, "oa": oa, "settings": settings, "openai_client": embeddings_client(settings)}
+        # The tools get the driver with a time limit on each query.
+        deps = {"driver": TimedDriver(driver, settings.neo4j_query_timeout_s), "oa": oa, "settings": settings,
+                "openai_client": embeddings_client(settings)}
         agent = build_agent(build_tools(deps), settings, checkpointer=saver)
 
         def ask_with_memory(question: str, thread_id: str) -> AgentAnswer:
@@ -122,7 +125,7 @@ def create_app(services: Services | None = None) -> FastAPI:
             busy.add(thread_id)
         try:
             result = app.state.services.ask(request.question, thread_id)
-        except AgentLimitError as error:
+        except (AgentLimitError, GraphQueryTimeout) as error:
             raise HTTPException(504, f"The agent stopped: {error}.") from error
         except openai.APITimeoutError as error:
             # Checked before SERVICE_ERRORS: openai counts a timeout as a
