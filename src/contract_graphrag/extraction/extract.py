@@ -142,6 +142,7 @@ def print_report(graph: ContractGraph, report: BuildReport) -> None:
         ("quote not in its chunk", report.discarded_quotes),
         ("unknown party", report.unknown_parties),
         ("value not in its quote", report.value_mismatches),
+        ("kept, quote does not name it", report.weak_quotes),
     ):
         for item in items:
             print(f"    {title}: {item}")

@@ -58,11 +58,14 @@ class BuildReport:
     discarded_quotes: list[str] = field(default_factory=list)  # quote not in its chunk
     unknown_parties: list[str] = field(default_factory=list)  # mention not in the header
     value_mismatches: list[str] = field(default_factory=list)  # value not in its quote
+    weak_quotes: list[str] = field(default_factory=list)  # kept, but its quote does not name it
 
 
 def _plain(text: str) -> str:
-    """Lower case, whitespace collapsed: the form used by the value check."""
-    return re.sub(r"\s+", " ", text).strip().lower()
+    """Lower case, markdown bold/italic stars removed, whitespace collapsed:
+    the form used by the value check. The stars come from the PDF-to-markdown
+    step and can fall inside a name ("INVESTMENT **MANAGEMENT", phase 6)."""
+    return re.sub(r"\s+", " ", text.replace("*", "")).strip().lower()
 
 
 def _names_in_quote(quote: str, names: list[str] | tuple[str, ...]) -> bool:
@@ -142,9 +145,18 @@ class _Merger:
             if found is None:
                 self.report.discarded_quotes.append(f"party {party.name}: quote not in the preamble ({pre[0]['id']}...)")
                 continue
+            # The name is usually in the party's own quote. Some contracts define
+            # the party by reference ("the company set forth below") and write
+            # the name in a table after it: the whole preamble is accepted then.
+            # A name written nowhere in the preamble is still an invention.
+            preamble_text = " ".join(chunk["text"] for chunk in pre)
             if not _names_in_quote(party.quote, [party.name]):
-                self.report.value_mismatches.append(f"party {party.name}: name not in its quote")
-                continue
+                if not _names_in_quote(preamble_text, [party.name]):
+                    self.report.value_mismatches.append(f"party {party.name}: name not in its quote or the preamble")
+                    continue
+                # Kept, but its PARTY_TO evidence does not name it: said in
+                # the report, not counted as dropped (review finding 7).
+                self.report.weak_quotes.append(f"party {party.name}: name not in its quote, only in the preamble")
             self.parties.append(party)
             self.party_chunk[party.name] = found["id"]
             for name in [party.name, party.role, *party.aliases]:

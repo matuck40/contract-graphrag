@@ -61,6 +61,28 @@ class ContractDetails(BaseModel):
     clauses: list[ClauseFacts]
     amends: list[ContractRef]  # older contracts this one changes
     amended_by: list[ContractRef]  # newer contracts that change this one
+    hint: str | None = None  # the fields the graph lacks (missing_fields_hint)
+
+
+# The fields a question most often asks for. One the extraction missed is
+# empty here, though the contract text may well state it (phase 3: 25% recall
+# on expiration dates).
+_CHECKED_FIELDS = ("agreement_date", "effective_date", "expiration_date", "jurisdiction")
+
+
+def missing_fields_hint(fields: dict) -> str | None:
+    """Name the fields the graph lacks, and say that this is not an answer.
+
+    Phase 6, run 1: given an empty date, the agent answered "not stated"
+    three times; the contract text had each date. An empty field means the
+    extraction did not find it, so the text is the place to look.
+    """
+    missing = [name for name in _CHECKED_FIELDS if fields.get(name) is None]
+    if not missing:
+        return None
+    return (f"Not in the graph: {', '.join(missing)}. This means the extraction did not find them, "
+            "not that the contract lacks them: to answer about one, search_chunks with this doc_id "
+            "and read the text.")
 
 
 # One query: the contract node, then each list from its own COLLECT { }
@@ -86,6 +108,7 @@ def get_contract_details(doc_id: str, *, driver: Driver) -> ContractDetails:
 
     Use when one contract is known and you need its full picture. Do not use to
     search for text or to compare many contracts (use filter_contracts first).
+    A field the graph lacks is named in hint: read the text for it.
 
     Args:
         doc_id: The contract's doc_id, as returned by search_chunks or filter_contracts.
@@ -95,9 +118,11 @@ def get_contract_details(doc_id: str, *, driver: Driver) -> ContractDetails:
     if not records:
         raise ToolInputError(f"No contract with doc_id {doc_id}: use a doc_id returned by another tool.")
     row = records[0]
+    jurisdiction = row["laws"][0] if row["laws"] else None
     return ContractDetails(
         **row["contract"],  # doc_id, title, dates... (extra properties are ignored)
-        jurisdiction=row["laws"][0] if row["laws"] else None,
+        jurisdiction=jurisdiction,
+        hint=missing_fields_hint({**row["contract"], "jurisdiction": jurisdiction}),
         parties=sorted(row["parties"], key=lambda p: p["name"]),
         clauses=sorted(row["clauses"], key=lambda k: k["category"]),  # same order on every call
         amends=row["amends"],

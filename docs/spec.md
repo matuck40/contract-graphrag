@@ -355,6 +355,13 @@ share of extracted facts discarded by the quote check.
 Expected result: both systems close on single-passage questions; GraphRAG
 clearly ahead on cross-document questions.
 
+Measured in phase 6 ([results](evaluation/phase-6-results.md)), 40 questions,
+`gpt-5.4-mini`. Run 1: plain RAG 19 + 4, GraphRAG 17 + 9 (single-passage +
+cross-document). Run 2, after two fixes chosen from run 1's failures: plain
+RAG 18 + 5, GraphRAG 19 + 12, with 84% of GraphRAG's sources supporting their
+claim (69% for plain RAG). Extraction (measurement 1): party recall 95%,
+clause precision 78% and recall 72%.
+
 ## 9. Development phases
 
 The work is split into phases, not dates. Each phase ends with a "done when"

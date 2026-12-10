@@ -66,9 +66,10 @@ def chat_model(settings: Settings) -> ChatOpenAI:
 
 
 def build_agent(tools: list[BaseTool], settings: Settings, *, model: BaseChatModel | None = None,
-                checkpointer: BaseCheckpointSaver | None = None):
+                checkpointer: BaseCheckpointSaver | None = None, system_prompt: str = SYSTEM_PROMPT):
     """The compiled graph. `model` is for tests (a scripted LLM); by default
-    the OpenAI model of LLM_MODEL. Without a checkpointer there is no memory."""
+    the OpenAI model of LLM_MODEL. Without a checkpointer there is no memory.
+    `system_prompt` changes only for the plain RAG baseline (phase 6)."""
     if model is None:
         model = chat_model(settings)
     # Deep Agents looks the profile up by provider:model when the graph is built.
@@ -76,7 +77,7 @@ def build_agent(tools: list[BaseTool], settings: Settings, *, model: BaseChatMod
     return create_deep_agent(
         model=model,
         tools=tools,
-        system_prompt=SYSTEM_PROMPT,
+        system_prompt=system_prompt,
         # The last reply must be JSON in this shape, enforced by OpenAI itself.
         response_format=ProviderStrategy(FinalAnswer),
         checkpointer=checkpointer,

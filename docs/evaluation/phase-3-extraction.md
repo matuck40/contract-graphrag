@@ -1,17 +1,17 @@
 # Phase 3: extraction evaluation against CUAD
 
-Spec 8.3, measurement 1. 30 contracts, extraction model `gpt-5.4-mini`, generated 2026-12-07 by `uv run python -m contract_graphrag.evaluation.extraction_eval`.
+Spec 8.3, measurement 1. 30 contracts, extraction model `gpt-5.4-mini`, generated 2026-12-09 by `uv run python -m contract_graphrag.evaluation.extraction_eval`.
 
 Each graph is normalized as the load writes it to Neo4j, then compared field by field with the CUAD annotations in `master_clauses.csv`. Precision: of the facts extracted, the share CUAD also has. Recall: of the facts CUAD has, the share extracted. Counts are summed over all contracts first.
 
 | Field | Precision | Recall | Matched | Extra | Missed |
 |---|---|---|---|---|---|
-| parties | 97% | 90% | 57 | 2 | 6 |
+| parties | 97% | 95% | 60 | 2 | 3 |
 | agreement_date | 90% | 79% | 19 | 2 | 5 |
 | effective_date | 100% | 91% | 21 | 0 | 2 |
 | expiration_date | 100% | 25% | 3 | 0 | 9 |
 | governing_law | 100% | 100% | 24 | 0 | 0 |
-| clauses | 78% | 75% | 136 | 39 | 46 |
+| clauses | 78% | 72% | 131 | 37 | 51 |
 
 ## Clause check
 
@@ -19,8 +19,8 @@ Every extracted clause is checked by a second LLM call (`clause_check`, Task 6b)
 
 | Clauses | Precision | Recall | Matched | Extra | Missed |
 |---|---|---|---|---|---|
-| before the check | 64% | 87% | 159 | 91 | 23 |
-| after the check | 78% | 75% | 136 | 39 | 46 |
+| before the check | 64% | 87% | 158 | 88 | 24 |
+| after the check | 78% | 72% | 131 | 37 | 51 |
 
 Why the check, how it was tuned and where it still errs: `docs/evaluation/clause-check.md`.
 
@@ -28,7 +28,7 @@ Not measured: whom a clause binds or benefits (`BINDS`, `BENEFITS`). CUAD says w
 
 ## Extraction health
 
-- Facts dropped by the checks (quote not in its chunk, unknown party, value not in its quote): 564 of 1284 (44%).
+- Facts dropped by the checks (quote not in its chunk, unknown party, value not in its quote): 494 of 1228 (40%).
 - Duplicate entity rate: 2 of 31 parties (6%) are in a candidate pair (names at least 85% alike, or one inside the other):
   - VerticalNet Enterprises LLC / VerticalNet, Inc.
 
@@ -46,13 +46,11 @@ Extra: extracted, not in CUAD. Missed: in CUAD, not extracted.
   - parties: extra -; missed ['heritage and premier']
 - `BellringBrandsInc_20190920_S-1_EX-10.12_11817081_EX-10.12_Manufacturing Agreement4`: all fields match
 - `BravatekSolutionsInc_20170418_8-K_EX-10.1_10205739_EX-10.1_Reseller Agreement`
-  - parties: extra -; missed ['bravatek solutions']
   - agreement_date: extra -; missed ['2017-04-07']
   - clauses: extra -; missed ['Revenue/Profit Sharing']
 - `CardlyticsInc_20180112_S-1_EX-10.16_11002987_EX-10.16_Maintenance Agreement1`
-  - parties: extra -; missed ['cardlytics']
   - agreement_date: extra -; missed ['2010-11-04']
-  - clauses: extra ['Exclusivity', 'Price Restrictions']; missed ['Audit Rights', 'Ip Ownership Assignment', 'Non-Transferable License', 'Third Party Beneficiary']
+  - clauses: extra ['Exclusivity', 'Price Restrictions']; missed ['Anti-Assignment', 'Audit Rights', 'Cap On Liability', 'Ip Ownership Assignment', 'Irrevocable Or Perpetual License', 'License Grant', 'Non-Transferable License', 'Source Code Escrow', 'Third Party Beneficiary']
 - `CardlyticsInc_20180112_S-1_EX-10.16_11002987_EX-10.16_Maintenance Agreement2`
   - parties: extra ['enter company name']; missed ['supplier']
   - clauses: extra ['Price Restrictions']; missed -
@@ -66,8 +64,7 @@ Extra: extracted, not in CUAD. Missed: in CUAD, not extracted.
   - clauses: extra ['Termination For Convenience']; missed -
 - `FEDERATEDGOVERNMENTINCOMESECURITIESINC_04_28_2020-EX-99.SERV AGREE-SERVICES AGREEMENT_AMENDMENT`: all fields match
 - `FEDERATEDGOVERNMENTINCOMESECURITIESINC_04_28_2020-EX-99.SERV AGREE-SERVICES AGREEMENT_POWEROF`
-  - parties: extra -; missed ['federated investment management']
-  - clauses: extra ['Cap On Liability', 'Uncapped Liability']; missed ['Anti-Assignment']
+  - clauses: extra -; missed ['Anti-Assignment']
 - `FEDERATEDGOVERNMENTINCOMESECURITIESINC_04_28_2020-EX-99.SERV AGREE-SERVICES AGREEMENT_SECONDAMENDMENT`: all fields match
 - `GSVINC_05_15_1998-EX-10-SPONSORSHIP AGREEMENT`
   - clauses: extra ['Joint Ip Ownership', 'No-Solicit Of Customers', 'Post-Termination Services', 'Uncapped Liability']; missed ['Non-Compete']
