@@ -77,8 +77,14 @@ def real_services() -> Iterator[Services]:
         oa = OpenArchClient.from_settings(settings)
         deps = {"driver": driver, "oa": oa, "settings": settings, "openai_client": embeddings_client(settings)}
         agent = build_agent(build_tools(deps), settings, checkpointer=saver)
+
+        def ask_with_memory(question: str, thread_id: str) -> AgentAnswer:
+            # If Postgres came up after the API, its tables are created now.
+            saver.ensure_tables()
+            return ask(agent, question, thread_id, settings)
+
         yield Services(
-            ask=lambda question, thread_id: ask(agent, question, thread_id, settings),
+            ask=ask_with_memory,
             checks={"neo4j": driver.verify_connectivity, "openarch": oa.ping,
                     "postgres": lambda: ping_postgres(saver)},
         )
