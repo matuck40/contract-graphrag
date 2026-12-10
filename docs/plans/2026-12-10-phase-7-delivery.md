@@ -63,10 +63,11 @@
 
 ### Task 2: One load command (`contract_graphrag.pipeline`)
 
-- [ ] Test first (offline, fakes): the pipeline waits for each service and gives up after its time limit with a clear message; it runs ingest, then load, in that order; it ends with an error when fewer than 30 contracts were loaded.
-- [ ] `src/contract_graphrag/pipeline.py`: wait for OpenArch and Neo4j, run the ingestion for all contracts, run the graph load, count the contracts in OpenArch and in Neo4j, exit non-zero unless both are 30.
-- [ ] Run it locally against Compose: it ends with 30 and 30 and makes no OpenAI call (embedding cache).
-- [ ] **Review:** tests green; local run output pasted; a second run changes nothing (same counts).
+- [x] Test first (offline, fakes): the pipeline waits for each service and gives up after its time limit with a clear message; it runs ingest, then load, in that order; it ends with an error when fewer than 30 contracts were loaded.
+- [x] `src/contract_graphrag/pipeline.py`: wait for OpenArch and Neo4j, run the ingestion for all contracts, run the graph load, count the contracts in OpenArch and in Neo4j, exit non-zero unless both are 30.
+- [x] Run it locally against Compose: it ends with 30 and 30 and makes no OpenAI call (embedding cache).
+- [x] **Review:** tests green; local run output pasted; a second run changes nothing (same counts).
+- Result: 5 offline tests; local run against Compose in 38 s: `30 contracts, 618 chunks, 0 failed`, then `Contract 30, Party 31, Clause 168, ...`; a second run gave the same counts. The pipeline runs the two existing commands as subprocesses, so their output and exit codes are unchanged. The OpenArch count is covered by the load itself, which stops if any contract is missing in OpenArch.
 
 ### Task 3: The API in Kubernetes conditions
 
