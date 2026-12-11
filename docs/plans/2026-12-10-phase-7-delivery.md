@@ -97,8 +97,9 @@
 
 ### Task 4b: One command for the local cluster (`scripts/kind-up.sh`, added on 2026-12-10)
 
-- [ ] Added at the user's request: creating the Secret by hand is easy to forget after changing `.env`. A script creates the cluster if it does not exist, loads the image, recreates the Secret from `.env`, applies `k8s/` and restarts the API.
-- [ ] **Review:** run it on the existing cluster (it must be safe to rerun) and on a fresh one; all pods ready.
+- [x] Added at the user's request: creating the Secret by hand is easy to forget after changing `.env`. A script creates the cluster if it does not exist, loads the image, recreates the Secret from `.env`, applies `k8s/` and restarts the API.
+- [x] **Review:** run it on the existing cluster (it must be safe to rerun) and on a fresh one; all pods ready.
+- Result: on the existing cluster it took 20 s: no new cluster, the Secret updated, only the API restarted. After `kind delete cluster` it rebuilt everything in 5 min 52 s: 8 pods ready with 0 restarts, `pipeline done: 30 contracts in OpenArch and Neo4j`. The Secret is written with `create --dry-run=client -o yaml | apply`, so it works whether the Secret exists or not.
 
 ### Task 5: CI (`.github/workflows/ci.yml`)
 
