@@ -1,9 +1,18 @@
 #!/usr/bin/env bash
 # Bring up (or update) the local kind cluster with one command.
-#   scripts/kind-up.sh
+#   scripts/kind-up.sh            # cluster, image, Secret, manifests, API
+#   scripts/kind-up.sh --reload   # the same, and run the ingestion Job again
 # Safe to rerun: after changing .env or the code, run it again and the
-# cluster gets the new Secret and the new image.
+# cluster gets the new Secret and the new image. A finished Job does not run
+# again on its own; --reload is for a change in the ingestion or load code.
 set -euo pipefail
+
+RELOAD=false
+case "${1:-}" in
+  "") ;;
+  --reload) RELOAD=true ;;
+  *) echo "usage: scripts/kind-up.sh [--reload]" >&2; exit 2 ;;
+esac
 
 CLUSTER=contract-graphrag
 IMAGE=contract-graphrag:latest
@@ -29,7 +38,12 @@ kind load docker-image "$IMAGE" --name "$CLUSTER"
 "${KUBECTL[@]}" create secret generic contract-graphrag-secrets \
   --from-env-file=.env --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
 
-# 4. Every service and the ingestion Job.
+# 4. Every service and the ingestion Job. With --reload, the old Job is
+#    deleted first, and its pod with it (foreground), so that two ingestion
+#    pods never write to OpenArch at the same time.
+if $RELOAD; then
+  "${KUBECTL[@]}" delete job ingest --ignore-not-found --cascade=foreground
+fi
 "${KUBECTL[@]}" apply -f k8s/
 
 # 5. Restart the API so it reads the current Secret and image, then wait.

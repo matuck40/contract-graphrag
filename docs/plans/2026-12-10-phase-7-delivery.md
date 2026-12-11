@@ -100,11 +100,13 @@
 - [x] Added at the user's request: creating the Secret by hand is easy to forget after changing `.env`. A script creates the cluster if it does not exist, loads the image, recreates the Secret from `.env`, applies `k8s/` and restarts the API.
 - [x] **Review:** run it on the existing cluster (it must be safe to rerun) and on a fresh one; all pods ready.
 - Result: on the existing cluster it took 20 s: no new cluster, the Secret updated, only the API restarted. After `kind delete cluster` it rebuilt everything in 5 min 52 s: 8 pods ready with 0 restarts, `pipeline done: 30 contracts in OpenArch and Neo4j`. The Secret is written with `create --dry-run=client -o yaml | apply`, so it works whether the Secret exists or not.
+- Added on 2026-12-11, at the user's request: `--reload`. A finished Job does not run again on `kubectl apply` (`job.batch/ingest unchanged`), so a change in the ingestion code needed a manual `kubectl delete job`. With `--reload` the script deletes the Job with `--cascade=foreground` (its pod goes first, so two ingestion pods never overlap, the cause of the 409 seen in Task 4). Checked on a fresh cluster: the rerun with `--reload` took 52 s, the Job got a new uid and a new completion time, and it ended with `pipeline done: 30 contracts in OpenArch and Neo4j`; a wrong argument prints the usage and exits 2.
 
 ### Task 5: CI (`.github/workflows/ci.yml`)
 
-- [ ] On push and pull request: check out, install `uv`, `uv sync --frozen`, `uv run pytest`, `docker build`.
-- [ ] **Review:** the workflow runs green on the branch push (the push is asked first).
+- [x] On push and pull request: check out, install `uv`, `uv sync --frozen`, `uv run pytest`, `docker build`.
+- [x] **Review:** the workflow runs green on the branch push (the push is asked first).
+- Result: simulated first in a clean clone with no `.env` and an empty environment: 368 passed, 5 skipped, 41 integration tests deselected, so CI needs no secret. On GitHub, run 48779737667 on commit 2432cc5 was green: `test` in 24 s, `image` in 40 s. GitHub warns that `actions/checkout@v4` and `astral-sh/setup-uv@v6` target Node.js 20, which is deprecated; they still run.
 
 ### Task 6: Docs and PR
 
