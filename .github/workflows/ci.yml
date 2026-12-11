@@ -1,0 +1,28 @@
+# Continuous integration: on every push and pull request, run the offline
+# tests and build the Docker image. No secret is needed: the default pytest
+# run skips the integration tests (OpenAI, Docker Compose).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The same uv version as the Dockerfile; Python comes from .python-version.
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.24"
+      # --frozen: install exactly what uv.lock says, or fail.
+      - run: uv sync --frozen
+      - run: uv run pytest
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Build only: the image is not pushed to any registry (decision D3).
+      - run: docker build -t contract-graphrag:ci .
