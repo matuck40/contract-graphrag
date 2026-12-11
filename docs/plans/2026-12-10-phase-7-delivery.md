@@ -112,6 +112,13 @@
 
 - [x] README: phase 7 row in the status table, "How phase 7 works" with a figure (dev-com-lucca `diagramas` format), "Running it on kind" with the commands and the Docker memory needed.
 - [x] Spec: any deviation written back (one API replica, liveness on the port only, MongoDB and OpenSearch as StatefulSets, `kind-up.sh`).
-- [ ] Tests green; `dev-com-lucca:revisor` on the branch; accepted findings fixed with a test each and written here.
+- [x] Tests green; `dev-com-lucca:revisor` on the branch; accepted findings fixed with a test each and written here.
+- Review (2026-12-11): no critical or important finding; 5 minor ones, all accepted.
+  1. The spec did not list the graph query timeout: added to the 504 row and to the configuration table.
+  2. No test failed if the API handed the tools the plain driver: `tool_deps()` extracted from `real_services()` and tested; removing `TimedDriver` now fails it (ce209a4).
+  3. A finished Job cannot be edited, so `kubectl apply` fails after a change to a Job manifest: the script comment and the README say to use `--reload`, or `kubectl delete job mongodb-init`.
+  4. `kubectl wait --for=condition=complete` waited the full 15 minutes on a failed Job: `wait_for_ingest` stops at once on `Failed`. Checked with a fake `kubectl` (Failed: exit 1 in 0 s; Complete: exit 0) and the jsonpath filter on a local file.
+  5. CI had run only on 2432cc5: the branch is pushed again before the PR.
+  - Left for later (in the PR): an OpenAI authentication error reaches the client as 500; 503 would say that a dependency is down.
 - [ ] PR text (English).
 - [ ] **Review:** PR opened after the user's yes.

@@ -452,7 +452,10 @@ kubectl port-forward svc/api 8000:8000
 Then ask as in step 11. Run the script again after changing `.env` or the
 code: it rebuilds the image, rewrites the Secret and restarts the API. A
 finished Job does not run again by itself: after changing the ingestion or
-load code, use `scripts/kind-up.sh --reload`. To remove everything:
+load code, or `k8s/ingest-job.yaml`, use `scripts/kind-up.sh --reload`
+(a finished Job cannot be edited; after changing the `mongodb-init` Job, run
+`kubectl delete job mongodb-init` first). If the Job fails, the script stops
+and names the command for its logs. To remove everything:
 `kind delete cluster --name contract-graphrag`.
 
 ### Reproducing the numbers

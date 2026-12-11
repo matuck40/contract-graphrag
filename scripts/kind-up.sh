@@ -5,6 +5,9 @@
 # Safe to rerun: after changing .env or the code, run it again and the
 # cluster gets the new Secret and the new image. A finished Job does not run
 # again on its own; --reload is for a change in the ingestion or load code.
+# A finished Job cannot be edited either: after changing k8s/ingest-job.yaml
+# use --reload, and after changing the mongodb-init Job in k8s/mongodb.yaml
+# run "kubectl delete job mongodb-init" first (it is safe to run again).
 set -euo pipefail
 
 RELOAD=false
@@ -22,6 +25,20 @@ KUBECTL=(kubectl --context "kind-$CLUSTER")
 # Run from the repository root: kind-config.yaml mounts ./data from here.
 cd "$(dirname "$0")/.."
 [ -f .env ] || { echo ".env not found: copy .env.example and fill it in" >&2; exit 1; }
+
+# Wait until the ingestion Job completes, and stop at once if it failed
+# (kubectl wait only watches one condition, so it would wait the full time).
+wait_for_ingest() {
+  for _ in $(seq 180); do   # 180 x 5 s = 15 minutes
+    conditions=$("${KUBECTL[@]}" get job ingest -o jsonpath='{.status.conditions[?(@.status=="True")].type}')
+    case "$conditions" in
+      *Failed*) echo "the ingestion Job failed: kubectl --context kind-$CLUSTER logs job/ingest" >&2; exit 1 ;;
+      *Complete*) echo "ingestion Job complete"; return 0 ;;
+    esac
+    sleep 5
+  done
+  echo "the ingestion Job did not finish in 15 minutes" >&2; exit 1
+}
 
 # 1. The cluster, only if it does not exist yet.
 if ! kind get clusters | grep -qx "$CLUSTER"; then
@@ -49,7 +66,8 @@ fi
 # 5. Restart the API so it reads the current Secret and image, then wait.
 "${KUBECTL[@]}" rollout restart deployment/api
 "${KUBECTL[@]}" rollout status deployment/api --timeout=10m
-"${KUBECTL[@]}" wait --for=condition=complete job/ingest --timeout=15m
+wait_for_ingest
+
 
 echo
 echo "Ready. To call the API:"
