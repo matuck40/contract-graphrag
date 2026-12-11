@@ -10,9 +10,9 @@ from fastapi.testclient import TestClient
 from neo4j.exceptions import ServiceUnavailable
 
 from contract_graphrag.agent.agent import AgentAnswer, AgentLimitError, Source, ToolResult
-from contract_graphrag.api.app import Services, create_app, embeddings_client
+from contract_graphrag.api.app import Services, create_app, embeddings_client, tool_deps
 from contract_graphrag.config import Settings
-from contract_graphrag.tools.timeout import GraphQueryTimeout
+from contract_graphrag.tools.timeout import GraphQueryTimeout, TimedDriver
 
 CLAUSE = "Neither party may assign this Agreement, in whole or in part"
 RESULT = ToolResult(tool="filter_contracts", content=json.dumps({"count": 1, "contracts": [{
@@ -153,3 +153,15 @@ def test_health_names_the_service_that_is_down():
     assert response.status_code == 503
     assert response.json() == {"status": "down", "neo4j": "down", "openarch": "ok", "postgres": "ok"}
 
+
+
+def test_the_tools_get_the_driver_with_the_query_time_limit():
+    # Review finding 2 (phase 7): the API must hand the tools the timed driver,
+    # not the plain one; a stuck graph query then ends as GraphQueryTimeout.
+    settings = Settings(_env_file=None, openarch_url="x", openarch_user="u", openarch_password="p",
+                        openai_api_key="k", neo4j_password="n", neo4j_query_timeout_s=3)
+    plain_driver = object()
+    deps = tool_deps(plain_driver, oa="oa", settings=settings)
+    assert isinstance(deps["driver"], TimedDriver)
+    assert deps["driver"].timeout_s == 3
+    assert deps["oa"] == "oa" and deps["settings"] is settings and "openai_client" in deps

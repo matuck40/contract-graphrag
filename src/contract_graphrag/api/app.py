@@ -66,6 +66,13 @@ def embeddings_client(settings: Settings) -> openai.OpenAI:
                          timeout=settings.agent_timeout_s, max_retries=0)
 
 
+def tool_deps(driver, oa: OpenArchClient, settings: Settings) -> dict:
+    """What the tools need. The driver gets a time limit on each query, so a
+    stuck graph query ends as GraphQueryTimeout (504) instead of hanging."""
+    return {"driver": TimedDriver(driver, settings.neo4j_query_timeout_s), "oa": oa, "settings": settings,
+            "openai_client": embeddings_client(settings)}
+
+
 @contextmanager
 def real_services() -> Iterator[Services]:
     """Open every connection once, build the agent, and close them on exit."""
@@ -76,10 +83,7 @@ def real_services() -> Iterator[Services]:
         open_checkpointer(settings) as saver,
     ):
         oa = OpenArchClient.from_settings(settings)
-        # The tools get the driver with a time limit on each query.
-        deps = {"driver": TimedDriver(driver, settings.neo4j_query_timeout_s), "oa": oa, "settings": settings,
-                "openai_client": embeddings_client(settings)}
-        agent = build_agent(build_tools(deps), settings, checkpointer=saver)
+        agent = build_agent(build_tools(tool_deps(driver, oa, settings)), settings, checkpointer=saver)
 
         def ask_with_memory(question: str, thread_id: str) -> AgentAnswer:
             # If Postgres came up after the API, its tables are created now.
