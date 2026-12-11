@@ -289,9 +289,9 @@ OpenArch does not compute embeddings: the pipeline embeds chunks at ingestion an
 
 | Service | Image | Kubernetes object | State |
 |---|---|---|---|
-| API (FastAPI + agent) | Own image, built from this repository | Deployment + Service | Stateless; can run more than one replica |
+| API (FastAPI + agent) | Own image, built from this repository | Deployment + Service | Stateless except for the in-process 409 lock: one replica (phase 7, D4) |
 | Ingestion | Same own image, different command | Job (runs once, then exits) | Stateless |
-| OpenArch | Official OpenArch images (as in its Compose file) | Deployment(s) + Service | Stores chunks and vectors: persistent volume |
+| OpenArch | Official OpenArch images (as in its Compose file) | Deployment + Service; MongoDB and OpenSearch as StatefulSets | Stores chunks and vectors: persistent volumes |
 | Neo4j | Official `neo4j` image | StatefulSet + Service | Persistent volume |
 | Postgres | Official `postgres` image | StatefulSet + Service | Persistent volume |
 | LLM | External API | none | Outside the cluster |
@@ -303,7 +303,11 @@ OpenArch does not compute embeddings: the pipeline embeds chunks at ingestion an
   No Helm in v1.
 - Secrets: API keys and passwords go into a Kubernetes Secret created from the
   local `.env`; never committed.
-- Probes: the API Deployment uses `GET /health` for readiness and liveness.
+- Probes: the API Deployment uses `GET /health` for readiness. Liveness only
+  checks that the port answers (phase 7): `/health` also checks Postgres, and
+  a Postgres outage must not restart the API.
+- One command: `scripts/kind-up.sh` creates the cluster, loads the image,
+  writes the Secret from `.env` and applies `k8s/` (added in phase 7).
 
 ### 7.4 Done when
 

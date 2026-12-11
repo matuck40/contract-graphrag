@@ -25,7 +25,7 @@ The full design is in [docs/spec.md](docs/spec.md).
 | 4. Graph to tools | Four agent tools: hybrid chunk search and fixed Cypher queries | **Done** |
 | 5. Tools to answers | Agent with checked sources, conversation memory, `POST /ask`, traces | **Done** |
 | 6. Answers to evidence | Golden set, plain RAG baseline, evaluation | **Done** |
-| 7. Delivery | Docker image, CI, local Kubernetes | Planned |
+| 7. Delivery | Docker image, CI, local Kubernetes | **Done** |
 | 8. Presentation | Results table, final README | Planned |
 
 ![Development phases](docs/phases.svg)
@@ -266,6 +266,43 @@ of plain RAG's cost and half its tokens. Every answer, cause and source is
 in [the results report](docs/evaluation/phase-6-results.md); both runs are
 experiments in LangSmith.
 
+## How phase 7 works
+
+The same code now ships as one Docker image, and the whole system runs on a
+local Kubernetes cluster made by [kind](https://kind.sigs.k8s.io/): the
+services of the Compose setup (all but OpenSearch Dashboards), the API, and a
+Job that loads the 30 contracts.
+One script, `scripts/kind-up.sh`, does every step.
+
+![Phase 7: from the repository to an answer on a local kind cluster](docs/delivery-pipeline.svg)
+
+- **One image, two commands.** The API pod runs `uvicorn`; the ingestion Job
+  runs `python -m contract_graphrag.pipeline` and stops. The image holds only
+  the virtual environment, runs as a non-root user, and carries no `.env`,
+  data or notes (`.dockerignore`).
+- **No secret in the repository.** The manifests name the Secret
+  `contract-graphrag-secrets`; its values come from `.env` on your machine,
+  written into the cluster by the script. In production a secret store
+  (Vault, a cloud secret manager) would fill it instead.
+- **The data stays on your machine.** `data/` is mounted into the kind node
+  and read by the Job; it is never copied into the image.
+- **The Job is safe to rerun and checks its own result.** It waits for
+  OpenArch and Neo4j, runs the ingestion and the graph load (both update in
+  place), and fails unless 30 contracts are in OpenArch and in Neo4j.
+- **Kubernetes starts every pod at once,** so the API no longer needs Postgres
+  at startup: `/health` reports "not ready" until Postgres answers, and every
+  Neo4j query has a time limit (`NEO4J_QUERY_TIMEOUT_S`, a 504 past it).
+- **CI.** On every push, GitHub Actions runs the offline tests and builds the
+  image ([ci.yml](.github/workflows/ci.yml)). No secret is needed. Nothing is
+  deployed: there is no registry and no hosted cluster.
+
+**Result.** On a fresh cluster, every pod was ready with no restart and the
+Job finished in under 6 minutes with `30 contracts, 618 chunks, 0 failed`.
+Through a port-forward, "Which contracts are governed by the laws of
+Delaware?" was answered with two contracts and two checked sources, and the
+follow-up "How many of them are there?" on the same thread with "2
+contracts", so the Postgres memory works in the cluster too.
+
 ## Running it
 
 Requirements: [uv](https://docs.astral.sh/uv/), Docker, and an OpenAI API key.
@@ -363,6 +400,14 @@ ingested in step 4 (each graph takes its contract's OpenArch id):
 uv run python -m contract_graphrag.graph.load          # add --reset to start from an empty graph
 ```
 
+Steps 4 and 9 in one command, the one the Kubernetes Job runs: it waits for
+the services, ingests, loads, and fails unless 30 contracts are in OpenArch
+and Neo4j:
+
+```bash
+uv run python -m contract_graphrag.pipeline
+```
+
 **10. Try the tools.** Runs the questions of the spec through the four
 tools on the full graph (one embedding call per search, a fraction of a
 cent) and writes [docs/evaluation/phase-4-tools.md](docs/evaluation/phase-4-tools.md):
@@ -388,6 +433,27 @@ conversation. Tracing is optional: with `LANGSMITH_TRACING=true` and a
 each LLM call with the exact messages and tools it was sent. `--env-file .env`
 is what makes that work: the LangSmith library reads the process environment,
 and the app's settings do not export `.env` there.
+
+### Running it on kind (local Kubernetes)
+
+Requirements: [kind](https://kind.sigs.k8s.io/) (`brew install kind`),
+`kubectl`, the `data/` folder of step 3, the saved graphs of steps 6 and 7
+in `data/interim/facts_checked/`, and `.env`. The cluster needs about 4 GB:
+give Docker at least 6 GB and stop the Compose services first
+(`docker compose -f infra/docker-compose.yml stop`).
+
+```bash
+scripts/kind-up.sh            # cluster, image, Secret from .env, k8s/, API (about 6 minutes the first time)
+kubectl get pods              # six Running, mongodb-init and ingest Completed
+kubectl logs job/ingest       # ends with "pipeline done: 30 contracts in OpenArch and Neo4j"
+kubectl port-forward svc/api 8000:8000
+```
+
+Then ask as in step 11. Run the script again after changing `.env` or the
+code: it rebuilds the image, rewrites the Secret and restarts the API. A
+finished Job does not run again by itself: after changing the ingestion or
+load code, use `scripts/kind-up.sh --reload`. To remove everything:
+`kind delete cluster --name contract-graphrag`.
 
 ### Reproducing the numbers
 
@@ -480,10 +546,17 @@ src/contract_graphrag/
   retrieval/     search_chunks
   graph/         normalization, amendments, Neo4j load
   tools/         the four agent tools, argument checks, full-graph check
+  agent/         the agent, its prompt and conversation memory
+  api/           FastAPI app: POST /ask, GET /health
+  evaluation/    golden set, scoring, extraction evaluation
+  pipeline.py    the one load command run by the Kubernetes Job
   config.py      settings read from .env
-scripts/         chunk preview and viewer
+scripts/         chunk preview and viewer, evaluation, kind-up.sh
 tests/           unit/, integration/ and fixtures/ (the hand-written ground truth)
-infra/           docker-compose.yml
+infra/           docker-compose.yml, kind-config.yaml
+k8s/             Kubernetes manifests: services, API, ingestion Job
+Dockerfile       the image for the API and the Job
+.github/         CI: tests and image build on every push
 docs/            spec, plans, images
 ```
 

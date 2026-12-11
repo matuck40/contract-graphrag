@@ -110,8 +110,8 @@
 
 ### Task 6: Docs and PR
 
-- [ ] README: phase 7 row in the status table, "How phase 7 works" with a figure (dev-com-lucca `diagramas` format), "Running it on kind" with the commands and the Docker memory needed.
-- [ ] Spec: any deviation written back.
+- [x] README: phase 7 row in the status table, "How phase 7 works" with a figure (dev-com-lucca `diagramas` format), "Running it on kind" with the commands and the Docker memory needed.
+- [x] Spec: any deviation written back (one API replica, liveness on the port only, MongoDB and OpenSearch as StatefulSets, `kind-up.sh`).
 - [ ] Tests green; `dev-com-lucca:revisor` on the branch; accepted findings fixed with a test each and written here.
 - [ ] PR text (English).
 - [ ] **Review:** PR opened after the user's yes.
