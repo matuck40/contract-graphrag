@@ -29,6 +29,7 @@ from contract_graphrag.agent.sources import CheckedSource, check_sources
 from contract_graphrag.agent.tools import build_tools
 from contract_graphrag.config import Settings, get_settings
 from contract_graphrag.openarch import OpenArchClient, OpenArchError
+from contract_graphrag.tools.timeout import GraphQueryTimeout, TimedDriver
 
 log = logging.getLogger(__name__)
 
@@ -65,6 +66,13 @@ def embeddings_client(settings: Settings) -> openai.OpenAI:
                          timeout=settings.agent_timeout_s, max_retries=0)
 
 
+def tool_deps(driver, oa: OpenArchClient, settings: Settings) -> dict:
+    """What the tools need. The driver gets a time limit on each query, so a
+    stuck graph query ends as GraphQueryTimeout (504) instead of hanging."""
+    return {"driver": TimedDriver(driver, settings.neo4j_query_timeout_s), "oa": oa, "settings": settings,
+            "openai_client": embeddings_client(settings)}
+
+
 @contextmanager
 def real_services() -> Iterator[Services]:
     """Open every connection once, build the agent, and close them on exit."""
@@ -75,10 +83,15 @@ def real_services() -> Iterator[Services]:
         open_checkpointer(settings) as saver,
     ):
         oa = OpenArchClient.from_settings(settings)
-        deps = {"driver": driver, "oa": oa, "settings": settings, "openai_client": embeddings_client(settings)}
-        agent = build_agent(build_tools(deps), settings, checkpointer=saver)
+        agent = build_agent(build_tools(tool_deps(driver, oa, settings)), settings, checkpointer=saver)
+
+        def ask_with_memory(question: str, thread_id: str) -> AgentAnswer:
+            # If Postgres came up after the API, its tables are created now.
+            saver.ensure_tables()
+            return ask(agent, question, thread_id, settings)
+
         yield Services(
-            ask=lambda question, thread_id: ask(agent, question, thread_id, settings),
+            ask=ask_with_memory,
             checks={"neo4j": driver.verify_connectivity, "openarch": oa.ping,
                     "postgres": lambda: ping_postgres(saver)},
         )
@@ -116,7 +129,7 @@ def create_app(services: Services | None = None) -> FastAPI:
             busy.add(thread_id)
         try:
             result = app.state.services.ask(request.question, thread_id)
-        except AgentLimitError as error:
+        except (AgentLimitError, GraphQueryTimeout) as error:
             raise HTTPException(504, f"The agent stopped: {error}.") from error
         except openai.APITimeoutError as error:
             # Checked before SERVICE_ERRORS: openai counts a timeout as a

@@ -5,15 +5,20 @@ and loads it again when the next question of that thread arrives (spec 5.4).
 The agent never calls it as a tool; it is handed to build_agent.
 """
 
+import logging
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 
+import psycopg
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
 from contract_graphrag.config import Settings
+
+log = logging.getLogger(__name__)
 
 # Our own classes that end up in a checkpoint: the structured answer is saved
 # with the conversation. LangGraph only rebuilds classes it was told about
@@ -22,29 +27,57 @@ from contract_graphrag.config import Settings
 SAVED_TYPES = [("contract_graphrag.agent.agent", "FinalAnswer"), ("contract_graphrag.agent.agent", "Source")]
 
 
+class LazyPostgresSaver(PostgresSaver):
+    """The checkpointer, with its tables created the first time Postgres
+    answers rather than at startup (phase 7): in Kubernetes the API may start
+    before Postgres, and must still start."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._tables_ready = False
+        self._tables_lock = threading.Lock()
+
+    def ensure_tables(self) -> None:
+        """Create or migrate the tables once; raise while Postgres is down."""
+        if self._tables_ready:
+            return
+        with self._tables_lock:  # two first questions at once: one setup
+            if not self._tables_ready:
+                self.setup()
+                self._tables_ready = True
+
+
 @contextmanager
-def open_checkpointer(settings: Settings) -> Iterator[PostgresSaver]:
-    """A checkpointer on POSTGRES_URL, its tables created if missing; the
-    connections close when the `with` block ends.
+def open_checkpointer(settings: Settings, connect_timeout_s: float = 5) -> Iterator[LazyPostgresSaver]:
+    """A checkpointer on POSTGRES_URL; the connections close when the `with`
+    block ends. It opens even while Postgres is down: the tables are created
+    now if Postgres answers, otherwise on the first health check or question.
 
     It holds a pool of connections, not one: the pool checks a connection
     before lending it and replaces a broken one, so a Postgres restart costs
     one failed question at most, not every question until the API restarts.
-    It also lets two threads' questions use Postgres at the same time."""
+    It also lets two threads' questions use Postgres at the same time.
+    A question waits at most `connect_timeout_s` for a connection."""
     if settings.postgres_url is None:
         raise RuntimeError("POSTGRES_URL is not set: the agent's memory needs Postgres (see .env.example)")
     # The same connection options as PostgresSaver.from_conn_string, which
     # cannot take a serializer.
     options = {"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row}
+    # The pool opens without waiting for Postgres; it keeps trying to connect.
     with ConnectionPool(settings.postgres_url.get_secret_value(), kwargs=options, min_size=1, max_size=4,
-                        check=ConnectionPool.check_connection) as pool:
-        saver = PostgresSaver(pool, serde=JsonPlusSerializer(allowed_msgpack_modules=SAVED_TYPES))
-        saver.setup()  # creates or migrates the checkpoint tables; safe to run every time
+                        check=ConnectionPool.check_connection, timeout=connect_timeout_s) as pool:
+        saver = LazyPostgresSaver(pool, serde=JsonPlusSerializer(allowed_msgpack_modules=SAVED_TYPES))
+        try:
+            saver.ensure_tables()
+        except psycopg.OperationalError as error:
+            log.warning("Postgres is not answering yet; the memory tables will be created later: %s", error)
         yield saver
 
 
-def ping_postgres(saver: PostgresSaver) -> None:
-    """Raise unless Postgres answers, on a connection from the saver's pool
-    (the API's /health)."""
-    with saver.conn.connection() as conn:
+def ping_postgres(saver: LazyPostgresSaver, timeout_s: float = 2) -> None:
+    """Raise unless Postgres answers within `timeout_s`, on a connection from
+    the saver's pool (the API's /health: a probe must get a quick answer).
+    The first time it answers, the tables are created."""
+    with saver.conn.connection(timeout=timeout_s) as conn:
         conn.execute("SELECT 1")
+    saver.ensure_tables()
