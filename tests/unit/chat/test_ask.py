@@ -1,46 +1,15 @@
-"""The API (spec 6) with fake services: no agent, no database, no cost."""
+"""POST /ask (spec 6) with fake services: no agent, no database, no cost."""
 
-import json
 import threading
-from contextlib import contextmanager
 
 import httpx
 import openai
 import pytest
-from fastapi.testclient import TestClient
+from api_fakes import answer, client
 from neo4j.exceptions import ServiceUnavailable
 
-import contract_graphrag.main as app_module
-from contract_graphrag.agent.agent import AgentAnswer, AgentLimitError, Source, ToolResult
-from contract_graphrag.config import Settings
-from contract_graphrag.main import Services, create_app, embeddings_client, tool_deps
-from contract_graphrag.tools.timeout import GraphQueryTimeout, TimedDriver
-
-CLAUSE = "Neither party may assign this Agreement, in whole or in part"
-RESULT = ToolResult(
-    tool="filter_contracts",
-    content=json.dumps(
-        {"count": 1, "contracts": [{"doc_id": "doc-1", "quotes": [{"chunk_id": "c1", "text": CLAUSE}]}]}
-    ),
-)
-
-
-def answer(*sources: Source) -> AgentAnswer:
-    return AgentAnswer(
-        answer="One contract.", sources=list(sources), tool_calls=["filter_contracts"], tool_results=[RESULT]
-    )
-
-
-def ok():
-    return None
-
-
-def client(ask=None, **checks) -> TestClient:
-    services = Services(
-        ask=ask or (lambda question, thread_id: answer()),
-        checks=checks or {"neo4j": ok, "openarch": ok, "postgres": ok},
-    )
-    return TestClient(create_app(services), raise_server_exceptions=False)
+from contract_graphrag.agent.agent import AgentLimitError, Source
+from contract_graphrag.tools.timeout import GraphQueryTimeout
 
 
 def test_ask_returns_the_spec_shape_with_checked_sources():
@@ -97,35 +66,11 @@ def test_an_llm_timeout_is_504_not_503():
     assert client(ask).post("/ask", json={"question": "Which contracts?"}).status_code == 504
 
 
-def test_the_embeddings_client_has_the_same_limit():
-    client_ = embeddings_client(
-        Settings(
-            _env_file=None,
-            openarch_url="x",
-            openarch_user="u",
-            openarch_password="p",
-            openai_api_key="k",
-            neo4j_password="n",
-            agent_timeout_s=7,
-        )
-    )
-    assert client_.max_retries == 0 and client_.timeout == 7
-
-
 def test_a_service_down_is_503():
     def ask(question, thread_id):
         raise ServiceUnavailable("Unable to connect to localhost:7687")
 
     assert client(ask).post("/ask", json={"question": "Which contracts?"}).status_code == 503
-
-
-def test_any_other_error_is_500_with_no_detail():
-    def ask(question, thread_id):
-        raise KeyError("structured_response")
-
-    response = client(ask).post("/ask", json={"question": "Which contracts?"})
-    assert response.status_code == 500
-    assert "structured_response" not in response.text  # details go to the logs only
 
 
 def test_a_second_question_while_the_thread_is_answering_is_409():
@@ -159,71 +104,3 @@ def test_a_graph_query_past_its_time_limit_is_504():
     response = client(ask=ask).post("/ask", json={"question": "q"})
     assert response.status_code == 504
     assert "graph" in response.json()["detail"]
-
-
-def test_health_ok():
-    response = client().get("/health")
-    assert response.status_code == 200
-    assert response.json() == {"status": "ok", "neo4j": "ok", "openarch": "ok", "postgres": "ok"}
-
-
-def test_health_names_the_service_that_is_down():
-    def down():
-        raise ServiceUnavailable("Unable to connect")
-
-    response = client(neo4j=down, openarch=ok, postgres=ok).get("/health")
-    assert response.status_code == 503
-    assert response.json() == {"status": "down", "neo4j": "down", "openarch": "ok", "postgres": "ok"}
-
-
-def test_the_tools_get_the_driver_with_the_query_time_limit():
-    # Review finding 2 (phase 7): the API must hand the tools the timed driver,
-    # not the plain one; a stuck graph query then ends as GraphQueryTimeout.
-    settings = Settings(
-        _env_file=None,
-        openarch_url="x",
-        openarch_user="u",
-        openarch_password="p",
-        openai_api_key="k",
-        neo4j_password="n",
-        neo4j_query_timeout_s=3,
-    )
-    plain_driver = object()
-    deps = tool_deps(plain_driver, oa="oa", settings=settings)
-    assert isinstance(deps["driver"], TimedDriver)
-    assert deps["driver"].timeout_s == 3
-    assert deps["oa"] == "oa" and deps["settings"] is settings and "openai_client" in deps
-
-
-# The lifespan runs only when the client is used in a `with` block, as uvicorn
-# runs it at start-up. These two pin what it does before it moves (phase 9).
-
-
-def test_given_services_are_used_and_the_real_ones_are_not_opened(monkeypatch):
-    def no_real_services():
-        raise AssertionError("the real services were opened")
-
-    monkeypatch.setattr(app_module, "real_services", no_real_services)
-    services = Services(ask=lambda question, thread_id: answer(), checks={"neo4j": ok})
-    with TestClient(create_app(services)) as started:
-        assert started.get("/health").json() == {"status": "ok", "neo4j": "ok"}
-
-
-def test_with_no_services_the_lifespan_opens_and_closes_the_real_ones(monkeypatch):
-    events = []
-    services = Services(ask=lambda question, thread_id: answer(), checks={"postgres": ok})
-
-    @contextmanager
-    def fake_real_services():
-        events.append("opened")
-        yield services
-        events.append("closed")
-
-    monkeypatch.setattr(app_module, "real_services", fake_real_services)
-    app = create_app()
-    assert events == []  # nothing opens before start-up
-    with TestClient(app) as started:
-        assert events == ["opened"]
-        assert app.state.services is services
-        assert started.get("/health").json() == {"status": "ok", "postgres": "ok"}
-    assert events == ["opened", "closed"]
