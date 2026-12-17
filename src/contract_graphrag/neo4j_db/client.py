@@ -9,9 +9,7 @@ of them changes.
 from neo4j import Driver, Query
 from neo4j.exceptions import Neo4jError
 
-
-class GraphQueryTimeout(RuntimeError):
-    """A Neo4j query ran past its time limit (the API answers 504)."""
+from contract_graphrag.neo4j_db.exceptions import GraphQueryTimeout
 
 
 class TimedDriver:
