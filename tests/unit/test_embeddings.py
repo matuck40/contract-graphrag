@@ -116,6 +116,25 @@ def test_repeated_texts_are_embedded_once(tmp_path):
     assert [v[0] for v in vectors] == [1.0, 2.0, 1.0]
 
 
+class ShortEmbeddings(FakeEmbeddings):
+    """Answers with one vector fewer than the texts it was sent."""
+
+    def create(self, **kwargs):
+        response = super().create(**kwargs)
+        response.data.pop()
+        return response
+
+
+def test_a_short_answer_fails_before_the_cache_is_written(tmp_path):
+    # Fewer vectors than texts would pair a text with another's vector:
+    # it must fail before anything reaches the cache file.
+    cache = tmp_path / "cache.json"
+    client = SimpleNamespace(embeddings=ShortEmbeddings(1024))
+    with pytest.raises(ValueError, match="shorter"):
+        embed_texts_cached(["text 1", "text 2"], client=client, model=MODEL, dimensions=1024, cache_path=cache)
+    assert not cache.exists()
+
+
 def test_a_failed_write_keeps_the_old_cache(tmp_path, monkeypatch):
     # The cache is written to a temporary file that then replaces the old
     # one. If the program stops while writing (Ctrl-C, crash), the old cache
