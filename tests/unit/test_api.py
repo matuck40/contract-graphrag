@@ -66,7 +66,7 @@ def test_a_new_thread_id_when_none_is_sent():
 
 
 def test_an_answer_whose_sources_all_fail_says_so():
-    ask = lambda question, thread_id: answer(Source(chunk_id="c1", quote="an invented sentence"))  # noqa: E731
+    ask = lambda question, thread_id: answer(Source(chunk_id="c1", quote="an invented sentence"))  # noqa: E731 (a one-line fake)
     body = client(ask).post("/ask", json={"question": "Which contracts?"}).json()
     assert body["sources"] == []
     assert "could not be verified" in body["answer"]
