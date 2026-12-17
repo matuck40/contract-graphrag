@@ -66,10 +66,15 @@ No OpenAI call. **US$ 0.**
 
 ### Task 2: Formatting, alone
 
-- [ ] `ruff format src tests scripts`; nothing else in the commit.
-- [ ] `uv run pytest`: 374 pass.
-- [ ] `.git-blame-ignore-revs` with the commit id (in its own commit).
-- [ ] **Review:** a few files in the diff, to see what the formatter changes and what it never changes (names, logic).
+- [x] `ruff format .`; nothing else in the commit (2e3faef: 72 files, 1364+/656-).
+- [x] `uv run pytest`: 374 pass.
+- [x] `.git-blame-ignore-revs` with the commit id (in its own commit, 98a36c0).
+- [x] **Review:** a few files in the diff, to see what the formatter changes and what it never changes (names, logic).
+
+Deferred to phase 9 (found during this task): moving `lifespan` out of `create_app` as is breaks the
+start-up, because it reads `services` from the closure (`NameError`, Ruff F821). The 374 tests did not
+catch it: none uses `with TestClient(...)`, so the lifespan never runs in them. In phase 9 it moves to
+`main.py` with a test that runs the lifespan first, and it reads the given services from `app.state`.
 
 ### Task 3: Lint fixes
 
