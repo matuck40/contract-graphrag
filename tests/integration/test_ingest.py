@@ -20,7 +20,8 @@ from pydantic import ValidationError
 from contract_graphrag.config import get_settings
 from contract_graphrag.ingestion.ingest import ingest_contract
 from contract_graphrag.ingestion.subset import select_subset
-from contract_graphrag.openarch.client import ROOT_ID, OpenArchClient, document_name
+from contract_graphrag.openarch.client import OpenArchClient, document_name
+from contract_graphrag.openarch.constants import ROOT_ID
 from contract_graphrag.retrieval.search import search_chunks
 
 pytestmark = pytest.mark.integration

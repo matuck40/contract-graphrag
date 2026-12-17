@@ -26,7 +26,8 @@ from contract_graphrag.ingestion.embeddings import embed_texts_cached
 from contract_graphrag.ingestion.parquet import write_embeddings_parquet
 from contract_graphrag.ingestion.parse import parse_pdf
 from contract_graphrag.ingestion.subset import select_subset
-from contract_graphrag.openarch.client import ROOT_ID, OpenArchClient, document_name
+from contract_graphrag.openarch.client import OpenArchClient, document_name
+from contract_graphrag.openarch.constants import ROOT_ID
 
 CUAD_DIR = Path("data/raw/CUAD_v1")
 PARQUET_DIR = Path("data/interim/parquet")

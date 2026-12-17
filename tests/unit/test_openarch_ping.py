@@ -4,7 +4,8 @@ which needs a valid login."""
 import httpx
 import pytest
 
-from contract_graphrag.openarch.client import OpenArchClient, OpenArchError
+from contract_graphrag.openarch.client import OpenArchClient
+from contract_graphrag.openarch.exceptions import OpenArchError
 
 
 def client(status: int, seen: list) -> OpenArchClient:

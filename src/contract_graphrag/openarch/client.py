@@ -35,14 +35,8 @@ from urllib.parse import quote
 import httpx
 
 from contract_graphrag.config import Settings
-from contract_graphrag.ingestion.parquet import EMBEDDING_TYPE, EMBEDDINGS_DOC_NAME
-
-# The root folder of the repository: everything is created under it.
-ROOT_ID = "00000000-0000-0000-0000-000000000000"
-
-# OpenArch cuts document names longer than this. A cut name no longer matches
-# the full name we look it up by, so every run would create a new document.
-MAX_NAME_LENGTH = 100
+from contract_graphrag.openarch.constants import EMBEDDING_TYPE, EMBEDDINGS_DOC_NAME, MAX_NAME_LENGTH
+from contract_graphrag.openarch.exceptions import OpenArchError
 
 
 def document_name(name: str) -> str:
@@ -60,10 +54,6 @@ def document_name(name: str) -> str:
     digest = hashlib.sha256(name.encode("utf-8")).hexdigest()[:8]
     ending = f"-{digest}{dot}{extension}"
     return stem[: MAX_NAME_LENGTH - len(ending)] + ending
-
-
-class OpenArchError(RuntimeError):
-    """An OpenArch call answered with an error status."""
 
 
 class OpenArchClient:
