@@ -31,6 +31,7 @@ from neo4j import GraphDatabase
 from contract_graphrag.agent.agent import ask, build_agent
 from contract_graphrag.agent.prompt import BASELINE_PROMPT, SYSTEM_PROMPT
 from contract_graphrag.agent.tools import build_baseline_tools, build_tools
+from contract_graphrag.chat.config import get_chat_settings
 from contract_graphrag.clients import embeddings_client
 from contract_graphrag.config import get_settings
 from contract_graphrag.evaluation.experiment import (
@@ -80,6 +81,7 @@ def commit() -> str:
 
 def run(system: str, limit: int | None) -> None:
     settings = get_settings()
+    limits = get_chat_settings()
     neo4j = get_neo4j_settings()
     client = Client()
     golden = [json.loads(line) for line in GOLDEN_PATH.read_text().splitlines()]
@@ -94,16 +96,16 @@ def run(system: str, limit: int | None) -> None:
             "driver": driver,
             "oa": OpenArchClient.from_settings(get_openarch_settings()),
             "settings": settings,
-            "openai_client": embeddings_client(settings),
+            "openai_client": embeddings_client(settings, limits.agent_timeout_s),
         }
         if system == "rag":
-            agent = build_agent(build_baseline_tools(deps), settings, system_prompt=BASELINE_PROMPT)
+            agent = build_agent(build_baseline_tools(deps), settings, limits=limits, system_prompt=BASELINE_PROMPT)
         else:
-            agent = build_agent(build_tools(deps), settings, system_prompt=SYSTEM_PROMPT)
+            agent = build_agent(build_tools(deps), settings, limits=limits, system_prompt=SYSTEM_PROMPT)
 
         def target(inputs: dict) -> dict:
             # A new thread per question: no question sees another's tool results.
-            return run_question(lambda q: ask(agent, q, str(uuid.uuid4()), settings), inputs["question"])
+            return run_question(lambda q: ask(agent, q, str(uuid.uuid4()), limits), inputs["question"])
 
         print(f"{system}: {len(data)} questions, about US$ {0.017 * len(data):.2f}")
         results = client.evaluate(

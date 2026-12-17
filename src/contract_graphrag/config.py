@@ -27,9 +27,6 @@ class Settings(BaseSettings):
     # Chat model that extracts graph facts from chunks (phase 2). Chosen at the
     # Task 4 review: it follows the structured output and accepts temperature=0.
     llm_model: str = "gpt-5.4-mini"
-    # Limits per question (spec 9.1): steps of the agent loop and seconds.
-    agent_recursion_limit: int = 12
-    agent_timeout_s: float = 60
 
 
 @lru_cache

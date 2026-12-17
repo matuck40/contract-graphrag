@@ -19,6 +19,7 @@ from langgraph.errors import GraphRecursionError
 from pydantic import BaseModel, Field
 
 from contract_graphrag.agent.prompt import SYSTEM_PROMPT
+from contract_graphrag.chat.config import DEFAULT_LIMITS, ChatSettings
 from contract_graphrag.config import Settings
 
 # Deep Agents' own tools (files, shell, sub-agents). None of them helps with
@@ -57,14 +58,14 @@ class AgentAnswer(BaseModel):
     tool_results: list[ToolResult]
 
 
-def chat_model(settings: Settings) -> ChatOpenAI:
+def chat_model(settings: Settings, timeout_s: float) -> ChatOpenAI:
     """The OpenAI chat model of LLM_MODEL. One call may last at most the time
-    limit: the client's own retries (two by default) would make a hung call
+    limit (`timeout_s`): the client's own retries (two by default) would make a hung call
     last three times as long, so there are none."""
     return ChatOpenAI(
         model=settings.llm_model,
         temperature=0,
-        timeout=settings.agent_timeout_s,
+        timeout=timeout_s,
         max_retries=0,
         api_key=settings.openai_api_key.get_secret_value(),
     )
@@ -74,15 +75,17 @@ def build_agent(
     tools: list[BaseTool],
     settings: Settings,
     *,
+    limits: ChatSettings = DEFAULT_LIMITS,
     model: BaseChatModel | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
     system_prompt: str = SYSTEM_PROMPT,
 ):
     """The compiled graph. `model` is for tests (a scripted LLM); by default
     the OpenAI model of LLM_MODEL. Without a checkpointer there is no memory.
-    `system_prompt` changes only for the plain RAG baseline (phase 6)."""
+    `system_prompt` changes only for the plain RAG baseline (phase 6).
+    `limits` gives the time limit of each LLM call."""
     if model is None:
-        model = chat_model(settings)
+        model = chat_model(settings, limits.agent_timeout_s)
     # Deep Agents looks the profile up by provider:model when the graph is built.
     register_harness_profile(f"openai:{settings.llm_model}", HarnessProfile(excluded_tools=BUILT_IN_TOOLS))
     return create_deep_agent(
@@ -103,12 +106,12 @@ def _answered(state: dict) -> bool:
     return isinstance(last, AIMessage) and not last.tool_calls and "structured_response" in state
 
 
-def ask(agent, question: str, thread_id: str, settings: Settings | None = None) -> AgentAnswer:
+def ask(agent, question: str, thread_id: str, limits: ChatSettings = DEFAULT_LIMITS) -> AgentAnswer:
     """Run the graph once (one question) in the conversation `thread_id`,
-    within the step and time limits (spec 9.1; the Settings defaults when
-    no settings are given)."""
-    steps = settings.agent_recursion_limit if settings else Settings.model_fields["agent_recursion_limit"].default
-    seconds = settings.agent_timeout_s if settings else Settings.model_fields["agent_timeout_s"].default
+    within the step and time limits (spec 9.1; the spec defaults when no
+    limits are given)."""
+    steps = limits.agent_recursion_limit
+    seconds = limits.agent_timeout_s
     deadline = time.monotonic() + seconds
     try:
         # stream() hands over the state after every graph step, so the clock is

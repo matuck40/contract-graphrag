@@ -25,13 +25,7 @@ def test_any_other_error_is_500_with_no_detail():
 
 
 def test_the_embeddings_client_has_the_same_limit():
-    client_ = embeddings_client(
-        Settings(
-            _env_file=None,
-            openai_api_key="k",
-            agent_timeout_s=7,
-        )
-    )
+    client_ = embeddings_client(Settings(_env_file=None, openai_api_key="k"), timeout_s=7)
     assert client_.max_retries == 0 and client_.timeout == 7
 
 

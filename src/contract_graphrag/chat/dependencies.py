@@ -24,6 +24,6 @@ def get_ask(clients: Annotated[Clients, Depends(get_clients)]) -> Ask:
     def ask_with_memory(question: str, thread_id: str) -> AgentAnswer:
         # If Postgres came up after the API, its tables are created now.
         clients.saver.ensure_tables()
-        return ask(clients.agent, question, thread_id, clients.settings)
+        return ask(clients.agent, question, thread_id, clients.limits)
 
     return ask_with_memory
