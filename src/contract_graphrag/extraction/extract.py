@@ -123,7 +123,7 @@ def extract_to_file(
         raise
     out.write_text(graph.model_dump_json(indent=2), encoding="utf-8")
     if report_out:
-        report_dir.mkdir(parents=True, exist_ok=True)
+        report_out.parent.mkdir(parents=True, exist_ok=True)  # report_dir
         report_out.write_text(json.dumps(asdict(report), indent=2), encoding="utf-8")
     return graph, report
 
@@ -152,15 +152,20 @@ def main() -> None:
     # Command-line options: which contracts to extract.
     args = argparse.ArgumentParser(description="Extract graph facts from saved contract chunks.")
     args.add_argument("--only", help="extract only contracts whose file name contains this text")
-    args.add_argument("--skip-existing", action="store_true",
-                      help="leave out contracts that already have a graph (no LLM cost for them)")
+    args.add_argument(
+        "--skip-existing",
+        action="store_true",
+        help="leave out contracts that already have a graph (no LLM cost for them)",
+    )
     opts = args.parse_args()
 
     paths = sorted(CHUNKS_DIR.glob("*.json"))
     if opts.only:
         paths = [p for p in paths if opts.only.upper() in p.name.upper()]
     if not paths:
-        raise SystemExit(f"No chunks match {opts.only!r} in {CHUNKS_DIR}" if opts.only else f"No chunks in {CHUNKS_DIR}")
+        raise SystemExit(
+            f"No chunks match {opts.only!r} in {CHUNKS_DIR}" if opts.only else f"No chunks in {CHUNKS_DIR}"
+        )
     if opts.skip_existing:
         paths = pending(paths, FACTS_DIR)
         if not paths:

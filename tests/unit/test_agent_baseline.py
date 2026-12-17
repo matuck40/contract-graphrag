@@ -13,8 +13,9 @@ from contract_graphrag.agent.tools import build_baseline_tools, build_tools
 from contract_graphrag.config import Settings
 from contract_graphrag.tools import TOOLS
 
-SETTINGS = Settings(_env_file=None, openarch_url="x", openarch_user="u", openarch_password="p",
-                    openai_api_key="k", neo4j_password="n")
+SETTINGS = Settings(
+    _env_file=None, openarch_url="x", openarch_user="u", openarch_password="p", openai_api_key="k", neo4j_password="n"
+)
 DEPS = {"driver": None, "oa": None, "openai_client": None, "settings": SETTINGS}
 OTHER_TOOLS = [f.__name__ for f in TOOLS if f.__name__ != "search_chunks"]
 
@@ -44,10 +45,12 @@ def test_its_prompt_names_no_other_tool_and_no_graph():
 def test_its_prompt_keeps_the_rules_for_answering():
     # The rules on sources and "not found" are the same text as GraphRAG's,
     # so the two systems differ by their tools, not by how they answer.
-    for rule in ("Use only what the tools returned in this conversation",
-                 "copied word for word from the text a tool returned",
-                 "say it was not found in the contracts, and give no sources",
-                 "Write company names as the tools write them"):
+    for rule in (
+        "Use only what the tools returned in this conversation",
+        "copied word for word from the text a tool returned",
+        "say it was not found in the contracts, and give no sources",
+        "Write company names as the tools write them",
+    ):
         assert rule in " ".join(SYSTEM_PROMPT.split())
         assert rule in " ".join(BASELINE_PROMPT.split())
 

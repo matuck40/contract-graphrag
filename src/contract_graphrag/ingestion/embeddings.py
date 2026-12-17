@@ -38,9 +38,7 @@ def embed_texts(
         # by it keeps the vectors aligned with the texts.
         for item in sorted(response.data, key=lambda d: d.index):
             if len(item.embedding) != dimensions:
-                raise ValueError(
-                    f"Expected vectors of {dimensions} numbers, got {len(item.embedding)}"
-                )
+                raise ValueError(f"Expected vectors of {dimensions} numbers, got {len(item.embedding)}")
             vectors.append(item.embedding)
     return vectors
 
@@ -53,7 +51,7 @@ def _cache_key(model: str, dimensions: int, text: str) -> str:
     are positional: a chunk added early shifts every later id, while the
     texts, and so their vectors, stay the same.
     """
-    return hashlib.sha256(f"{model}|{dimensions}|{text}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{model}|{dimensions}|{text}".encode()).hexdigest()
 
 
 def embed_texts_cached(
@@ -75,10 +73,10 @@ def embed_texts_cached(
 
     keys = [_cache_key(model, dimensions, t) for t in texts]
     # Texts missing from the cache, each once even if repeated.
-    missing = list(dict.fromkeys(t for t, k in zip(texts, keys) if k not in cache))
+    missing = list(dict.fromkeys(t for t, k in zip(texts, keys, strict=True) if k not in cache))
     if missing:
         new_vectors = embed_texts(missing, client, model, dimensions, batch_size)
-        for text, vector in zip(missing, new_vectors):
+        for text, vector in zip(missing, new_vectors, strict=True):
             cache[_cache_key(model, dimensions, text)] = vector
         # Written to a temporary file first, which then replaces the cache
         # in one step: a stop halfway (Ctrl-C) never leaves a broken cache.

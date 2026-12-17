@@ -13,16 +13,17 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.utils.function_calling import convert_to_openai_tool
+from pydantic import Field
 
 
 class RecordingModel(BaseChatModel):
     """Stands in for the LLM: keeps the tools and messages it receives."""
 
     model_name: str = "gpt-5.4-mini"
-    seen_tools: list = []
-    seen_messages: list = []
+    seen_tools: list = Field(default_factory=list)
+    seen_messages: list = Field(default_factory=list)
 
-    def _get_ls_params(self, **kwargs):
+    def _get_ls_params(self, stop=None, **kwargs):
         # Deep Agents picks a profile by provider:model, read from here.
         return {"ls_provider": "openai", "ls_model_name": self.model_name}
 

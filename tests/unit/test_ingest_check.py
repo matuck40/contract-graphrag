@@ -44,7 +44,7 @@ def test_fails_when_chunks_are_missing():
 def test_fails_when_old_chunks_are_left_over():
     extra = Chunk(id="id-9", index=9, section=None, text="old text")
     with pytest.raises(RuntimeError, match="indexed 4"):
-        check_indexed(FakeOpenArch(hits_for(CHUNKS + [extra])), DOC_ID, CHUNKS, dimensions=4)
+        check_indexed(FakeOpenArch(hits_for([*CHUNKS, extra])), DOC_ID, CHUNKS, dimensions=4)
 
 
 def test_fails_when_the_index_still_has_the_previous_texts():

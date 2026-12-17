@@ -64,13 +64,18 @@ def test_real_cuad_party_answers():
         # A ";" inside a defined term does not split the answer.
         'VerticalNet,Inc ("VNI"); Converge, Inc. ("VNE"; collectively with VNI, "VERT")': {"verticalnet", "converge"},
         # Curly quotes mark defined terms too.
-        'Bank of America, N.A. (“Bank of America”); Cardlytics, Inc. (“Supplier”)': {"bank of america n a", "cardlytics"},
+        "Bank of America, N.A. (“Bank of America”); Cardlytics, Inc. (“Supplier”)": {
+            "bank of america n a",
+            "cardlytics",
+        },
         # A defined term with no parenthesis at all.
         'Excite, Inc."Excite"; CyberShop "Client"': {"excite", "cybershop"},
         # "Party A, Party B ..." lists defined terms, not companies.
         'Beijing Baidu Netcom Science and Technology Co., Ltd. ("Party A"); China Online Housing (Hong Kong) Co., Ltd. '
-        '("Party B"); Party A, Party B, Party C (individually a "Party")':
-            {"beijing baidu netcom science and technology", "china online housing hong kong"},
+        '("Party B"); Party A, Party B, Party C (individually a "Party")': {
+            "beijing baidu netcom science and technology",
+            "china online housing hong kong",
+        },
     }
     for answer, expected in cases.items():
         assert truth_for({**VITAMIN_ROW, "Parties-Answer": answer})["parties"] == expected, answer

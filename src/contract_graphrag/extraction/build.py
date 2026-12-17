@@ -37,6 +37,7 @@ from contract_graphrag.extraction.schema import (
     JurisdictionNode,
     PartyNode,
     Relationship,
+    RelationshipType,
     clause_id,
 )
 from contract_graphrag.extraction.verify import quote_in_chunk
@@ -72,9 +73,7 @@ def _names_in_quote(quote: str, names: list[str] | tuple[str, ...]) -> bool:
     """True if any of the names is written inside the quote as whole words
     (case ignored): no letter or digit may touch it on either side."""
     plain = _plain(quote)
-    return any(
-        re.search(rf"(?<!\w){re.escape(_plain(name))}(?!\w)", plain) for name in names if name.strip()
-    )
+    return any(re.search(rf"(?<!\w){re.escape(_plain(name))}(?!\w)", plain) for name in names if name.strip())
 
 
 # The preamble (title, date, parties) is read from the first chunks joined
@@ -118,7 +117,7 @@ class _Merger:
         self.jurisdiction: tuple[str, str] | None = None  # (name, chunk id)
         self.term = None  # (TermFact, chunk id)
         self.clauses: dict[str, ClauseNode] = {}  # category -> node
-        self.clause_edges: dict[tuple[str, str, str], str] = {}  # (type, category, party) -> chunk id
+        self.clause_edges: dict[tuple[RelationshipType, str, str], str] = {}  # (type, category, party) -> chunk id
 
     def check_header(self, pre: list[dict]) -> None:
         """The title has no other proof than the header's quote. A failure is
@@ -143,7 +142,9 @@ class _Merger:
                 continue
             found = _chunk_with(party.quote, pre)
             if found is None:
-                self.report.discarded_quotes.append(f"party {party.name}: quote not in the preamble ({pre[0]['id']}...)")
+                self.report.discarded_quotes.append(
+                    f"party {party.name}: quote not in the preamble ({pre[0]['id']}...)"
+                )
                 continue
             # The name is usually in the party's own quote. Some contracts define
             # the party by reference ("the company set forth below") and write
@@ -235,7 +236,11 @@ class _Merger:
                 chunk_id=cid,
             )
         mutual = _names_in_quote(clause.quote, MUTUAL_PHRASES)
-        for rel_type, mentions in (("BINDS", clause.binds), ("BENEFITS", clause.benefits)):
+        edge_types: tuple[tuple[RelationshipType, list[str]], ...] = (
+            ("BINDS", clause.binds),
+            ("BENEFITS", clause.benefits),
+        )
+        for rel_type, mentions in edge_types:
             for mention in mentions:
                 if _plain(mention) in self.ambiguous:
                     self.report.unknown_parties.append(f"{mention} (names more than one party)")
@@ -266,7 +271,9 @@ class _Merger:
             notice_period_days=term.notice_period_days if term else None,
         )
         rels = [
-            Relationship(type="PARTY_TO", source=p.name, target=self.key, chunk_id=self.party_chunk[p.name], role=p.role)
+            Relationship(
+                type="PARTY_TO", source=p.name, target=self.key, chunk_id=self.party_chunk[p.name], role=p.role
+            )
             for p in self.parties
         ]
         jurisdictions = []

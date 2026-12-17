@@ -28,7 +28,9 @@ def vitamin_doc_id(driver):
 def test_hybrid_search_inside_one_contract(vitamin_doc_id):
     settings = get_settings()
     result = search_chunks(
-        "Who owns the user data?", k=3, doc_id=vitamin_doc_id,
+        "Who owns the user data?",
+        k=3,
+        doc_id=vitamin_doc_id,
         oa=OpenArchClient.from_settings(settings),
         openai_client=OpenAI(api_key=settings.openai_api_key.get_secret_value()),
         settings=settings,

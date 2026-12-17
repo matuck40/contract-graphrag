@@ -37,7 +37,7 @@ def test_party_key_ignores_case_punctuation_and_suffix():
 def test_party_key_ignores_apostrophes():
     # Found in the full load: one company became two nodes.
     assert party_key("Stremick's Heritage Foods, LLC") == party_key("Stremicks Heritage Foods, LLC")
-    assert party_key("Stremick’s Heritage Foods, LLC") == "stremicks heritage foods"  # curly apostrophe
+    assert party_key("Stremick’s Heritage Foods, LLC") == "stremicks heritage foods"  # noqa: RUF001 (the curly apostrophe, on purpose)
 
 
 def test_party_key_keeps_every_word():

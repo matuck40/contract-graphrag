@@ -102,9 +102,16 @@ def test_rerun_is_idempotent(settings, name_part):
     assert second.n_chunks == first.n_chunks
     assert len(_all_hits(oa, second.doc_id, settings)) == second.n_chunks
     oa.wait_for_indexing()
-    same_name = oa._call("POST", "/api/query", json={
-        "query": f"SELECT * FROM SysContent WHERE sys_parentId = '{folder_id}' AND sys_name = '{document_name(pdf.name)}'"
-    }).json()["documents"]
+    same_name = oa._call(
+        "POST",
+        "/api/query",
+        json={
+            "query": (
+                f"SELECT * FROM SysContent WHERE sys_parentId = '{folder_id}' "
+                f"AND sys_name = '{document_name(pdf.name)}'"
+            )
+        },
+    ).json()["documents"]
     assert len(same_name) == 1
 
 

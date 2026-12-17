@@ -44,8 +44,12 @@ def test_one_query_per_label_and_relationship_type():
 
 def test_one_uniqueness_constraint_per_node_key():
     # Spec 4.2: the four unique keys, the only thing Neo4j enforces (spec 4.4).
-    keys = ["Contract) REQUIRE n.doc_id", "Party) REQUIRE n.name", "Clause) REQUIRE n.clause_id",
-            "Jurisdiction) REQUIRE n.name"]
+    keys = [
+        "Contract) REQUIRE n.doc_id",
+        "Party) REQUIRE n.name",
+        "Clause) REQUIRE n.clause_id",
+        "Jurisdiction) REQUIRE n.name",
+    ]
     assert len(CONSTRAINTS) == 4
-    for key, query in zip(keys, CONSTRAINTS):
+    for key, query in zip(keys, CONSTRAINTS, strict=True):
         assert key in query and "IS UNIQUE" in query

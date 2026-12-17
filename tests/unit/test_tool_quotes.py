@@ -4,11 +4,13 @@ left must still be a word-for-word copy of the passage."""
 from contract_graphrag.extraction.verify import quote_in_chunk
 from contract_graphrag.tools.graph_tools import QUOTE_CHARS, short_quote
 
-LONG = ("Neither party may assign this Agreement, in whole or in part, without the other party's "
-        "written consent (which will not be unreasonably withheld), except that no such consent "
-        "will be required in connection with (i) a merger, reorganization or sale of all, or "
-        "substantially all, of such party's assets or (ii) Excite's assignment and/or delegation "
-        "of its rights and responsibilities hereunder to a wholly-owned subsidiary or joint venture.")
+LONG = (
+    "Neither party may assign this Agreement, in whole or in part, without the other party's "
+    "written consent (which will not be unreasonably withheld), except that no such consent "
+    "will be required in connection with (i) a merger, reorganization or sale of all, or "
+    "substantially all, of such party's assets or (ii) Excite's assignment and/or delegation "
+    "of its rights and responsibilities hereunder to a wholly-owned subsidiary or joint venture."
+)
 
 
 def test_a_short_text_is_kept_whole():

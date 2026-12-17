@@ -6,7 +6,8 @@ What: read every contract graph (data/interim/facts_checked: extracted in
 phase 2, clauses checked in Task 6b), give party and jurisdiction names one
 spelling across contracts, replace each contract's
 placeholder doc_id (its file name) with its OpenArch document id, write the
-contracts to Neo4j (each law and party edge with the sentence that names it), then the AMENDS edges between them, and print the counts.
+contracts to Neo4j (each law and party edge with the sentence that names it),
+then the AMENDS edges between them, and print the counts.
 
 Why: the agent filters chunk searches by the OpenArch id (spec 4.2), so the
 graph must use the same id. All ids are looked up first: if one contract is
@@ -92,7 +93,9 @@ def amends_relationships(
 
 
 def load_plan(
-    graphs: dict[str, ContractGraph], doc_ids: dict[str, str], first_chunk_ids: dict[str, str],
+    graphs: dict[str, ContractGraph],
+    doc_ids: dict[str, str],
+    first_chunk_ids: dict[str, str],
     only: str | None = None,
 ) -> tuple[dict[str, ContractGraph], list[Relationship]]:
     """(the prepared graphs to write, by contract key; the AMENDS edges to write).
@@ -107,7 +110,7 @@ def load_plan(
     chosen = [key for key in keys if only is None or only.upper() in key.upper()]
     if not chosen:
         raise LoadError(f"no contract graph matches {only!r}")
-    prepared = dict(zip(keys, prepare(graphs, doc_ids)))
+    prepared = dict(zip(keys, prepare(graphs, doc_ids), strict=True))
     written = {doc_ids[key] for key in chosen}
     amends = [r for r in amends_relationships(keys, doc_ids, first_chunk_ids) if r.source in written]
     return {key: prepared[key] for key in chosen}, amends
@@ -123,8 +126,10 @@ def main() -> None:
     #    are made to match across all of them (see load_plan).
     stale = stale_checks()
     if stale:
-        raise SystemExit("Nothing loaded: these checked graphs do not match the extraction, "
-                         "run clause_check again: " + "; ".join(stale))
+        raise SystemExit(
+            "Nothing loaded: these checked graphs do not match the extraction, "
+            "run clause_check again: " + "; ".join(stale)
+        )
     paths = sorted(CHECKED_DIR.glob("*.json"))
     if not paths:
         raise SystemExit(f"No checked contract graphs in {CHECKED_DIR}")
@@ -139,7 +144,7 @@ def main() -> None:
         # 3. Names normalized and ids swapped; the contracts and AMENDS edges to write.
         prepared, amends = load_plan(graphs, doc_ids, first_chunks, only=opts.only)
     except LoadError as error:
-        raise SystemExit(f"Nothing loaded: {error}")
+        raise SystemExit(f"Nothing loaded: {error}") from error
 
     # 4. Neo4j: constraints, every contract, then the edges between them.
     auth = (settings.neo4j_user, settings.neo4j_password.get_secret_value())

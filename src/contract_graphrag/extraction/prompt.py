@@ -13,7 +13,6 @@ pass 2 so that "Client" in chunk 20 is known to be Vitamin Shoppe.
 """
 
 from contract_graphrag.extraction.facts import PartyFact
-from contract_graphrag.extraction.schema import CLAUSE_CATEGORIES
 
 _QUOTE_RULES = """\
 Quotes:
@@ -182,8 +181,15 @@ How CUAD's annotators read some categories, which a literal reading misses:
 
 def check_input(category: str, quote: str, passage: str) -> str:
     """The input of the check: the category with its question, the clause, the passage."""
-    return "\n".join([
-        f"Category: {category}",
-        f"Question: {CATEGORY_DEFINITIONS[category]}",
-        "", "Clause:", quote, "", "Passage:", passage,
-    ])
+    return "\n".join(
+        [
+            f"Category: {category}",
+            f"Question: {CATEGORY_DEFINITIONS[category]}",
+            "",
+            "Clause:",
+            quote,
+            "",
+            "Passage:",
+            passage,
+        ]
+    )

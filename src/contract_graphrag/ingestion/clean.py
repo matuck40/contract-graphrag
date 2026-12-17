@@ -19,9 +19,7 @@ _BLANK_RUN = re.compile(r"\n(?:[ \t]*\n){2,}")
 # The SEC confidentiality banner repeated on every page of many CUAD filings,
 # optionally preceded by the page number: "2 CONFIDENTIAL MATERIALS OMITTED ...",
 # "WITH THE SECURITIES AND EXCHANGE COMMISSION.", "ASTERISKS DENOTE OMISSIONS."
-_SEC_BANNER = re.compile(
-    r"^\s*(\d+\s+)?(CONFIDENTIAL MATERIALS|WITH THE SECURITIES|ASTERISKS DENOTE)"
-)
+_SEC_BANNER = re.compile(r"^\s*(\d+\s+)?(CONFIDENTIAL MATERIALS|WITH THE SECURITIES|ASTERISKS DENOTE)")
 
 # A line made only of dashes and spaces, with at least three dashes:
 # page separators ("-----") and signature underlines ("- ----------").

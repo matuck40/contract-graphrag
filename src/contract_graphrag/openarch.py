@@ -131,9 +131,7 @@ class OpenArchClient:
             raise OpenArchError(f"find_child {name!r} -> {response.status_code}: {response.text[:500]}")
         return response.json()["sys_id"]
 
-    def get_or_create(
-        self, parent_id: str, primary_type: str, name: str, title: str | None = None
-    ) -> str:
+    def get_or_create(self, parent_id: str, primary_type: str, name: str, title: str | None = None) -> str:
         """Return the id of the child `name`, creating it if it does not exist.
 
         Running ingestion twice must not duplicate folders or contracts.
@@ -240,5 +238,5 @@ class OpenArchClient:
             # (the agent's tools). Only a real UUID gets in: uuid.UUID raises
             # ValueError on anything else, e.g. "x' OR sys_id <> 'x".
             doc_id = str(uuid.UUID(doc_id))
-            body["query"] = f"SELECT * FROM SysContent WHERE sys_id = '{doc_id}'"
+            body["query"] = f"SELECT * FROM SysContent WHERE sys_id = '{doc_id}'"  # noqa: S608 (a UUID, checked above)
         return self._call("POST", "/api/query/embeddings", json=body).json()["embeddings"]

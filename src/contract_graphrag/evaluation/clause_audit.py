@@ -33,14 +33,24 @@ from contract_graphrag.extraction.schema import ContractGraph
 AUDIT_DIR = Path("data/interim/audit")
 # The six categories with the most extras in the first evaluation (Task 6).
 AUDIT_CATEGORIES = [
-    "Termination For Convenience", "Exclusivity", "Post-Termination Services",
-    "Third Party Beneficiary", "Price Restrictions", "Non-Disparagement",
+    "Termination For Convenience",
+    "Exclusivity",
+    "Post-Termination Services",
+    "Third Party Beneficiary",
+    "Price Restrictions",
+    "Non-Disparagement",
 ]
 
 
 def audit_items(
-    graphs: dict[str, ContractGraph], truths: dict[str, set[str]], passages: dict[str, str],
-    categories: list[str], *, max_extras: int = 5, max_controls: int = 2, seed: int = 0,
+    graphs: dict[str, ContractGraph],
+    truths: dict[str, set[str]],
+    passages: dict[str, str],
+    categories: list[str],
+    *,
+    max_extras: int = 5,
+    max_controls: int = 2,
+    seed: int = 0,
 ) -> list[dict]:
     """Shuffled audit items with ids A00, A01...; label is "extra" (not in
     CUAD) or "control" (in CUAD). passages: chunk id -> chunk text."""
@@ -55,11 +65,16 @@ def audit_items(
                     found[label].append((key, clause))
         for label, limit in (("extra", max_extras), ("control", max_controls)):
             for key, clause in rng.sample(found[label], min(limit, len(found[label]))):
-                picked.append({
-                    "contract": key, "category": category, "label": label,
-                    "cuad_question": CATEGORY_DEFINITIONS[category],
-                    "quote": clause.text, "passage": passages[clause.chunk_id],
-                })
+                picked.append(
+                    {
+                        "contract": key,
+                        "category": category,
+                        "label": label,
+                        "cuad_question": CATEGORY_DEFINITIONS[category],
+                        "quote": clause.text,
+                        "passage": passages[clause.chunk_id],
+                    }
+                )
     rng.shuffle(picked)
     return [{"id": f"A{n:02}", **item} for n, item in enumerate(picked)]
 
@@ -78,8 +93,10 @@ def tally(items: list[dict], verdicts: dict[str, str]) -> dict[str, dict[str, di
 
 
 def _sample() -> None:
-    graphs = {p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8"))
-              for p in sorted(FACTS_DIR.glob("*.json"))}
+    graphs = {
+        p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8"))
+        for p in sorted(FACTS_DIR.glob("*.json"))
+    }
     rows = cuad_rows()
     truths = {key: truth_for(rows[key.lower()])["clauses"] for key in graphs}
     passages = {c["id"]: c["text"] for key in graphs for c in load_chunks(CHUNKS_DIR / f"{key}.json")}

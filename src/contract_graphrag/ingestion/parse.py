@@ -25,9 +25,7 @@ def parse_pdf(pdf_path: Path) -> str:
     # A PDF with no text layer still yields some Markdown: LiteParse wraps the
     # empty page in a code fence ("```text" ... "```"). Ignore the fence lines
     # and check whether any real content is left.
-    content = [
-        line for line in result.text.splitlines() if not line.startswith("```")
-    ]
+    content = [line for line in result.text.splitlines() if not line.startswith("```")]
     if not "".join(content).strip():
         raise ValueError(f"No text found in {pdf_path.name} (scanned PDF?)")
     return result.text

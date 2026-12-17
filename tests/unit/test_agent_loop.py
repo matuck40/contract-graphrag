@@ -14,8 +14,9 @@ from contract_graphrag.agent.sources import check_sources
 from contract_graphrag.agent.tools import build_tools
 from contract_graphrag.config import Settings
 
-SETTINGS = Settings(_env_file=None, openarch_url="x", openarch_user="u", openarch_password="p",
-                    openai_api_key="k", neo4j_password="n")
+SETTINGS = Settings(
+    _env_file=None, openarch_url="x", openarch_user="u", openarch_password="p", openai_api_key="k", neo4j_password="n"
+)
 
 
 class Count(BaseModel):
@@ -36,8 +37,9 @@ def make(script, checkpointer=None, functions=None):
 
 
 def test_one_tool_round_then_the_answer():
-    llm, agent = make([call("filter_contracts", party="Excite"),
-                       final("Three contracts.", ("c1", "Neither party may assign"))])
+    _llm, agent = make(
+        [call("filter_contracts", party="Excite"), final("Three contracts.", ("c1", "Neither party may assign"))]
+    )
     result = ask(agent, "How many contracts bind Excite?", thread_id="t1")
 
     assert result.answer == "Three contracts."
@@ -57,12 +59,15 @@ def test_the_llm_sees_our_prompt_and_only_our_tools():
     assert isinstance(first, SystemMessage) and first.content == SYSTEM_PROMPT
     # Deep Agents' own tools (files, sub-agents) are hidden: the 4 tools only.
     assert sorted(llm.tool_names) == sorted(
-        ["search_chunks", "get_graph_context", "filter_contracts", "get_contract_details"])
+        ["search_chunks", "get_graph_context", "filter_contracts", "get_contract_details"]
+    )
 
 
 def test_tool_calls_are_this_questions_and_tool_results_the_threads():
-    llm, agent = make([call("filter_contracts", party="Excite"), final("Three contracts."),
-                       final("Two of them.")], checkpointer=InMemorySaver())
+    llm, agent = make(
+        [call("filter_contracts", party="Excite"), final("Three contracts."), final("Two of them.")],
+        checkpointer=InMemorySaver(),
+    )
     ask(agent, "How many contracts bind Excite?", thread_id="t1")
     second = ask(agent, "And under New York law?", thread_id="t1")
 
@@ -89,9 +94,15 @@ def test_a_follow_up_may_cite_a_tool_result_of_an_earlier_question():
     # Review finding 5: the prompt says "what the tools returned in this
     # conversation", but only this question's results were checked, so a
     # source read in the first question was dropped in the second.
-    _, agent = make([call("read_clause", doc_id="d1"), final("It restricts assignment.", ("c1", "Neither party may assign")),
-                     final("Yes, without consent.", ("c1", "Neither party may assign"))],
-                    checkpointer=InMemorySaver(), functions=[read_clause])
+    _, agent = make(
+        [
+            call("read_clause", doc_id="d1"),
+            final("It restricts assignment.", ("c1", "Neither party may assign")),
+            final("Yes, without consent.", ("c1", "Neither party may assign")),
+        ],
+        checkpointer=InMemorySaver(),
+        functions=[read_clause],
+    )
     ask(agent, "What does the assignment clause say?", thread_id="t1")
     second = ask(agent, "Is that a restriction?", thread_id="t1")
 

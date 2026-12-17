@@ -26,7 +26,14 @@ def test_one_tool_per_function_with_the_same_name():
 def test_the_llm_sees_only_its_own_arguments():
     tools = {t.name: t for t in build_tools(DEPS)}
     assert list(schema(tools["filter_contracts"])["properties"]) == [
-        "party", "clause_category", "side", "jurisdiction", "expires_before", "expires_after", "limit"]
+        "party",
+        "clause_category",
+        "side",
+        "jurisdiction",
+        "expires_before",
+        "expires_after",
+        "limit",
+    ]
     assert list(schema(tools["search_chunks"])["properties"]) == ["query", "k", "doc_id"]
     assert schema(tools["get_contract_details"])["required"] == ["doc_id"]
     for tool in tools.values():
@@ -35,7 +42,7 @@ def test_the_llm_sees_only_its_own_arguments():
 
 def test_the_description_is_the_docstring():
     # Without the code's indentation: the LLM reads plain lines.
-    for tool, function in zip(build_tools(DEPS), TOOLS):
+    for tool, function in zip(build_tools(DEPS), TOOLS, strict=True):
         assert tool.description == inspect.cleandoc(function.__doc__)
 
 

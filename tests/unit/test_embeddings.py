@@ -30,8 +30,7 @@ class FakeEmbeddings:
         # The texts are "text 0", "text 1", ...: each vector is filled with
         # its text's number, so the test can check that the order is kept.
         data = [
-            SimpleNamespace(index=i, embedding=[float(text.split()[1])] * self.size)
-            for i, text in enumerate(input)
+            SimpleNamespace(index=i, embedding=[float(text.split()[1])] * self.size) for i, text in enumerate(input)
         ]
         return SimpleNamespace(data=data)
 
@@ -74,7 +73,6 @@ def test_wrong_size_raises():
         embed_texts(["text 0"], client=client, model=MODEL, dimensions=1024)
 
 
-
 def test_unchanged_chunks_are_not_re_embedded(tmp_path):
     # The cache keeps one vector per (model, dimensions, text): a second run
     # over the same texts must not call the API at all.
@@ -108,11 +106,33 @@ def test_repeated_texts_are_embedded_once(tmp_path):
     # the API gets it once, and both chunks get the vector.
     client = fake_client()
     vectors = embed_texts_cached(
-        ["text 1", "text 2", "text 1"], client=client, model=MODEL, dimensions=1024,
+        ["text 1", "text 2", "text 1"],
+        client=client,
+        model=MODEL,
+        dimensions=1024,
         cache_path=tmp_path / "cache.json",
     )
     assert [c["input"] for c in client.embeddings.calls] == [["text 1", "text 2"]]
     assert [v[0] for v in vectors] == [1.0, 2.0, 1.0]
+
+
+class ShortEmbeddings(FakeEmbeddings):
+    """Answers with one vector fewer than the texts it was sent."""
+
+    def create(self, **kwargs):
+        response = super().create(**kwargs)
+        response.data.pop()
+        return response
+
+
+def test_a_short_answer_fails_before_the_cache_is_written(tmp_path):
+    # Fewer vectors than texts would pair a text with another's vector:
+    # it must fail before anything reaches the cache file.
+    cache = tmp_path / "cache.json"
+    client = SimpleNamespace(embeddings=ShortEmbeddings(1024))
+    with pytest.raises(ValueError, match="shorter"):
+        embed_texts_cached(["text 1", "text 2"], client=client, model=MODEL, dimensions=1024, cache_path=cache)
+    assert not cache.exists()
 
 
 def test_a_failed_write_keeps_the_old_cache(tmp_path, monkeypatch):
@@ -135,7 +155,7 @@ def test_a_failed_write_keeps_the_old_cache(tmp_path, monkeypatch):
 def cosine_similarity(a: list[float], b: list[float]) -> float:
     """How close two vectors point: 1 = same direction, 0 = unrelated.
     The same measure OpenArch's vector search uses to rank chunks."""
-    dot = sum(x * y for x, y in zip(a, b))
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
     return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
 
 

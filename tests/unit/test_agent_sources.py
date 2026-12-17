@@ -9,21 +9,66 @@ from contract_graphrag.agent.sources import check_sources
 
 N2K = "f99b62c4-89cd-5d1f-84b7-a01b8dd1b1e7"
 VITAMIN = "60e0caa2-6f15-5582-9d8d-ce4573ca80ce"
-CLAUSE = ("Neither party may assign this Agreement, in whole or in part, without the other party's "
-          "written consent (which will not be unreasonably withheld), except that no such consent "
-          "will be required in connection with (i) a merger")
+CLAUSE = (
+    "Neither party may assign this Agreement, in whole or in part, without the other party's "
+    "written consent (which will not be unreasonably withheld), except that no such consent "
+    "will be required in connection with (i) a merger"
+)
 
-FILTER = ToolResult(tool="filter_contracts", content=json.dumps({"count": 1, "contracts": [{
-    "doc_id": "doc-n2k", "title": "Sponsorship Agreement", "counterparties": ["N2K Inc."],
-    "chunk_ids": [N2K], "quotes": [{"chunk_id": N2K, "text": CLAUSE}]}]}))
-SEARCH = ToolResult(tool="search_chunks", content=json.dumps({"chunks": [{
-    "text": "Excite shall own all user data collected\nthrough the Excite Site.",
-    "chunk_id": VITAMIN, "doc_id": "doc-vitamin", "score": 0.03}]}))
-DETAILS = ToolResult(tool="get_contract_details", content=json.dumps({
-    "doc_id": "doc-vitamin", "title": "Sponsorship Agreement", "jurisdiction": "California",
-    "parties": [], "amends": [], "amended_by": [],
-    "clauses": [{"category": "Cap On Liability", "text": "THE LIABILITY OF EITHER PARTY SHALL NOT EXCEED",
-                 "chunk_id": "cap-chunk", "binds": [], "benefits": []}]}))
+FILTER = ToolResult(
+    tool="filter_contracts",
+    content=json.dumps(
+        {
+            "count": 1,
+            "contracts": [
+                {
+                    "doc_id": "doc-n2k",
+                    "title": "Sponsorship Agreement",
+                    "counterparties": ["N2K Inc."],
+                    "chunk_ids": [N2K],
+                    "quotes": [{"chunk_id": N2K, "text": CLAUSE}],
+                }
+            ],
+        }
+    ),
+)
+SEARCH = ToolResult(
+    tool="search_chunks",
+    content=json.dumps(
+        {
+            "chunks": [
+                {
+                    "text": "Excite shall own all user data collected\nthrough the Excite Site.",
+                    "chunk_id": VITAMIN,
+                    "doc_id": "doc-vitamin",
+                    "score": 0.03,
+                }
+            ]
+        }
+    ),
+)
+DETAILS = ToolResult(
+    tool="get_contract_details",
+    content=json.dumps(
+        {
+            "doc_id": "doc-vitamin",
+            "title": "Sponsorship Agreement",
+            "jurisdiction": "California",
+            "parties": [],
+            "amends": [],
+            "amended_by": [],
+            "clauses": [
+                {
+                    "category": "Cap On Liability",
+                    "text": "THE LIABILITY OF EITHER PARTY SHALL NOT EXCEED",
+                    "chunk_id": "cap-chunk",
+                    "binds": [],
+                    "benefits": [],
+                }
+            ],
+        }
+    ),
+)
 
 
 def test_a_real_quote_is_kept_with_its_contract():
@@ -59,8 +104,9 @@ def test_a_chunk_no_tool_returned_is_dropped():
 
 
 def test_spacing_and_line_breaks_do_not_matter():
-    [kept], _ = check_sources([Source(chunk_id=VITAMIN, quote="Excite shall own all user data collected through")],
-                              [SEARCH])
+    [kept], _ = check_sources(
+        [Source(chunk_id=VITAMIN, quote="Excite shall own all user data collected through")], [SEARCH]
+    )
     assert kept.doc_id == "doc-vitamin"
 
 
@@ -84,6 +130,7 @@ def test_the_same_source_twice_is_kept_once():
 def test_a_quote_of_one_or_two_words_is_dropped():
     # Review finding 7: "Delaware" or even "of" is in the text, word for word,
     # but proves nothing about the claim.
-    kept, dropped = check_sources([Source(chunk_id=N2K, quote="Neither"), Source(chunk_id=N2K, quote="may assign")],
-                                  [FILTER])
+    kept, dropped = check_sources(
+        [Source(chunk_id=N2K, quote="Neither"), Source(chunk_id=N2K, quote="may assign")], [FILTER]
+    )
     assert kept == [] and all("too short" in reason for reason in dropped)

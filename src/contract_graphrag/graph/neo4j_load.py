@@ -16,7 +16,7 @@ parameter, so there is one query per type instead of pasting data in.
 """
 
 from collections import defaultdict
-from typing import get_args
+from typing import LiteralString, cast, get_args
 
 from neo4j import Driver, ManagedTransaction
 
@@ -25,27 +25,32 @@ from contract_graphrag.extraction.schema import ALLOWED_TRIPLES, ContractGraph, 
 # The unique key of each node label (spec 4.2).
 NODE_KEYS = {"Contract": "doc_id", "Party": "name", "Clause": "clause_id", "Jurisdiction": "name"}
 
-CONSTRAINTS = [
-    f"CREATE CONSTRAINT {label.lower()}_key IF NOT EXISTS FOR (n:{label}) REQUIRE n.{key} IS UNIQUE"
+# The queries below are built only from the constants in this file (never
+# from data); the data goes in as $parameters. cast tells the Neo4j driver so.
+CONSTRAINTS: list[LiteralString] = [
+    cast(
+        LiteralString, f"CREATE CONSTRAINT {label.lower()}_key IF NOT EXISTS FOR (n:{label}) REQUIRE n.{key} IS UNIQUE"
+    )
     for label, key in NODE_KEYS.items()
 ]
 
 # One MERGE per label: find or create the node by its key, then copy every
 # property from the row (SET += overwrites old values with the new ones).
-NODE_QUERIES = {
-    label: f"UNWIND $rows AS row MERGE (n:{label} {{{key}: row.{key}}}) SET n += row"
+NODE_QUERIES: dict[str, LiteralString] = {
+    label: cast(LiteralString, f"UNWIND $rows AS row MERGE (n:{label} {{{key}: row.{key}}}) SET n += row")
     for label, key in NODE_KEYS.items()
 }
 
 # Each relationship type has exactly one allowed (source, target) pair of
 # labels (spec 4.4), so its query knows which labels to MATCH.
 _ENDPOINTS = {rel: (src, dst) for src, rel, dst in ALLOWED_TRIPLES}
-REL_QUERIES = {
-    rel: (
+REL_QUERIES: dict[str, LiteralString] = {
+    rel: cast(
+        LiteralString,
         f"UNWIND $rows AS row "
         f"MATCH (a:{src} {{{NODE_KEYS[src]}: row.source}}) "
         f"MATCH (b:{dst} {{{NODE_KEYS[dst]}: row.target}}) "
-        f"MERGE (a)-[r:{rel}]->(b) SET r.chunk_id = row.chunk_id, r.role = row.role, r.text = row.text"
+        f"MERGE (a)-[r:{rel}]->(b) SET r.chunk_id = row.chunk_id, r.role = row.role, r.text = row.text",
     )
     for rel, (src, dst) in _ENDPOINTS.items()
 }
@@ -77,14 +82,24 @@ def graph_to_rows(graph: ContractGraph, texts: dict[tuple[str, str, str], str] |
     can send; every key of counts() is present, empty lists included.
     """
     rows: dict[str, list[dict]] = {key: [] for key in graph.counts()}
-    nodes = {"Contract": graph.contracts, "Party": graph.parties,
-             "Clause": graph.clauses, "Jurisdiction": graph.jurisdictions}
+    nodes = {
+        "Contract": graph.contracts,
+        "Party": graph.parties,
+        "Clause": graph.clauses,
+        "Jurisdiction": graph.jurisdictions,
+    }
     for label, items in nodes.items():
         rows[label] = [item.model_dump(mode="json") for item in items]
     for rel in graph.relationships:
-        rows[rel.type].append({"source": rel.source, "target": rel.target,
-                               "chunk_id": rel.chunk_id, "role": rel.role,
-                               "text": (texts or {}).get((rel.type, rel.source, rel.target))})
+        rows[rel.type].append(
+            {
+                "source": rel.source,
+                "target": rel.target,
+                "chunk_id": rel.chunk_id,
+                "role": rel.role,
+                "text": (texts or {}).get((rel.type, rel.source, rel.target)),
+            }
+        )
     return rows
 
 
@@ -118,8 +133,11 @@ def load_amends(driver: Driver, rels: list[Relationship]) -> None:
     Kept apart from load_contract: putting the base contract inside the
     amendment's graph would make load_contract clear the base's clauses.
     """
-    rows = [{"source": r.source, "target": r.target, "chunk_id": r.chunk_id, "role": None, "text": None}
-            for r in rels if r.type == "AMENDS"]
+    rows = [
+        {"source": r.source, "target": r.target, "chunk_id": r.chunk_id, "role": None, "text": None}
+        for r in rels
+        if r.type == "AMENDS"
+    ]
     if rows:
         driver.execute_query(REL_QUERIES["AMENDS"], rows=rows)
 

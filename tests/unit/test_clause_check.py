@@ -112,7 +112,12 @@ def test_drop_clauses_removes_the_clause_and_its_edges():
     # Everything else stays: parties, PARTY_TO, the other clause's 5 edges.
     counts = out.counts()
     assert (counts["Party"], counts["PARTY_TO"], counts["HAS_CLAUSE"], counts["BINDS"], counts["BENEFITS"]) == (
-        2, 2, 1, 2, 2)
+        2,
+        2,
+        1,
+        2,
+        2,
+    )
 
 
 def test_drop_nothing_keeps_the_graph():
@@ -124,7 +129,9 @@ def test_check_contract_drops_rejected_and_records_every_verdict():
     graph, verdicts = check_contract(_graph(), CHUNKS, client=client, model="m")
     assert [c.category for c in graph.clauses] == ["Termination For Convenience"]
     assert [(v["category"], v["fits"]) for v in verdicts] == [
-        ("Third Party Beneficiary", False), ("Termination For Convenience", True)]
+        ("Third Party Beneficiary", False),
+        ("Termination For Convenience", True),
+    ]
     # The record keeps the dropped quote, so nothing is lost from the file.
     assert verdicts[0]["quote"] == PASSAGE_1 and verdicts[0]["chunk_id"] == "c1"
     json.dumps(verdicts)  # written to a file as is

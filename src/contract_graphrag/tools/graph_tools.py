@@ -6,6 +6,7 @@ Pydantic model: model_dump(mode="json") is exactly what the LLM will read.
 """
 
 from datetime import date
+from operator import itemgetter
 
 from neo4j import Driver
 from pydantic import BaseModel
@@ -80,9 +81,11 @@ def missing_fields_hint(fields: dict) -> str | None:
     missing = [name for name in _CHECKED_FIELDS if fields.get(name) is None]
     if not missing:
         return None
-    return (f"Not in the graph: {', '.join(missing)}. This means the extraction did not find them, "
-            "not that the contract lacks them: to answer about one, search_chunks with this doc_id "
-            "and read the text.")
+    return (
+        f"Not in the graph: {', '.join(missing)}. This means the extraction did not find them, "
+        "not that the contract lacks them: to answer about one, search_chunks with this doc_id "
+        "and read the text."
+    )
 
 
 # One query: the contract node, then each list from its own COLLECT { }
@@ -123,8 +126,8 @@ def get_contract_details(doc_id: str, *, driver: Driver) -> ContractDetails:
         **row["contract"],  # doc_id, title, dates... (extra properties are ignored)
         jurisdiction=jurisdiction,
         hint=missing_fields_hint({**row["contract"], "jurisdiction": jurisdiction}),
-        parties=sorted(row["parties"], key=lambda p: p["name"]),
-        clauses=sorted(row["clauses"], key=lambda k: k["category"]),  # same order on every call
+        parties=sorted(row["parties"], key=itemgetter("name")),
+        clauses=sorted(row["clauses"], key=itemgetter("category")),  # same order on every call
         amends=row["amends"],
         amended_by=row["amended_by"],
     )
@@ -187,8 +190,10 @@ def _empty_hint(driver: Driver, party: str) -> str:
     """What to do when a filter on a known party matched nothing."""
     found = driver.execute_query(_PARTY_CONTRACTS, party=party).records
     listed = "; ".join(f"{r['title']} (doc_id {r['doc_id']})" for r in found[:10])
-    return (f"{party} is a party to {len(found)} contract(s), but none matches the other filters: {listed}. "
-            "To read what one says, use search_chunks with its doc_id, or get_contract_details.")
+    return (
+        f"{party} is a party to {len(found)} contract(s), but none matches the other filters: {listed}. "
+        "To read what one says, use search_chunks with its doc_id, or get_contract_details."
+    )
 
 
 # A clause "matches" when it has the category (if given) and binds or
@@ -371,8 +376,10 @@ def _node_text(label: str, props: dict) -> str:
 
 def _statement(row) -> str:
     role = f" (as {row['r']['role']})" if row["r"].get("role") else ""
-    return (f"{_node_text(row['a_label'], row['a'])} -{row['type']}{role}-> "
-            f"{_node_text(row['b_label'], row['b'])} [{row['r']['chunk_id']}]")
+    return (
+        f"{_node_text(row['a_label'], row['a'])} -{row['type']}{role}-> "
+        f"{_node_text(row['b_label'], row['b'])} [{row['r']['chunk_id']}]"
+    )
 
 
 def _rank(row) -> tuple[int, str]:

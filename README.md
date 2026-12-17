@@ -26,7 +26,14 @@ The full design is in [docs/spec.md](docs/spec.md).
 | 5. Tools to answers | Agent with checked sources, conversation memory, `POST /ask`, traces | **Done** |
 | 6. Answers to evidence | Golden set, plain RAG baseline, evaluation | **Done** |
 | 7. Delivery | Docker image, CI, local Kubernetes | **Done** |
-| 8. Presentation | Results table, final README | Planned |
+| 8. Code quality | Ruff (lint, format, security rules), ty, Makefile, CI runs `make check` | **Done** |
+| 9. Restructure | Packages by domain (FastAPI layout), dependencies with `Depends` | Planned |
+| 10. Conversations | Endpoint to read a conversation's history | Planned |
+| 11. Storage seams | Vector store abstraction, one shared HTTP client | Planned |
+| 12. Logs | Structured logs | Planned |
+| 13. Lean image | API-only Docker image, CI updated | Planned |
+| 14. UI | A small web page to ask questions | Planned |
+| 15. Presentation | Results table, final README | Planned |
 
 ![Development phases](docs/phases.svg)
 
@@ -502,11 +509,25 @@ semicolon fix of phase 2 brought the count to 618):
 
 ![OpenSearch Dashboards: the chunks of the 30 contracts (phase 1)](docs/images/opensearch-all-chunks.png)
 
+## Development
+
+```bash
+make install      # uv sync: the dependencies and the dev tools (pytest, Ruff, ty)
+make format       # rewrite the layout and sort the imports
+make check        # what CI runs: Ruff lint, format check, ty, offline tests
+make              # list every target
+```
+
+[Ruff](https://docs.astral.sh/ruff/) lints and formats (line length 120,
+security rules on); [ty](https://docs.astral.sh/ty/) checks the type hints of
+`src/` and `scripts/`. Every rule turned off, file or line, says why next to
+it, in `pyproject.toml` or in a `# noqa` comment.
+
 ## Tests
 
 ```bash
-uv run pytest                  # unit tests: no network, no key, under a second
-uv run pytest -m integration   # needs Docker running, .env and the CUAD data
+make test               # unit tests: no network, no key, about ten seconds
+make test-integration   # needs Docker running, .env and the CUAD data; paid API calls
 ```
 
 The unit tests use fake OpenAI and OpenArch clients. The integration tests

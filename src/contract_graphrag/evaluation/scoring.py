@@ -29,10 +29,13 @@ class Verdict:
 # for "not found in the contracts").
 _NOT_FOUND = re.compile(
     r"not found|could not find|cannot find|can't find|no information|"
-    r"do(?:es)? not (?:say|mention|contain|state)", re.I)
+    r"do(?:es)? not (?:say|mention|contain|state)",
+    re.I,
+)
 
 
 # --- Laws ---------------------------------------------------------------------
+
 
 def _law_names(law: str) -> list[str]:
     """'People's Republic of China' and its short forms ('PRC', 'China')."""
@@ -61,9 +64,10 @@ def _score_law(golden: str, text: str) -> Verdict:
 
 # --- Dates --------------------------------------------------------------------
 
-_MONTHS = {m: i for i, m in enumerate(
-    ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
-_MONTH = r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
+_MONTHS = {
+    m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)
+}
+_MONTH = r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"  # noqa: E501 (one regex reads better whole)
 _DAY = r"(\d{1,2})(?:st|nd|rd|th)?"
 _DATE_PATTERNS = [
     # 1998-03-31
@@ -71,11 +75,15 @@ _DATE_PATTERNS = [
     # March 31, 1998
     (re.compile(rf"\b{_MONTH}\s+{_DAY},?\s+(\d{{4}})\b", re.I), lambda m: (m[3], _MONTHS[m[1][:3].lower()], m[2])),
     # 31 March 1998, the 31st day of March, 1998
-    (re.compile(rf"\b{_DAY}\s+(?:day\s+of\s+)?{_MONTH},?\s+(\d{{4}})\b", re.I),
-     lambda m: (m[3], _MONTHS[m[2][:3].lower()], m[1])),
+    (
+        re.compile(rf"\b{_DAY}\s+(?:day\s+of\s+)?{_MONTH},?\s+(\d{{4}})\b", re.I),
+        lambda m: (m[3], _MONTHS[m[2][:3].lower()], m[1]),
+    ),
     # 3/31/98, 3/31/1998 (US order, as in CUAD)
-    (re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})\b"),
-     lambda m: (int(m[3]) + (0 if len(m[3]) == 4 else 2000 if int(m[3]) < 50 else 1900), m[1], m[2])),
+    (
+        re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})\b"),
+        lambda m: (int(m[3]) + (0 if len(m[3]) == 4 else 2000 if int(m[3]) < 50 else 1900), m[1], m[2]),
+    ),
 ]
 
 
@@ -113,6 +121,7 @@ def _score_date(golden: str, text: str) -> Verdict:
 
 # --- Yes / no -----------------------------------------------------------------
 
+
 def _score_yes_no(golden: str, text: str) -> Verdict:
     match = re.match(r"\W*(yes|no)\b", text, re.I)
     if not match:
@@ -123,9 +132,13 @@ def _score_yes_no(golden: str, text: str) -> Verdict:
 
 # --- Counts -------------------------------------------------------------------
 
-_NUMBER_WORDS = {w: i for i, w in enumerate(
-    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
-    "fifteen sixteen seventeen eighteen nineteen twenty".split())}
+_NUMBER_WORDS = {
+    w: i
+    for i, w in enumerate(
+        "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+        "fifteen sixteen seventeen eighteen nineteen twenty".split()
+    )
+}
 # A number word counts only before what it counts ("eight contracts", "two of
 # them"), so the pronoun in "has one." is not read as 1.
 _COUNTED = r"(?=\s+(?:\(\d+\)\s+)?(?:\w+\s+)?(?:contracts?|agreements?|documents?|parties|of\b))"
@@ -164,9 +177,10 @@ def _score_count(golden: int, text: str) -> Verdict:
 
 # --- Lists of companies -------------------------------------------------------
 
+
 def _plain(text: str) -> str:
     """Lower case, no apostrophes, words separated by single spaces."""
-    return " " + " ".join(re.sub(r"[^a-z0-9]+", " ", re.sub(r"['’]", "", text.lower())).split()) + " "
+    return " " + " ".join(re.sub(r"[^a-z0-9]+", " ", re.sub(r"['’]", "", text.lower())).split()) + " "  # noqa: RUF001 (curly apostrophe)
 
 
 # Each company by every form it may be written in: its CUAD key and its
@@ -181,7 +195,9 @@ _SHORT_FORMS = {
 _PARTY_FORMS = sorted(
     {(form, display) for key, display in PARTY_NAMES.items() for form in (key, party_key(display))}
     | set(_SHORT_FORMS.items()),
-    key=lambda pair: len(pair[0]), reverse=True)
+    key=lambda pair: len(pair[0]),
+    reverse=True,
+)
 
 
 def _companies(text: str) -> set[str]:
@@ -207,6 +223,7 @@ def _score_list(golden: list[str], text: str) -> Verdict:
 
 
 # --- Entry points -------------------------------------------------------------
+
 
 def score_answer(question: dict, answer: str | None) -> Verdict:
     """The verdict on one answer. `question` is a golden-set line (at least

@@ -53,5 +53,6 @@ def search_chunks(
     if doc_id is not None:
         doc_id = check_doc_id(doc_id)  # a bad id stops here, before OpenArch
     hits = search.search_chunks(query, k, doc_id, oa=oa, openai_client=openai_client, settings=settings)
-    return SearchResult(chunks=[ChunkResult(text=h.text, chunk_id=h.chunk_id, doc_id=h.doc_id, score=h.score)
-                                for h in hits])
+    return SearchResult(
+        chunks=[ChunkResult(text=h.text, chunk_id=h.chunk_id, doc_id=h.doc_id, score=h.score) for h in hits]
+    )

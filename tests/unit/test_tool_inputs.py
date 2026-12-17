@@ -8,12 +8,12 @@ import pytest
 
 from contract_graphrag.tools.inputs import (
     ToolInputError,
-    check_clause_category,
     check_chunk_ids,
+    check_clause_category,
     check_date,
+    check_doc_id,
     check_hops,
     check_k,
-    check_doc_id,
     check_limit,
     check_side,
     match_jurisdiction,

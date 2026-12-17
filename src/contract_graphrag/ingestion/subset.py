@@ -42,9 +42,7 @@ def select_subset(cuad_dir: Path) -> list[Path]:
     # extension. rglob walks the nested folders; the suffix check accepts both
     # ".pdf" and ".PDF".
     pdfs_by_stem = {
-        p.stem.lower(): p
-        for p in (cuad_dir / "full_contract_pdf").rglob("*")
-        if p.suffix.lower() == ".pdf"
+        p.stem.lower(): p for p in (cuad_dir / "full_contract_pdf").rglob("*") if p.suffix.lower() == ".pdf"
     }
 
     # Read the CUAD annotations table and keep the rows of the subset.

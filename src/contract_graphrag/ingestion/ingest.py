@@ -166,8 +166,10 @@ def main() -> None:
     # million tokens (text-embedding-3-small); cached texts cost nothing,
     # so this is the cost of a run with an empty cache.
     chars = sum(r.n_chars for r in results)
-    print(f"\n{len(results)} contracts, {sum(r.n_chunks for r in results)} chunks, "
-          f"{len(failures)} failed; full-run cost about US$ {chars / 4 / 1e6 * 0.02:.4f}")
+    print(
+        f"\n{len(results)} contracts, {sum(r.n_chunks for r in results)} chunks, "
+        f"{len(failures)} failed; full-run cost about US$ {chars / 4 / 1e6 * 0.02:.4f}"
+    )
     for pdf, error in failures:
         print(f"  FAILED {pdf.name}: {error}")
     # Exit code 1 tells a script or CI that something went wrong.

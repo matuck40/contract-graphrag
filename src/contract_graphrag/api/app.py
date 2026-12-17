@@ -9,10 +9,10 @@ from `real_services` when it starts; tests hand it fakes instead.
 import logging
 import threading
 import uuid
-from typing import Annotated
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
+from typing import Annotated
 
 import httpx
 import openai
@@ -35,8 +35,14 @@ log = logging.getLogger(__name__)
 
 # A dependency that cannot be reached: Neo4j, OpenArch, Postgres, or the
 # OpenAI API itself. The client gets 503 ("try again later"), not 500.
-SERVICE_ERRORS = (ServiceUnavailable, SessionExpired, psycopg.OperationalError, httpx.TransportError,
-                  OpenArchError, openai.APIConnectionError)
+SERVICE_ERRORS = (
+    ServiceUnavailable,
+    SessionExpired,
+    psycopg.OperationalError,
+    httpx.TransportError,
+    OpenArchError,
+    openai.APIConnectionError,
+)
 
 UNVERIFIED = "\n\n(The sources given for this answer could not be verified, so none is shown.)"
 
@@ -62,24 +68,30 @@ class AskResponse(BaseModel):
 def embeddings_client(settings: Settings) -> openai.OpenAI:
     """The OpenAI client search_chunks embeds questions with: like the chat
     model, one call may last at most the time limit, with no retry."""
-    return openai.OpenAI(api_key=settings.openai_api_key.get_secret_value(),
-                         timeout=settings.agent_timeout_s, max_retries=0)
+    return openai.OpenAI(
+        api_key=settings.openai_api_key.get_secret_value(), timeout=settings.agent_timeout_s, max_retries=0
+    )
 
 
 def tool_deps(driver, oa: OpenArchClient, settings: Settings) -> dict:
     """What the tools need. The driver gets a time limit on each query, so a
     stuck graph query ends as GraphQueryTimeout (504) instead of hanging."""
-    return {"driver": TimedDriver(driver, settings.neo4j_query_timeout_s), "oa": oa, "settings": settings,
-            "openai_client": embeddings_client(settings)}
+    return {
+        "driver": TimedDriver(driver, settings.neo4j_query_timeout_s),
+        "oa": oa,
+        "settings": settings,
+        "openai_client": embeddings_client(settings),
+    }
 
 
 @contextmanager
-def real_services() -> Iterator[Services]:
+def real_services() -> Generator[Services]:
     """Open every connection once, build the agent, and close them on exit."""
     settings = get_settings()
     with (
-        GraphDatabase.driver(settings.neo4j_uri,
-                             auth=(settings.neo4j_user, settings.neo4j_password.get_secret_value())) as driver,
+        GraphDatabase.driver(
+            settings.neo4j_uri, auth=(settings.neo4j_user, settings.neo4j_password.get_secret_value())
+        ) as driver,
         open_checkpointer(settings) as saver,
     ):
         oa = OpenArchClient.from_settings(settings)
@@ -92,8 +104,7 @@ def real_services() -> Iterator[Services]:
 
         yield Services(
             ask=ask_with_memory,
-            checks={"neo4j": driver.verify_connectivity, "openarch": oa.ping,
-                    "postgres": lambda: ping_postgres(saver)},
+            checks={"neo4j": driver.verify_connectivity, "openarch": oa.ping, "postgres": lambda: ping_postgres(saver)},
         )
 
 

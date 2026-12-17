@@ -52,9 +52,7 @@ def check_clause_category(text: str) -> str:
     for category in CLAUSE_CATEGORIES:
         if _letters(category) == _letters(text):
             return category
-    raise ToolInputError(
-        f"Unknown clause_category {text!r}. Valid values: {', '.join(CLAUSE_CATEGORIES)}."
-    )
+    raise ToolInputError(f"Unknown clause_category {text!r}. Valid values: {', '.join(CLAUSE_CATEGORIES)}.")
 
 
 def match_party(text: str, known: dict[str, list[str]]) -> str:
@@ -137,9 +135,7 @@ def check_chunk_ids(chunk_ids: list[str]) -> list[str]:
         raise ToolInputError("chunk_ids must be a list of chunk_id strings from search_chunks.")
     unique = list(dict.fromkeys(chunk_ids))
     if not 1 <= len(unique) <= MAX_CHUNK_IDS:
-        raise ToolInputError(
-            f"chunk_ids must hold 1 to {MAX_CHUNK_IDS} ids from search_chunks, got {len(unique)}."
-        )
+        raise ToolInputError(f"chunk_ids must hold 1 to {MAX_CHUNK_IDS} ids from search_chunks, got {len(unique)}.")
     return unique
 
 

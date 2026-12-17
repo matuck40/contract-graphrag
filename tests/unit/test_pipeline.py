@@ -41,7 +41,7 @@ def test_wait_for_returns_once_the_service_answers():
 
 def test_wait_for_gives_up_after_the_time_limit_and_names_the_service():
     clock = FakeClock()
-    with pytest.raises(PipelineError, match="OpenArch.*60 s.*connection refused"):
+    with pytest.raises(PipelineError, match=r"OpenArch.*60 s.*connection refused"):
         wait_for("OpenArch", failing(1000), timeout_s=60, interval_s=5, sleep=clock.sleep, clock=clock.monotonic)
 
 
@@ -79,5 +79,5 @@ def test_a_failed_ingestion_stops_before_the_load():
 
 
 def test_it_fails_unless_every_contract_is_in_the_graph():
-    with pytest.raises(PipelineError, match="29 contracts.*expected 30"):
+    with pytest.raises(PipelineError, match=r"29 contracts.*expected 30"):
         pipeline({}, lambda: 29, runner=Runner(), wait=no_wait)

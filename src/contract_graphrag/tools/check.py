@@ -30,10 +30,16 @@ REPORT = Path("docs/evaluation/phase-4-tools.md")
 SHAPES = {
     "search_chunks": ({"chunks"}, "chunks", {"text", "chunk_id", "doc_id", "score"}),
     "get_graph_context": ({"statements", "truncated", "chunks_without_facts", "hint"}, None, set()),
-    "filter_contracts": ({"count", "contracts"}, "contracts",
-                         {"doc_id", "title", "counterparties", "jurisdiction", "chunk_ids"}),
-    "get_contract_details": ({"doc_id", "title", "parties", "clauses", "jurisdiction", "amends", "amended_by"},
-                             "clauses", {"category", "text", "chunk_id", "binds", "benefits"}),
+    "filter_contracts": (
+        {"count", "contracts"},
+        "contracts",
+        {"doc_id", "title", "counterparties", "jurisdiction", "chunk_ids"},
+    ),
+    "get_contract_details": (
+        {"doc_id", "title", "parties", "clauses", "jurisdiction", "amends", "amended_by"},
+        "clauses",
+        {"category", "text", "chunk_id", "binds", "benefits"},
+    ),
 }
 
 
@@ -56,9 +62,13 @@ def shape_problems(tool: str, data: dict) -> list[str]:
 def _cited(value) -> bool:
     """True if the answer holds at least one real chunk id (or a cited statement)."""
     if isinstance(value, dict):
-        return any((k == "chunk_id" and v) or (k == "chunk_ids" and v) or
-                   (k == "statements" and any(s.endswith("]") for s in v)) or _cited(v)
-                   for k, v in value.items())
+        return any(
+            (k == "chunk_id" and v)
+            or (k == "chunk_ids" and v)
+            or (k == "statements" and any(s.endswith("]") for s in v))
+            or _cited(v)
+            for k, v in value.items()
+        )
     if isinstance(value, list):
         return any(_cited(v) for v in value)
     return False
@@ -66,6 +76,7 @@ def _cited(value) -> bool:
 
 def _short(data: dict) -> str:
     """The answer with long texts cut, for the report."""
+
     def cut(value):
         if isinstance(value, str) and len(value) > 90:
             return value[:90] + "…"
@@ -74,15 +85,20 @@ def _short(data: dict) -> str:
         if isinstance(value, dict):
             return {k: cut(v) for k, v in value.items()}
         return value
+
     return json.dumps(cut(data), indent=1, ensure_ascii=False)
 
 
 def main() -> int:
     settings = get_settings()
-    driver = GraphDatabase.driver(settings.neo4j_uri,
-                                  auth=(settings.neo4j_user, settings.neo4j_password.get_secret_value()))
-    text = {"oa": OpenArchClient.from_settings(settings),
-            "openai_client": OpenAI(api_key=settings.openai_api_key.get_secret_value()), "settings": settings}
+    driver = GraphDatabase.driver(
+        settings.neo4j_uri, auth=(settings.neo4j_user, settings.neo4j_password.get_secret_value())
+    )
+    text = {
+        "oa": OpenArchClient.from_settings(settings),
+        "openai_client": OpenAI(api_key=settings.openai_api_key.get_secret_value()),
+        "settings": settings,
+    }
     calls: list[tuple[str, str, dict, dict]] = []  # (question, tool, args, answer)
 
     def call(question, tool, deps, **args):
@@ -112,18 +128,25 @@ def main() -> int:
     call(q, get_contract_details, {"driver": driver}, doc_id=found["chunks"][0]["doc_id"])
     driver.close()
 
-    lines = ["# Phase 4: the tools on the full graph", "",
-             "Written by `uv run python -m contract_graphrag.tools.check`: the questions of spec 5.2, each "
-             "through its tool path, on the 30 contracts in Neo4j and OpenArch. Size is the JSON the LLM "
-             "would read (about 4 characters per token).", "",
-             "| # | Tool | Arguments | Shape (spec 5) | Size (chars) |", "|---|---|---|---|---|"]
+    lines = [
+        "# Phase 4: the tools on the full graph",
+        "",
+        "Written by `uv run python -m contract_graphrag.tools.check`: the questions of spec 5.2, each "
+        "through its tool path, on the 30 contracts in Neo4j and OpenArch. Size is the JSON the LLM "
+        "would read (about 4 characters per token).",
+        "",
+        "| # | Tool | Arguments | Shape (spec 5) | Size (chars) |",
+        "|---|---|---|---|---|",
+    ]
     failed = 0
     for i, (_, tool, args, answer) in enumerate(calls, 1):
         problems = shape_problems(tool, answer)
         failed += bool(problems)
         shown = ", ".join(f"{k}={v!r}" if k != "chunk_ids" else f"chunk_ids=[{len(v)} ids]" for k, v in args.items())
-        lines.append(f"| {i} | `{tool}` | {shown} | {'ok' if not problems else '; '.join(problems)} "
-                     f"| {len(json.dumps(answer)):,} |")
+        lines.append(
+            f"| {i} | `{tool}` | {shown} | {'ok' if not problems else '; '.join(problems)} "
+            f"| {len(json.dumps(answer)):,} |"
+        )
     question = None
     for i, (q, tool, _, answer) in enumerate(calls, 1):
         if q != question:

@@ -54,12 +54,8 @@ def test_extra_clause_is_reported():
     doc_id = data["contracts"][0]["doc_id"]
     new_id = clause_id(doc_id, "Exclusivity")
     chunk = data["clauses"][0]["chunk_id"]
-    data["clauses"].append(
-        {"clause_id": new_id, "category": "Exclusivity", "text": "...", "chunk_id": chunk}
-    )
-    data["relationships"].append(
-        {"type": "HAS_CLAUSE", "source": doc_id, "target": new_id, "chunk_id": chunk}
-    )
+    data["clauses"].append({"clause_id": new_id, "category": "Exclusivity", "text": "...", "chunk_id": chunk})
+    data["relationships"].append({"type": "HAS_CLAUSE", "source": doc_id, "target": new_id, "chunk_id": chunk})
     report = compare_graphs(as_graph(data), as_graph(fixture_dict()))
     assert report.missing == []
     assert report.extra == ["Clause Exclusivity", "HAS_CLAUSE Contract -> Exclusivity"]

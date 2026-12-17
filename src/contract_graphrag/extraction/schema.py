@@ -57,9 +57,7 @@ ClauseCategory = Literal[
 ]
 CLAUSE_CATEGORIES: tuple[str, ...] = get_args(ClauseCategory)
 
-RelationshipType = Literal[
-    "PARTY_TO", "HAS_CLAUSE", "BINDS", "BENEFITS", "GOVERNED_BY", "AMENDS"
-]
+RelationshipType = Literal["PARTY_TO", "HAS_CLAUSE", "BINDS", "BENEFITS", "GOVERNED_BY", "AMENDS"]
 
 # Spec 4.4: the only (source label, relationship type, target label) triples.
 ALLOWED_TRIPLES: frozenset[tuple[str, str, str]] = frozenset(
@@ -195,9 +193,7 @@ class ContractGraph(_Strict):
                     raise ValueError(f"{rel.type} points to unknown node {key!r}")
             triple = (labels[rel.source], rel.type, labels[rel.target])
             if triple not in ALLOWED_TRIPLES:
-                raise ValueError(
-                    f"triple not allowed by the schema: {triple[0]} -{triple[1]}-> {triple[2]}"
-                )
+                raise ValueError(f"triple not allowed by the schema: {triple[0]} -{triple[1]}-> {triple[2]}")
             edge = (rel.source, rel.type, rel.target)
             if edge in seen:
                 raise ValueError(f"repeated relationship: {rel.source} -{rel.type}-> {rel.target}")
