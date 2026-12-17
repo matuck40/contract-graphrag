@@ -99,7 +99,7 @@ catch it: none uses `with TestClient(...)`, so the lifespan never runs in them. 
 
 ### Task 6: CI
 
-- [ ] `.github/workflows/ci.yml`: the `test` job runs `make check` instead of `uv run pytest`.
+- [x] `.github/workflows/ci.yml`: the `test` job runs `make check` instead of `uv run pytest` (the same sequence passed locally: `uv sync --frozen`, `make check` exit 0).
 - [ ] **Review:** CI green on the pull request.
 
 ### Task 7: Documentation

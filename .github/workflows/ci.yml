@@ -1,6 +1,7 @@
-# Continuous integration: on every push and pull request, run the offline
-# tests and build the Docker image. No secret is needed: the default pytest
-# run skips the integration tests (OpenAI, Docker Compose).
+# Continuous integration: on every push and pull request, run `make check`
+# (Ruff, ty and the offline tests) and build the Docker image. No secret is
+# needed: the default pytest run skips the integration tests (OpenAI, Docker
+# Compose).
 name: CI
 
 on:
@@ -18,7 +19,8 @@ jobs:
           version: "0.12.24"
       # --frozen: install exactly what uv.lock says, or fail.
       - run: uv sync --frozen
-      - run: uv run pytest
+      # The same checks as on a laptop: lint, format check, types, tests.
+      - run: make check
 
   image:
     runs-on: ubuntu-latest
