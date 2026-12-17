@@ -82,10 +82,16 @@ No OpenAI call in the offline tests. **US$ 0.** Optional at the end, only if app
 
 ### Task 4: External services as packages: `openarch/`, `neo4j_db/`, `database.py`
 
-- [ ] `openarch.py` → `openarch/client.py`, with `constants.py` (the `EMBEDDING_TYPE` and `EMBEDDINGS_DOC_NAME` it now imports from `ingestion/parquet.py`, which pulls in pyarrow), `exceptions.py`, `config.py`.
-- [ ] `tools/timeout.py` → `neo4j_db/client.py` (driver + per-query time limit), with `config.py`, `exceptions.py`.
-- [ ] `agent/memory.py` → `database.py`.
-- [ ] Config split for these services (D3).
+- [x] `openarch.py` → `openarch/client.py` (a87fa5b, rename only), then `constants.py` and `exceptions.py` (59c3abf). The client no longer imports `ingestion/parquet.py`: a test loads it in a fresh interpreter and checks that neither pyarrow nor `contract_graphrag.ingestion` comes along.
+- [x] `tools/timeout.py` → `neo4j_db/client.py` (2ddc7d9, rename only), then `exceptions.py` with `GraphQueryTimeout` (299414f).
+- [x] `agent/memory.py` → `database.py` (7b4e339, rename only). `SAVED_TYPES` still names `contract_graphrag.agent.agent`, which is right until Task 6 moves it.
+- [ ] Config split for these services (D3), as four commits, one per owner (approved 2026-12-17):
+  - [ ] 6a. `openarch/config.py`: `OpenArchSettings` (`openarch_url`, `openarch_user`, `openarch_password`); `OpenArchClient.from_settings` takes it. Test first: it reads `OPENARCH_*` and hides the password; the global `Settings` loads without them.
+  - [ ] 6b. `neo4j_db/config.py`: `Neo4jSettings` (`neo4j_uri`, `neo4j_user`, `neo4j_password`, `neo4j_query_timeout_s`), same defaults as today.
+  - [ ] 6c. `PostgresSettings` inside `database.py` (one file, not a package), `postgres_url` required. Test first: without it, reading the settings fails at once.
+  - [ ] 6d. `chat/config.py`: `agent_recursion_limit`, `agent_timeout_s`; the spec defaults (12 steps, 60 s) stay.
+  - Global `config.py` keeps `openai_api_key`, `embedding_model`, `embedding_dimensions`, `llm_model`. Each `get_*_settings` uses `lru_cache`, like `get_settings`.
+  - **Changed from D3:** D3 said the API "fails only at the first question" without `POSTGRES_URL`. That was true before phase 8; since the lifespan runs `open_checkpointer`, the API already stops at start-up (`RuntimeError`). Making the field required changes only who reports it (pydantic). The gain of the split is that each part asks only for its own variables: the ingestion Job never reads `POSTGRES_URL`.
 - [ ] **Review:** the config before and after; why each service has its own package.
 
 ### Task 5: `graph_model/` and `embeddings.py`: the code both sides share
