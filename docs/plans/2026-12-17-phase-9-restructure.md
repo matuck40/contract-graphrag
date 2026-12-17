@@ -39,7 +39,7 @@ src/contract_graphrag/
 
 - **Done when:** the layout above is in place; `make check` exits 0 locally and in CI, with `tests/` now type-checked too; the same offline tests pass (375, plus the new ones); the API image starts with `uvicorn contract_graphrag.main:app` and answers `GET /health` on Docker Compose.
 - **No behavior change** to `/ask` and `/health`: same request, same response, same status codes (409, 503, 504, 500).
-- **One move per commit**, with `git mv`, so `git log --follow` keeps each file's history.
+- **One move per commit**, with `git mv`, so `git log --follow` keeps each file's history. **A move and an edit never share a commit:** git finds a rename by comparing contents (50% alike or more), so a file moved and rewritten at once loses its history. Found in Task 2, where the first commit had to be redone as two.
 - **No paid call** unless asked first.
 - **The repository is in English only.**
 
@@ -59,19 +59,19 @@ No OpenAI call in the offline tests. **US$ 0.** Optional at the end, only if app
 
 ### Task 1: A test that runs the lifespan
 
-- [ ] Test in `tests/unit/test_api.py`: `with TestClient(create_app(fake services))` starts and stops the app (runs the lifespan) and `/health` answers.
-- [ ] Test that the lifespan, with no services given, opens the real ones (`real_services` replaced by a fake that records it was entered and exited).
-- [ ] Both pass on the current code: they pin today's behavior before it moves.
-- [ ] **Review:** the two tests read; what they would have caught in phase 8.
+- [x] Test in `tests/unit/test_api.py`: `with TestClient(create_app(fake services))` starts and stops the app (runs the lifespan) and `/health` answers; `real_services` is replaced by one that fails if called.
+- [x] Test that the lifespan, with no services given, opens the real ones (`real_services` replaced by a fake that records it was entered and exited).
+- [x] Both pass on the current code: they pin today's behavior before it moves (98c27a9).
+- [x] **Review:** with the phase 8 `lifespan` move applied again, both fail with `NameError`; the 16 older tests did not see it.
 
 ### Task 2: `app.py` → `main.py`, `chat/`, `health/`, `exceptions.py`
 
-- [ ] `chat/schemas.py` (`AskRequest`, `AskResponse`), `chat/exceptions.py`, `chat/service.py` (the busy-thread lock, the call to the agent, the source check), `chat/router.py` (`POST /ask`, a plain `def`).
-- [ ] `health/router.py` (`GET /health`).
-- [ ] `exceptions.py`: `SERVICE_ERRORS` and the handlers (503, 500).
-- [ ] `main.py`: lifespan at module level, `include_router` for both. `Dockerfile` CMD and `scripts/evaluate.py` updated.
-- [ ] Tests: `tests/unit/chat/`, `tests/unit/health/`; the Task 1 tests still pass.
-- [ ] **Review:** the diagram of a request through router → service → agent; the diff of `app.py` split into its new files.
+- [x] `chat/schemas.py` (`AskRequest`, `AskResponse`), `chat/exceptions.py` (`ConversationBusy` 409, `AgentStopped` 504), `chat/service.py` (`BusyThreads` with `hold()`, `answer_question`), `chat/router.py` (`POST /ask`, a plain `def`).
+- [x] `health/router.py` (`GET /health`).
+- [x] `exceptions.py`: `SERVICE_ERRORS`, `ServiceDown` (503), the 500 handler.
+- [x] `main.py`: lifespan at module level (it asks `app.state` whether services were given), `include_router` for both. `Dockerfile` CMD, `scripts/` and `evaluation/experiment.py` updated.
+- [x] Tests: `tests/unit/chat/test_ask.py`, `tests/unit/health/test_health.py`, `tests/unit/test_main.py`, shared fakes in `tests/api_fakes.py`; 377 pass.
+- [x] **Review:** router → service → agent; done as two commits, the rename alone (4a62f1e) then the split (9c8b7e9), so `git log --follow` reaches back to phase 5.
 
 ### Task 3: `Depends` instead of `Services`, `real_services()` and the lambdas
 
