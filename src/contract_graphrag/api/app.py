@@ -9,10 +9,10 @@ from `real_services` when it starts; tests hand it fakes instead.
 import logging
 import threading
 import uuid
-from typing import Annotated
 from collections.abc import Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
+from typing import Annotated
 
 import httpx
 import openai

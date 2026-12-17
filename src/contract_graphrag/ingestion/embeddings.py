@@ -51,7 +51,7 @@ def _cache_key(model: str, dimensions: int, text: str) -> str:
     are positional: a chunk added early shifts every later id, while the
     texts, and so their vectors, stay the same.
     """
-    return hashlib.sha256(f"{model}|{dimensions}|{text}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{model}|{dimensions}|{text}".encode()).hexdigest()
 
 
 def embed_texts_cached(

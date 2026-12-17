@@ -12,8 +12,8 @@ from collections.abc import Callable
 from langchain_core.tools import BaseTool, StructuredTool
 
 from contract_graphrag.tools import TOOLS
-from contract_graphrag.tools.text_tools import search_chunks
 from contract_graphrag.tools.inputs import ToolInputError
+from contract_graphrag.tools.text_tools import search_chunks
 
 
 def _as_tool(function: Callable, deps: dict, description: str | None = None) -> BaseTool:

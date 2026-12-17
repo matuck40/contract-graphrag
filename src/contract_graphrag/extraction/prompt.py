@@ -13,7 +13,6 @@ pass 2 so that "Client" in chunk 20 is known to be Vitamin Shoppe.
 """
 
 from contract_graphrag.extraction.facts import PartyFact
-from contract_graphrag.extraction.schema import CLAUSE_CATEGORIES
 
 _QUOTE_RULES = """\
 Quotes:

@@ -8,11 +8,10 @@ parties, one clause per category, and every edge keeps its source chunk.
 
 import json
 import re
+from datetime import date
 from pathlib import Path
 
 import pytest
-
-from datetime import date
 
 from contract_graphrag.extraction.build import build_contract_graph, preamble
 from contract_graphrag.extraction.compare import compare_graphs
