@@ -37,6 +37,7 @@ from contract_graphrag.extraction.schema import (
     JurisdictionNode,
     PartyNode,
     Relationship,
+    RelationshipType,
     clause_id,
 )
 from contract_graphrag.extraction.verify import quote_in_chunk
@@ -116,7 +117,7 @@ class _Merger:
         self.jurisdiction: tuple[str, str] | None = None  # (name, chunk id)
         self.term = None  # (TermFact, chunk id)
         self.clauses: dict[str, ClauseNode] = {}  # category -> node
-        self.clause_edges: dict[tuple[str, str, str], str] = {}  # (type, category, party) -> chunk id
+        self.clause_edges: dict[tuple[RelationshipType, str, str], str] = {}  # (type, category, party) -> chunk id
 
     def check_header(self, pre: list[dict]) -> None:
         """The title has no other proof than the header's quote. A failure is
@@ -235,7 +236,11 @@ class _Merger:
                 chunk_id=cid,
             )
         mutual = _names_in_quote(clause.quote, MUTUAL_PHRASES)
-        for rel_type, mentions in (("BINDS", clause.binds), ("BENEFITS", clause.benefits)):
+        edge_types: tuple[tuple[RelationshipType, list[str]], ...] = (
+            ("BINDS", clause.binds),
+            ("BENEFITS", clause.benefits),
+        )
+        for rel_type, mentions in edge_types:
             for mention in mentions:
                 if _plain(mention) in self.ambiguous:
                     self.report.unknown_parties.append(f"{mention} (names more than one party)")

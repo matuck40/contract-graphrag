@@ -7,8 +7,9 @@ The agent never calls it as a tool; it is handed to build_agent.
 
 import logging
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
+from typing import cast
 
 import psycopg
 from langgraph.checkpoint.postgres import PostgresSaver
@@ -48,7 +49,7 @@ class LazyPostgresSaver(PostgresSaver):
 
 
 @contextmanager
-def open_checkpointer(settings: Settings, connect_timeout_s: float = 5) -> Iterator[LazyPostgresSaver]:
+def open_checkpointer(settings: Settings, connect_timeout_s: float = 5) -> Generator[LazyPostgresSaver]:
     """A checkpointer on POSTGRES_URL; the connections close when the `with`
     block ends. It opens even while Postgres is down: the tables are created
     now if Postgres answers, otherwise on the first health check or question.
@@ -84,6 +85,7 @@ def ping_postgres(saver: LazyPostgresSaver, timeout_s: float = 2) -> None:
     """Raise unless Postgres answers within `timeout_s`, on a connection from
     the saver's pool (the API's /health: a probe must get a quick answer).
     The first time it answers, the tables are created."""
-    with saver.conn.connection(timeout=timeout_s) as conn:
+    pool = cast(ConnectionPool, saver.conn)  # open_checkpointer always gives the saver a pool
+    with pool.connection(timeout=timeout_s) as conn:
         conn.execute("SELECT 1")
     saver.ensure_tables()

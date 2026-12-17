@@ -94,7 +94,7 @@ def check_contract(
                 "model": model,
             }
         verdicts.append(verdict)
-    rejected = {v["clause_id"] for v in verdicts if not v["fits"]}
+    rejected = {str(v["clause_id"]) for v in verdicts if not v["fits"]}
     return drop_clauses(graph, rejected), verdicts
 
 

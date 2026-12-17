@@ -9,7 +9,7 @@ from `real_services` when it starts; tests hand it fakes instead.
 import logging
 import threading
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from typing import Annotated
@@ -85,7 +85,7 @@ def tool_deps(driver, oa: OpenArchClient, settings: Settings) -> dict:
 
 
 @contextmanager
-def real_services() -> Iterator[Services]:
+def real_services() -> Generator[Services]:
     """Open every connection once, build the agent, and close them on exit."""
     settings = get_settings()
     with (

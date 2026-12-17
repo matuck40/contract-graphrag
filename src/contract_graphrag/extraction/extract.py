@@ -123,7 +123,7 @@ def extract_to_file(
         raise
     out.write_text(graph.model_dump_json(indent=2), encoding="utf-8")
     if report_out:
-        report_dir.mkdir(parents=True, exist_ok=True)
+        report_out.parent.mkdir(parents=True, exist_ok=True)  # report_dir
         report_out.write_text(json.dumps(asdict(report), indent=2), encoding="utf-8")
     return graph, report
 

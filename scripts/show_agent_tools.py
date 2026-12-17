@@ -23,7 +23,7 @@ class RecordingModel(BaseChatModel):
     seen_tools: list = Field(default_factory=list)
     seen_messages: list = Field(default_factory=list)
 
-    def _get_ls_params(self, **kwargs):
+    def _get_ls_params(self, stop=None, **kwargs):
         # Deep Agents picks a profile by provider:model, read from here.
         return {"ls_provider": "openai", "ls_model_name": self.model_name}
 

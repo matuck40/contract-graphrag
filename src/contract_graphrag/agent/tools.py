@@ -33,14 +33,17 @@ def _as_tool(function: Callable, deps: dict, description: str | None = None) -> 
 
     # LangChain builds the schema from the signature and type hints of `run`:
     # give it the LLM's parameters only.
-    run.__signature__ = signature.replace(parameters=llm_params, return_annotation=str)
+    # ty cannot follow this signature trick; phase 9 replaces _as_tool with @tool.
+    run.__signature__ = signature.replace(parameters=llm_params, return_annotation=str)  # ty: ignore[missing-attribute]
     run.__annotations__ = {p.name: p.annotation for p in llm_params} | {"return": str}
     return StructuredTool.from_function(
-        func=run, name=function.__name__, description=description or inspect.cleandoc(function.__doc__)
+        func=run,
+        name=function.__name__,  # ty: ignore[missing-attribute]
+        description=description or inspect.cleandoc(function.__doc__),  # ty: ignore[invalid-argument-type]
     )
 
 
-def build_tools(deps: dict, functions: list[Callable] = TOOLS) -> list[BaseTool]:
+def build_tools(deps: dict, functions: list[Callable] = TOOLS) -> list[BaseTool]:  # ty: ignore[invalid-parameter-default]
     """The tools with their clients bound. `deps` maps a client's parameter
     name (`driver`, `oa`, `openai_client`, `settings`) to the object."""
     return [_as_tool(function, deps) for function in functions]

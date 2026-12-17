@@ -70,11 +70,12 @@ def duplicate_candidates(names: list[str]) -> list[tuple[str, str]]:
     key holds the other as whole words ("excite" in "excite holdings").
     """
     by_key = {party_key(n): n for n in sorted(set(names))}
-    pairs = []
+    pairs: list[tuple[str, str]] = []
     for (k1, n1), (k2, n2) in combinations(sorted(by_key.items()), 2):
         contained = f" {k1} " in f" {k2} " or f" {k2} " in f" {k1} "
         if contained or SequenceMatcher(None, k1, k2).ratio() >= SIMILAR:
-            pairs.append(tuple(sorted((n1, n2))))
+            first, second = sorted((n1, n2))
+            pairs.append((first, second))
     return sorted(pairs)
 
 

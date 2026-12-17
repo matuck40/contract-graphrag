@@ -23,6 +23,7 @@ import subprocess
 import sys
 import uuid
 from pathlib import Path
+from typing import Any
 
 from langsmith import Client
 from neo4j import GraphDatabase
@@ -60,7 +61,7 @@ def upload_dataset(client: Client, golden: list[dict]) -> None:
     never duplicates an example."""
     if not client.has_dataset(dataset_name=DATASET_NAME):
         client.create_dataset(DATASET_NAME, description="Phase 6 golden set, built from the CUAD annotations")
-    have = {e.metadata.get("id") for e in client.list_examples(dataset_name=DATASET_NAME)}
+    have = {(e.metadata or {}).get("id") for e in client.list_examples(dataset_name=DATASET_NAME)}
     missing = [e for e in examples(golden) if e["metadata"]["id"] not in have]
     if missing:
         client.create_examples(dataset_name=DATASET_NAME, examples=missing)
@@ -111,17 +112,19 @@ def run(system: str, limit: int | None) -> None:
             metadata={"system": system, "model": settings.llm_model, "commit": commit()},
             max_concurrency=2,
         )
-        rows = []
+        rows: list[dict[str, Any]] = []
         for row in results:
             example, evaluation = row["example"], row["evaluation_results"]["results"][0]
+            # Every example of the dataset has both (upload_dataset writes them).
+            metadata, inputs, outputs = example.metadata or {}, example.inputs or {}, example.outputs or {}
             rows.append(
                 {
                     "run_id": str(row["run"].id),
                     "example": {
-                        "id": example.metadata["id"],
-                        "group": example.metadata["group"],
-                        "question": example.inputs["question"],
-                        **example.outputs,
+                        "id": metadata["id"],
+                        "group": metadata["group"],
+                        "question": inputs["question"],
+                        **outputs,
                     },
                     # A run that raised has no outputs: kept as a failed answer, so
                     # the judges' items and the report still work (review finding 1).

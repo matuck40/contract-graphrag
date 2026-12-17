@@ -6,6 +6,7 @@ Pydantic model: model_dump(mode="json") is exactly what the LLM will read.
 """
 
 from datetime import date
+from operator import itemgetter
 
 from neo4j import Driver
 from pydantic import BaseModel
@@ -125,8 +126,8 @@ def get_contract_details(doc_id: str, *, driver: Driver) -> ContractDetails:
         **row["contract"],  # doc_id, title, dates... (extra properties are ignored)
         jurisdiction=jurisdiction,
         hint=missing_fields_hint({**row["contract"], "jurisdiction": jurisdiction}),
-        parties=sorted(row["parties"], key=lambda p: p["name"]),
-        clauses=sorted(row["clauses"], key=lambda k: k["category"]),  # same order on every call
+        parties=sorted(row["parties"], key=itemgetter("name")),
+        clauses=sorted(row["clauses"], key=itemgetter("category")),  # same order on every call
         amends=row["amends"],
         amended_by=row["amended_by"],
     )
