@@ -109,3 +109,12 @@ catch it: none uses `with TestClient(...)`, so the lifespan never runs in them. 
 - [x] **Review:** README and spec read; this plan updated with what changed during the phase.
 
 Left for later: `docs/phases.svg` still draws eight phases; it is redrawn with the phase 15 presentation work.
+
+## Review before the PR (2026-12-17)
+
+A fresh review of the branch against `main` found nothing critical or important, and four minor findings:
+
+1. The `strict=True` zip in `embeddings.py` changes behavior (a short API answer used to pair texts with the wrong vectors and write them to the cache) but had no test. Fixed: `test_a_short_answer_fails_before_the_cache_is_written` (7d7de72), red without `strict=True`, green with it.
+2. The `ty: ignore` on `inspect.cleandoc(function.__doc__)` gave the wrong reason. Fixed: every tool has a docstring, which `test_tool_descriptions` checks (63b9eb7). A tool without one would still fail there; `_as_tool` goes away in phase 9.
+3. Six suppressions had their reason on the line above, or none. Fixed: each names its reason on the same line (63b9eb7).
+4. The README marks phase 8 done before CI ran on the branch. Kept: the PR is merged only with CI green (task 6 review).
