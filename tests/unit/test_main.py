@@ -1,13 +1,17 @@
-"""The app as a whole: start-up (lifespan), the 500 handler, the wiring of the tools."""
+"""The app as a whole: start-up (lifespan), the dependencies, the 500 handler,
+the wiring of the tools."""
 
 from contextlib import contextmanager
+from types import SimpleNamespace
 
-from api_fakes import answer, client, ok
+from api_fakes import client
 from fastapi.testclient import TestClient
+from neo4j.exceptions import ServiceUnavailable
 
-import contract_graphrag.main as app_module
+from contract_graphrag import clients
+from contract_graphrag.clients import embeddings_client, tool_deps
 from contract_graphrag.config import Settings
-from contract_graphrag.main import Services, create_app, embeddings_client, tool_deps
+from contract_graphrag.main import create_app
 from contract_graphrag.tools.timeout import TimedDriver
 
 
@@ -58,31 +62,48 @@ def test_the_tools_get_the_driver_with_the_query_time_limit():
 # runs it at start-up.
 
 
-def test_given_services_are_used_and_the_real_ones_are_not_opened(monkeypatch):
-    def no_real_services():
-        raise AssertionError("the real services were opened")
-
-    monkeypatch.setattr(app_module, "real_services", no_real_services)
-    services = Services(ask=lambda question, thread_id: answer(), checks={"neo4j": ok})
-    with TestClient(create_app(services)) as started:
-        assert started.get("/health").json() == {"status": "ok", "neo4j": "ok"}
-
-
-def test_with_no_services_the_lifespan_opens_and_closes_the_real_ones(monkeypatch):
+def test_the_lifespan_opens_the_clients_and_closes_them(monkeypatch):
     events = []
-    services = Services(ask=lambda question, thread_id: answer(), checks={"postgres": ok})
+    opened = object()
 
     @contextmanager
-    def fake_real_services():
+    def fake_open_clients():
         events.append("opened")
-        yield services
+        yield opened
         events.append("closed")
 
-    monkeypatch.setattr(app_module, "real_services", fake_real_services)
+    monkeypatch.setattr(clients, "open_clients", fake_open_clients)
     app = create_app()
     assert events == []  # nothing opens before start-up
-    with TestClient(app) as started:
+    with TestClient(app):
         assert events == ["opened"]
-        assert app.state.services is services
-        assert started.get("/health").json() == {"status": "ok", "postgres": "ok"}
+        assert app.state.clients is opened
     assert events == ["opened", "closed"]
+
+
+class FakePool:
+    @contextmanager
+    def connection(self, timeout):
+        yield SimpleNamespace(execute=lambda query: None)
+
+
+def test_health_checks_the_clients_the_lifespan_opened(monkeypatch):
+    # No override: GET /health goes through get_clients and get_checks.
+    def neo4j_down():
+        raise ServiceUnavailable("Unable to connect")
+
+    opened = SimpleNamespace(
+        driver=SimpleNamespace(verify_connectivity=neo4j_down),
+        openarch=SimpleNamespace(ping=lambda: None),
+        saver=SimpleNamespace(conn=FakePool(), ensure_tables=lambda: None),
+    )
+
+    @contextmanager
+    def fake_open_clients():
+        yield opened
+
+    monkeypatch.setattr(clients, "open_clients", fake_open_clients)
+    with TestClient(create_app()) as started:
+        response = started.get("/health")
+    assert response.status_code == 503
+    assert response.json() == {"status": "down", "neo4j": "down", "openarch": "ok", "postgres": "ok"}

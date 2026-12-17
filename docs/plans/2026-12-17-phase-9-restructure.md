@@ -75,10 +75,10 @@ No OpenAI call in the offline tests. **US$ 0.** Optional at the end, only if app
 
 ### Task 3: `Depends` instead of `Services`, `real_services()` and the lambdas
 
-- [ ] `chat/dependencies.py`: `get_agent`, `get_settings`... read from `app.state`, where the lifespan puts the clients it opens.
-- [ ] `health/` checks get their clients the same way.
-- [ ] Tests use `app.dependency_overrides` instead of handing a `Services` object to `create_app`; `Services` and `create_app(services)` go away.
-- [ ] **Review:** what `Depends` does at each request; a test before and after.
+- [x] `chat/dependencies.py`: `get_ask` and `get_busy`, built on a shared `get_clients` (`dependencies.py`) that reads `app.state.clients`, where the lifespan puts what `clients.open_clients()` opened. Changed from the plan: one `Clients` dataclass and one `get_clients`, not a `get_agent`, `get_settings`... per client; `get_ask` keeps the closure that hides the agent and settings from the service.
+- [x] `health/dependencies.py`: `get_checks` gets its clients the same way; `functools.partial` replaces the `lambda` for Postgres.
+- [x] Tests use `app.dependency_overrides` instead of handing a `Services` object to `create_app`; `Services`, `real_services()` and `create_app(services)` are gone. New test: `/health` with no override goes through `get_clients` and `get_checks`.
+- [x] **Review:** what `Depends` does at each request, walked through `POST /ask` part by part; the lifespan test before and after.
 
 ### Task 4: External services as packages: `openarch/`, `neo4j_db/`, `database.py`
 

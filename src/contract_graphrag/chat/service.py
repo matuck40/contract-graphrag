@@ -20,6 +20,9 @@ from contract_graphrag.tools.timeout import GraphQueryTimeout
 
 log = logging.getLogger(__name__)
 
+# One question in one conversation: (question, thread_id) → the agent's answer.
+Ask = Callable[[str, str], AgentAnswer]
+
 UNVERIFIED = "\n\n(The sources given for this answer could not be verified, so none is shown.)"
 
 
@@ -45,9 +48,7 @@ class BusyThreads:
                 self._busy.discard(thread_id)
 
 
-def answer_question(
-    ask: Callable[[str, str], AgentAnswer], busy: BusyThreads, question: str, thread_id: str
-) -> AskResponse:
+def answer_question(ask: Ask, busy: BusyThreads, question: str, thread_id: str) -> AskResponse:
     """Run the agent on the thread, then keep only the sources it can prove."""
     with busy.hold(thread_id):
         try:
