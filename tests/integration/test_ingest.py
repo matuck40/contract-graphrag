@@ -106,7 +106,10 @@ def test_rerun_is_idempotent(settings, name_part):
         "POST",
         "/api/query",
         json={
-            "query": f"SELECT * FROM SysContent WHERE sys_parentId = '{folder_id}' AND sys_name = '{document_name(pdf.name)}'"
+            "query": (
+                f"SELECT * FROM SysContent WHERE sys_parentId = '{folder_id}' "
+                f"AND sys_name = '{document_name(pdf.name)}'"
+            )
         },
     ).json()["documents"]
     assert len(same_name) == 1

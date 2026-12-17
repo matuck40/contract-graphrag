@@ -17,7 +17,7 @@ VITAMIN = "VITAMINSHOPPECOMINC_09_13_1999-EX-10.26-SPONSORSHIP AGREEMENT"
 
 LAW_CHUNK = """16. Notices. All notices shall be in writing.
 17. Governing Law. This Agreement shall be governed by and construed
-in accordance with the laws of the State of California, without regard to its conflicts of law rules. 18. Entire Agreement."""
+in accordance with the laws of the State of California, without regard to its conflicts of law rules. 18. Entire Agreement."""  # noqa: E501 (a real chunk, kept on one line)
 
 
 def test_the_sentence_that_names_the_law():

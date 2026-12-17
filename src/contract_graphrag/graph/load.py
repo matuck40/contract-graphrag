@@ -6,7 +6,8 @@ What: read every contract graph (data/interim/facts_checked: extracted in
 phase 2, clauses checked in Task 6b), give party and jurisdiction names one
 spelling across contracts, replace each contract's
 placeholder doc_id (its file name) with its OpenArch document id, write the
-contracts to Neo4j (each law and party edge with the sentence that names it), then the AMENDS edges between them, and print the counts.
+contracts to Neo4j (each law and party edge with the sentence that names it),
+then the AMENDS edges between them, and print the counts.
 
 Why: the agent filters chunk searches by the OpenArch id (spec 4.2), so the
 graph must use the same id. All ids are looked up first: if one contract is
