@@ -1,0 +1,121 @@
+# Phase 9: Restructure by Domain — Implementation Plan
+
+> Tasks are done one at a time, in order. Each ends with a **Review** step that is checked before the next task starts. Steps use checkboxes (`- [ ]`) to track progress. Claude writes all code and tests; each piece is explained before moving on (dev-com-lucca plugin: `modo-dev` + `professor`).
+
+**Goal:** Reorganize the package by domain, following the FastAPI best-practices layout the 2026-12-10 code review pointed to, and replace the hand-made wiring (`create_app` holding the endpoints, `real_services()`, the `deps` dict, the lambdas, `_as_tool`) with FastAPI's `Depends` and LangChain's `@tool`. Same behavior, new layout.
+
+**Architecture (the target agreed on 2026-12-16):**
+
+```
+src/contract_graphrag/
+├── main.py              # FastAPI app: lifespan + include_router
+├── config.py            # global settings (OpenAI, embedding model)
+├── database.py          # Postgres: pool + checkpointer (conversation memory)
+├── exceptions.py        # a service down → 503
+├── embeddings.py        # the same model for chunks and questions
+├── openarch/            # external service: client, config, constants, exceptions
+├── neo4j_db/            # external service: client (driver + per-query timeout), config, exceptions
+├── graph_model/         # the graph format, the contract between ingestion and chat: schema, normalize, quotes
+├── chat/                # POST /ask: router, schemas, service, dependencies, exceptions, config
+│   ├── agent/           # agent, prompt, sources
+│   └── tools/           # the four tools with @tool, input checks, search
+├── health/router.py     # GET /health
+├── ingestion/           # runs apart (the Kubernetes Job), no router
+│   ├── pipeline, parse, clean, chunking, parquet, ingest, subset
+│   ├── extraction/
+│   └── graph/
+└── evaluation/          # unchanged
+```
+
+- **The API never imports `ingestion/`.** Today it does in four places (clause categories, party-name normalization, the quote check, embeddings). Those move to `graph_model/` and `embeddings.py`, and a test fails if any API module imports `ingestion`.
+- **Tests mirror the packages** (`tests/unit/chat/`, `tests/unit/openarch/`...). API tests use `app.dependency_overrides`, not a `Services` object handed to `create_app`.
+- **Each task is one move**, done so that `make check` passes at the end of it: files are moved with `git mv` (history kept), imports are updated, and the tests of the moved code move with it.
+
+**Tech Stack:** FastAPI (`APIRouter`, `Depends`, lifespan), LangChain `@tool`, Pydantic Settings, pytest. Nothing new to install.
+
+**Spec:** `docs/spec.md` (section 9, phase 9). Source of the requests: `notes/plano-refactor.md` (not committed).
+
+## Global Constraints
+
+- **Done when:** the layout above is in place; `make check` exits 0 locally and in CI, with `tests/` now type-checked too; the same offline tests pass (375, plus the new ones); the API image starts with `uvicorn contract_graphrag.main:app` and answers `GET /health` on Docker Compose.
+- **No behavior change** to `/ask` and `/health`: same request, same response, same status codes (409, 503, 504, 500).
+- **One move per commit**, with `git mv`, so `git log --follow` keeps each file's history.
+- **No paid call** unless asked first.
+- **The repository is in English only.**
+
+## Cost estimate
+
+No OpenAI call in the offline tests. **US$ 0.** Optional at the end, only if approved: the cheap integration run (`pytest -m integration --ignore=tests/integration/test_extract_vitamin.py`), about US$ 0.02.
+
+## Decisions to confirm before Task 1
+
+- **D1. Start with `app.py`, the file you work in most.** The endpoints come out of `create_app` into `chat/` and `health/`, and `main.py` holds the lifespan. Before any move, a test that runs the lifespan (`with TestClient(app)`) is written first: none exists today, which is why the `lifespan` move broke start-up silently in phase 8.
+- **D2. Old conversations in Postgres are dropped.** `memory.py` allows only the classes named in `SAVED_TYPES` (`contract_graphrag.agent.agent.FinalAnswer`, `Source`) to be read back. Moving `agent.py` changes those names, so conversations saved before the move would no longer load. They are local test conversations; the alternative (keeping the old names readable) adds code that exists only for data nobody needs.
+- **D3. Config is split as in the guide.** A global `config.py` plus one `config.py` per service or domain (`openarch/`, `neo4j_db/`, `chat/`), each a `BaseSettings` with `lru_cache`. Consequence: `POSTGRES_URL` becomes required for the API (today it is optional and fails only at the first question).
+- **D4. Scripts and Kubernetes follow the moves.** `Dockerfile` (`contract_graphrag.main:app`), `k8s/ingest-job.yaml` (`contract_graphrag.ingestion.pipeline`) and every `scripts/` import are updated in the task that moves their target; ty catches the scripts no test imports.
+- **D5. `conversations/` is not in this phase.** It is phase 10 (`GET /conversations/{thread_id}` with repository + service). This phase leaves room for it, nothing more.
+
+## Tasks
+
+### Task 1: A test that runs the lifespan
+
+- [ ] Test in `tests/unit/test_api.py`: `with TestClient(create_app(fake services))` starts and stops the app (runs the lifespan) and `/health` answers.
+- [ ] Test that the lifespan, with no services given, opens the real ones (`real_services` replaced by a fake that records it was entered and exited).
+- [ ] Both pass on the current code: they pin today's behavior before it moves.
+- [ ] **Review:** the two tests read; what they would have caught in phase 8.
+
+### Task 2: `app.py` → `main.py`, `chat/`, `health/`, `exceptions.py`
+
+- [ ] `chat/schemas.py` (`AskRequest`, `AskResponse`), `chat/exceptions.py`, `chat/service.py` (the busy-thread lock, the call to the agent, the source check), `chat/router.py` (`POST /ask`, a plain `def`).
+- [ ] `health/router.py` (`GET /health`).
+- [ ] `exceptions.py`: `SERVICE_ERRORS` and the handlers (503, 500).
+- [ ] `main.py`: lifespan at module level, `include_router` for both. `Dockerfile` CMD and `scripts/evaluate.py` updated.
+- [ ] Tests: `tests/unit/chat/`, `tests/unit/health/`; the Task 1 tests still pass.
+- [ ] **Review:** the diagram of a request through router → service → agent; the diff of `app.py` split into its new files.
+
+### Task 3: `Depends` instead of `Services`, `real_services()` and the lambdas
+
+- [ ] `chat/dependencies.py`: `get_agent`, `get_settings`... read from `app.state`, where the lifespan puts the clients it opens.
+- [ ] `health/` checks get their clients the same way.
+- [ ] Tests use `app.dependency_overrides` instead of handing a `Services` object to `create_app`; `Services` and `create_app(services)` go away.
+- [ ] **Review:** what `Depends` does at each request; a test before and after.
+
+### Task 4: External services as packages: `openarch/`, `neo4j_db/`, `database.py`
+
+- [ ] `openarch.py` → `openarch/client.py`, with `constants.py` (the `EMBEDDING_TYPE` and `EMBEDDINGS_DOC_NAME` it now imports from `ingestion/parquet.py`, which pulls in pyarrow), `exceptions.py`, `config.py`.
+- [ ] `tools/timeout.py` → `neo4j_db/client.py` (driver + per-query time limit), with `config.py`, `exceptions.py`.
+- [ ] `agent/memory.py` → `database.py`.
+- [ ] Config split for these services (D3).
+- [ ] **Review:** the config before and after; why each service has its own package.
+
+### Task 5: `graph_model/` and `embeddings.py`: the code both sides share
+
+- [ ] `extraction/schema.py` → `graph_model/schema.py`; `graph/normalize.py` → `graph_model/normalize.py`; the quote check of `extraction/verify.py` → `graph_model/quotes.py`.
+- [ ] `ingestion/embeddings.py` → `embeddings.py`.
+- [ ] Test: no module outside `ingestion/` and `evaluation/` imports `contract_graphrag.ingestion` (read with `ast`, no import needed).
+- [ ] **Review:** the four API → ingestion imports, gone; the boundary test, red before this task, green after.
+
+### Task 6: `chat/agent/` and `chat/tools/` with `@tool`
+
+- [ ] `agent/agent.py`, `prompt.py`, `sources.py` → `chat/agent/`; `SAVED_TYPES` updated (D2).
+- [ ] `tools/*` and `retrieval/search.py` → `chat/tools/`.
+- [ ] `_as_tool` (the `inspect` signature trick) replaced by `@tool` with the clients bound; the four `ty: ignore` lines go away. The tool descriptions the LLM reads stay word for word (the description tests check it).
+- [ ] **Review:** `_as_tool` and `@tool` side by side; the tool schemas before and after are equal.
+
+### Task 7: `ingestion/` holds everything that runs before the API
+
+- [ ] `pipeline.py` → `ingestion/pipeline.py`; `extraction/` → `ingestion/extraction/`; `graph/` → `ingestion/graph/`.
+- [ ] `k8s/ingest-job.yaml`, `scripts/`, README commands updated.
+- [ ] **Review:** the final tree against the target above.
+
+### Task 8: Tests mirror the packages; `tests/` joins the type check
+
+- [ ] The remaining tests move under `tests/unit/<package>/`.
+- [ ] `[tool.ty.src]` includes `tests`; the fakes get the hints they lack (89 diagnostics measured in phase 8, fewer after Task 3).
+- [ ] **Review:** `make check` with tests type-checked.
+
+### Task 9: Docker check and documentation
+
+- [ ] `docker build`, then the API on Docker Compose: `GET /health` answers 200.
+- [ ] README (repository layout, how phase 9 works) and spec (the layout section).
+- [ ] **Review:** README and spec read; this plan updated with what changed during the phase.
