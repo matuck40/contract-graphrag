@@ -112,7 +112,7 @@ def party_key(name: str) -> str:
     trailing legal suffix dropped ("Excite, Inc." -> "excite")."""
     # Apostrophes are deleted, not turned into a space: "Stremick's" and
     # "Stremicks" are the same company (found in the full load).
-    plain = re.sub(r"['’]", "", name.lower())
+    plain = re.sub(r"['’]", "", name.lower())  # noqa: RUF001 (the curly apostrophe, on purpose)
     words = re.sub(r"[^a-z0-9]+", " ", plain).split()
     if not words:
         # No Latin letter or digit (e.g. a name only in Chinese): the name

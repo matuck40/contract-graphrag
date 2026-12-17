@@ -52,7 +52,10 @@ ignore = ["SIM905"]
 
 [tool.ruff.lint.per-file-ignores]
 # Tests use assert on purpose (S101) and fake passwords for fake services (S106).
-"tests/**" = ["S101", "S106"]
+# They also use random for fake vectors (S311) and build test-only OpenArch queries (S608).
+"tests/**" = ["S101", "S106", "S311", "S608"]
+# The evaluation only samples and shuffles questions with a fixed seed, never for security.
+"src/contract_graphrag/evaluation/**" = ["S311"]
 # An LLM prompt and the golden data: long lines are text, and wrapping the prompt
 # would change what the model is sent.
 "src/contract_graphrag/extraction/prompt.py" = ["E501"]

@@ -82,7 +82,7 @@ def test_ordinary_contract_text_is_unchanged():
 def test_greek_question_mark_becomes_semicolon():
     # LiteParse writes U+037E GREEK QUESTION MARK, which looks like ";" but
     # is another character; quotes copied by the LLM (or CUAD) use ";".
-    text = "without the prior written consent of the other Party; provided"
+    text = "without the prior written consent of the other Party; provided"  # noqa: RUF001 (the Greek question mark, on purpose)
     assert clean_markdown(text) == "without the prior written consent of the other Party; provided"
 
 
@@ -95,5 +95,5 @@ def test_underline_tags_are_removed():
 def test_full_width_cjk_punctuation_is_kept():
     # Only U+037E is replaced: a general Unicode normalization (NFKC) would
     # also rewrite the full-width punctuation of the Chinese contracts (Leju).
-    text = "Beijing Yisheng（北京）；Licensor"
+    text = "Beijing Yisheng（北京）；Licensor"  # noqa: RUF001 (full-width punctuation, on purpose)
     assert clean_markdown(text) == text

@@ -68,7 +68,12 @@ def upload_dataset(client: Client, golden: list[dict]) -> None:
 
 
 def commit() -> str:
-    return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+    # git from PATH: a local script, run by the developer.
+    return subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],  # noqa: S607
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
 
 
 def run(system: str, limit: int | None) -> None:

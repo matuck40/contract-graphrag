@@ -238,5 +238,5 @@ class OpenArchClient:
             # (the agent's tools). Only a real UUID gets in: uuid.UUID raises
             # ValueError on anything else, e.g. "x' OR sys_id <> 'x".
             doc_id = str(uuid.UUID(doc_id))
-            body["query"] = f"SELECT * FROM SysContent WHERE sys_id = '{doc_id}'"
+            body["query"] = f"SELECT * FROM SysContent WHERE sys_id = '{doc_id}'"  # noqa: S608 (a UUID, checked above)
         return self._call("POST", "/api/query/embeddings", json=body).json()["embeddings"]

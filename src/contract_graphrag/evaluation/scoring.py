@@ -180,7 +180,7 @@ def _score_count(golden: int, text: str) -> Verdict:
 
 def _plain(text: str) -> str:
     """Lower case, no apostrophes, words separated by single spaces."""
-    return " " + " ".join(re.sub(r"[^a-z0-9]+", " ", re.sub(r"['’]", "", text.lower())).split()) + " "
+    return " " + " ".join(re.sub(r"[^a-z0-9]+", " ", re.sub(r"['’]", "", text.lower())).split()) + " "  # noqa: RUF001 (curly apostrophe)
 
 
 # Each company by every form it may be written in: its CUAD key and its
