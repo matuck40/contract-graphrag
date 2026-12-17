@@ -5,7 +5,7 @@ import pytest
 from neo4j import Query
 from neo4j.exceptions import Neo4jError
 
-from contract_graphrag.tools.timeout import GraphQueryTimeout, TimedDriver
+from contract_graphrag.neo4j_db.client import GraphQueryTimeout, TimedDriver
 
 TIMED_OUT = "Neo.ClientError.Transaction.TransactionTimedOutClientConfiguration"
 

@@ -12,7 +12,7 @@ from contract_graphrag import clients
 from contract_graphrag.clients import embeddings_client, tool_deps
 from contract_graphrag.config import Settings
 from contract_graphrag.main import create_app
-from contract_graphrag.tools.timeout import TimedDriver
+from contract_graphrag.neo4j_db.client import TimedDriver
 
 
 def test_any_other_error_is_500_with_no_detail():

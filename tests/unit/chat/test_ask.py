@@ -9,7 +9,7 @@ from api_fakes import answer, client
 from neo4j.exceptions import ServiceUnavailable
 
 from contract_graphrag.agent.agent import AgentLimitError, Source
-from contract_graphrag.tools.timeout import GraphQueryTimeout
+from contract_graphrag.neo4j_db.client import GraphQueryTimeout
 
 
 def test_ask_returns_the_spec_shape_with_checked_sources():

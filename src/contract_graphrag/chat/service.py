@@ -16,7 +16,7 @@ from contract_graphrag.agent.sources import check_sources
 from contract_graphrag.chat.exceptions import AgentStopped, ConversationBusy
 from contract_graphrag.chat.schemas import AskResponse
 from contract_graphrag.exceptions import SERVICE_ERRORS, ServiceDown
-from contract_graphrag.tools.timeout import GraphQueryTimeout
+from contract_graphrag.neo4j_db.client import GraphQueryTimeout
 
 log = logging.getLogger(__name__)
 
