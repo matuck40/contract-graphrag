@@ -20,9 +20,7 @@ EMBEDDINGS_DOC_NAME = f"_e_{EMBEDDING_TYPE}"
 
 # Where a chunk sits in the source file. OpenArch's reader expects the column;
 # we do not track pages yet, so every row holds null.
-_LOCATION = pa.struct(
-    [pa.field("text", pa.struct([pa.field("page", pa.int32()), pa.field("paragraph", pa.int32())]))]
-)
+_LOCATION = pa.struct([pa.field("text", pa.struct([pa.field("page", pa.int32()), pa.field("paragraph", pa.int32())]))])
 
 _SCHEMA = pa.schema(
     [

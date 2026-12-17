@@ -38,9 +38,7 @@ def embed_texts(
         # by it keeps the vectors aligned with the texts.
         for item in sorted(response.data, key=lambda d: d.index):
             if len(item.embedding) != dimensions:
-                raise ValueError(
-                    f"Expected vectors of {dimensions} numbers, got {len(item.embedding)}"
-                )
+                raise ValueError(f"Expected vectors of {dimensions} numbers, got {len(item.embedding)}")
             vectors.append(item.embedding)
     return vectors
 

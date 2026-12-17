@@ -80,9 +80,7 @@ def test_unknown_relationship_type_is_rejected():
 def test_triple_outside_schema_is_rejected():
     # "Excite is governed by the contract": GOVERNED_BY only goes Contract -> Jurisdiction.
     parts = small_graph_parts()
-    parts["relationships"].append(
-        Relationship(type="GOVERNED_BY", source=EXCITE, target=DOC, chunk_id="c16")
-    )
+    parts["relationships"].append(Relationship(type="GOVERNED_BY", source=EXCITE, target=DOC, chunk_id="c16"))
     with pytest.raises(ValidationError, match="Party -GOVERNED_BY-> Contract"):
         ContractGraph(**parts)
 
@@ -94,9 +92,7 @@ def test_unknown_clause_category_is_rejected():
 
 def test_relationship_to_missing_node_is_rejected():
     parts = small_graph_parts()
-    parts["relationships"].append(
-        Relationship(type="BINDS", source=CLAUSE, target="Nobody Corp.", chunk_id="c15")
-    )
+    parts["relationships"].append(Relationship(type="BINDS", source=CLAUSE, target="Nobody Corp.", chunk_id="c15"))
     with pytest.raises(ValidationError, match="Nobody Corp."):
         ContractGraph(**parts)
 

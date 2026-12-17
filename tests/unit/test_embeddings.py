@@ -30,8 +30,7 @@ class FakeEmbeddings:
         # The texts are "text 0", "text 1", ...: each vector is filled with
         # its text's number, so the test can check that the order is kept.
         data = [
-            SimpleNamespace(index=i, embedding=[float(text.split()[1])] * self.size)
-            for i, text in enumerate(input)
+            SimpleNamespace(index=i, embedding=[float(text.split()[1])] * self.size) for i, text in enumerate(input)
         ]
         return SimpleNamespace(data=data)
 
@@ -74,7 +73,6 @@ def test_wrong_size_raises():
         embed_texts(["text 0"], client=client, model=MODEL, dimensions=1024)
 
 
-
 def test_unchanged_chunks_are_not_re_embedded(tmp_path):
     # The cache keeps one vector per (model, dimensions, text): a second run
     # over the same texts must not call the API at all.
@@ -108,7 +106,10 @@ def test_repeated_texts_are_embedded_once(tmp_path):
     # the API gets it once, and both chunks get the vector.
     client = fake_client()
     vectors = embed_texts_cached(
-        ["text 1", "text 2", "text 1"], client=client, model=MODEL, dimensions=1024,
+        ["text 1", "text 2", "text 1"],
+        client=client,
+        model=MODEL,
+        dimensions=1024,
         cache_path=tmp_path / "cache.json",
     )
     assert [c["input"] for c in client.embeddings.calls] == [["text 1", "text 2"]]

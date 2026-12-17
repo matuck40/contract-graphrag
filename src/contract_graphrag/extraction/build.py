@@ -72,9 +72,7 @@ def _names_in_quote(quote: str, names: list[str] | tuple[str, ...]) -> bool:
     """True if any of the names is written inside the quote as whole words
     (case ignored): no letter or digit may touch it on either side."""
     plain = _plain(quote)
-    return any(
-        re.search(rf"(?<!\w){re.escape(_plain(name))}(?!\w)", plain) for name in names if name.strip()
-    )
+    return any(re.search(rf"(?<!\w){re.escape(_plain(name))}(?!\w)", plain) for name in names if name.strip())
 
 
 # The preamble (title, date, parties) is read from the first chunks joined
@@ -143,7 +141,9 @@ class _Merger:
                 continue
             found = _chunk_with(party.quote, pre)
             if found is None:
-                self.report.discarded_quotes.append(f"party {party.name}: quote not in the preamble ({pre[0]['id']}...)")
+                self.report.discarded_quotes.append(
+                    f"party {party.name}: quote not in the preamble ({pre[0]['id']}...)"
+                )
                 continue
             # The name is usually in the party's own quote. Some contracts define
             # the party by reference ("the company set forth below") and write
@@ -266,7 +266,9 @@ class _Merger:
             notice_period_days=term.notice_period_days if term else None,
         )
         rels = [
-            Relationship(type="PARTY_TO", source=p.name, target=self.key, chunk_id=self.party_chunk[p.name], role=p.role)
+            Relationship(
+                type="PARTY_TO", source=p.name, target=self.key, chunk_id=self.party_chunk[p.name], role=p.role
+            )
             for p in self.parties
         ]
         jurisdictions = []

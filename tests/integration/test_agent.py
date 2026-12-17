@@ -19,8 +19,12 @@ pytestmark = pytest.mark.integration
 @pytest.fixture
 def agent(driver):
     settings = get_settings()
-    deps = {"driver": driver, "oa": OpenArchClient.from_settings(settings),
-            "openai_client": OpenAI(api_key=settings.openai_api_key.get_secret_value()), "settings": settings}
+    deps = {
+        "driver": driver,
+        "oa": OpenArchClient.from_settings(settings),
+        "openai_client": OpenAI(api_key=settings.openai_api_key.get_secret_value()),
+        "settings": settings,
+    }
     return build_agent(build_tools(deps), settings)
 
 

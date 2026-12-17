@@ -79,10 +79,15 @@ def run(system: str, limit: int | None) -> None:
     every = list(client.list_examples(dataset_name=DATASET_NAME))
     data = pick(every, [q["id"] for q in golden], limit)
 
-    with GraphDatabase.driver(settings.neo4j_uri,
-                              auth=(settings.neo4j_user, settings.neo4j_password.get_secret_value())) as driver:
-        deps = {"driver": driver, "oa": OpenArchClient.from_settings(settings), "settings": settings,
-                "openai_client": embeddings_client(settings)}
+    with GraphDatabase.driver(
+        settings.neo4j_uri, auth=(settings.neo4j_user, settings.neo4j_password.get_secret_value())
+    ) as driver:
+        deps = {
+            "driver": driver,
+            "oa": OpenArchClient.from_settings(settings),
+            "settings": settings,
+            "openai_client": embeddings_client(settings),
+        }
         if system == "rag":
             agent = build_agent(build_baseline_tools(deps), settings, system_prompt=BASELINE_PROMPT)
         else:
@@ -94,7 +99,9 @@ def run(system: str, limit: int | None) -> None:
 
         print(f"{system}: {len(data)} questions, about US$ {0.017 * len(data):.2f}")
         results = client.evaluate(
-            target, data=data, evaluators=[answer_evaluator],
+            target,
+            data=data,
+            evaluators=[answer_evaluator],
             experiment_prefix=experiment_prefix(system, settings.llm_model, commit()),
             metadata={"system": system, "model": settings.llm_model, "commit": commit()},
             max_concurrency=2,
@@ -102,15 +109,21 @@ def run(system: str, limit: int | None) -> None:
         rows = []
         for row in results:
             example, evaluation = row["example"], row["evaluation_results"]["results"][0]
-            rows.append({
-                "run_id": str(row["run"].id),
-                "example": {"id": example.metadata["id"], "group": example.metadata["group"],
-                            "question": example.inputs["question"], **example.outputs},
-                # A run that raised has no outputs: kept as a failed answer, so
-                # the judges' items and the report still work (review finding 1).
-                "outputs": row["run"].outputs or failed_answer(f"no outputs: {row['run'].error}"),
-                "python": {"score": evaluation.score, "comment": evaluation.comment},
-            })
+            rows.append(
+                {
+                    "run_id": str(row["run"].id),
+                    "example": {
+                        "id": example.metadata["id"],
+                        "group": example.metadata["group"],
+                        "question": example.inputs["question"],
+                        **example.outputs,
+                    },
+                    # A run that raised has no outputs: kept as a failed answer, so
+                    # the judges' items and the report still work (review finding 1).
+                    "outputs": row["run"].outputs or failed_answer(f"no outputs: {row['run'].error}"),
+                    "python": {"score": evaluation.score, "comment": evaluation.comment},
+                }
+            )
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     name = results.experiment_name
@@ -118,8 +131,10 @@ def run(system: str, limit: int | None) -> None:
     items = subagent_items(rows)
     (OUT_DIR / f"{name}-for-judges.json").write_text(json.dumps(items, indent=2, ensure_ascii=False))
     scored = [r["python"]["score"] for r in rows if r["python"]["score"] is not None]
-    print(f"experiment {name}: {len(rows)} answers, Python scored {len(scored)} "
-          f"({sum(scored)} correct); {len(items)} items for the subagents")
+    print(
+        f"experiment {name}: {len(rows)} answers, Python scored {len(scored)} "
+        f"({sum(scored)} correct); {len(items)} items for the subagents"
+    )
 
 
 def add_feedback(path: Path, experiments: list[str]) -> None:
@@ -133,8 +148,13 @@ def add_feedback(path: Path, experiments: list[str]) -> None:
         sessions.update({row["run_id"]: session for row in rows})
     items = feedback_items(json.loads(path.read_text()), sessions)
     for item in items:
-        client.create_feedback(run_id=item["run_id"], session_id=item["session_id"], key=item["key"],
-                               score=item["score"], comment=item["comment"])
+        client.create_feedback(
+            run_id=item["run_id"],
+            session_id=item["session_id"],
+            key=item["key"],
+            score=item["score"],
+            comment=item["comment"],
+        )
     print(f"{len(items)} feedback items added")
 
 
@@ -148,9 +168,13 @@ def write_report(run: str, verdicts_path: Path, causes_path: Path, experiments: 
     for name in experiments:
         rows = json.loads((OUT_DIR / f"{name}.json").read_text())
         project = client.read_project(project_name=name, include_stats=True)
-        stats = {"tokens": project.total_tokens, "cost": float(project.total_cost or 0),
-                 "p50": project.latency_p50.total_seconds(), "experiment": name,
-                 "dropped": sum(r["outputs"]["dropped"] for r in rows)}
+        stats = {
+            "tokens": project.total_tokens,
+            "cost": float(project.total_cost or 0),
+            "p50": project.latency_p50.total_seconds(),
+            "experiment": name,
+            "dropped": sum(r["outputs"]["dropped"] for r in rows),
+        }
         systems[name.split("-")[0]] = (final_scores(rows, verdicts), stats)
     section = report_markdown(RUN_TITLES[run], systems, causes)
     start, end = f"<!-- {run}:start -->", f"<!-- {run}:end -->"

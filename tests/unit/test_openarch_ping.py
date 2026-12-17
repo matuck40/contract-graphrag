@@ -9,8 +9,12 @@ from contract_graphrag.openarch import OpenArchClient, OpenArchError
 
 def client(status: int, seen: list) -> OpenArchClient:
     oa = OpenArchClient("http://openarch.test", "user", "password")
-    oa._http = httpx.Client(base_url="http://openarch.test", transport=httpx.MockTransport(
-        lambda request: (seen.append(request), httpx.Response(status, json={"sys_id": "root"}))[1]))
+    oa._http = httpx.Client(
+        base_url="http://openarch.test",
+        transport=httpx.MockTransport(
+            lambda request: (seen.append(request), httpx.Response(status, json={"sys_id": "root"}))[1]
+        ),
+    )
     return oa
 
 

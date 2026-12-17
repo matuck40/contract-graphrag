@@ -53,7 +53,9 @@ def score(pairs: list[tuple[Facts, Facts]]) -> dict[str, dict]:
         fp = sum(len(e.get(field, set()) - t.get(field, set())) for e, t in pairs)
         fn = sum(len(t.get(field, set()) - e.get(field, set())) for e, t in pairs)
         result[field] = {
-            "tp": tp, "fp": fp, "fn": fn,
+            "tp": tp,
+            "fp": fp,
+            "fn": fn,
             "precision": tp / (tp + fp) if tp + fp else None,
             "recall": tp / (tp + fn) if tp + fn else None,
         }
@@ -98,8 +100,9 @@ def cuad_rows() -> dict[str, dict]:
 
 
 def _read_graphs(folder: Path) -> dict[str, ContractGraph]:
-    return {p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8"))
-            for p in sorted(folder.glob("*.json"))}
+    return {
+        p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8")) for p in sorted(folder.glob("*.json"))
+    }
 
 
 def _markdown(scores, per_contract, parties, dupes, dropped, total, model, unchecked) -> str:
@@ -165,8 +168,9 @@ def main() -> None:
     # 1. Graphs as the load sees them (names normalized across contracts).
     stale = stale_checks()
     if stale:
-        raise SystemExit("These checked graphs do not match the extraction, run clause_check again: "
-                         + "; ".join(stale))
+        raise SystemExit(
+            "These checked graphs do not match the extraction, run clause_check again: " + "; ".join(stale)
+        )
     graphs = _read_graphs(CHECKED_DIR)
     if not graphs:
         raise SystemExit(f"No checked contract graphs in {CHECKED_DIR}: run the extraction and clause_check first")
@@ -185,16 +189,30 @@ def main() -> None:
     dupes = duplicate_candidates(parties)
     dropped, total = _discard_share(REPORTS_DIR)
     # Clauses as extracted (before the check): only clauses, so no need to normalize.
-    unchecked = score([(facts_for(g), truth_for(rows[key.lower()]))
-                       for key, g in _read_graphs(FACTS_DIR).items() if key in graphs])["clauses"]
+    unchecked = score(
+        [(facts_for(g), truth_for(rows[key.lower()])) for key, g in _read_graphs(FACTS_DIR).items() if key in graphs]
+    )["clauses"]
 
     # 4. Outputs: numbers for later comparison, and the report for the repository.
     model = get_settings().llm_model
-    JSON_OUT.write_text(json.dumps({"model": model, "scores": scores, "duplicate_pairs": dupes,
-                                    "parties": len(parties), "dropped": dropped, "checked": total,
-                                    "clauses_before_check": unchecked}, indent=2))
+    JSON_OUT.write_text(
+        json.dumps(
+            {
+                "model": model,
+                "scores": scores,
+                "duplicate_pairs": dupes,
+                "parties": len(parties),
+                "dropped": dropped,
+                "checked": total,
+                "clauses_before_check": unchecked,
+            },
+            indent=2,
+        )
+    )
     REPORT_OUT.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_OUT.write_text(_markdown(scores, per_contract, parties, dupes, dropped, total, model, unchecked), encoding="utf-8")
+    REPORT_OUT.write_text(
+        _markdown(scores, per_contract, parties, dupes, dropped, total, model, unchecked), encoding="utf-8"
+    )
 
     for field in FIELDS:
         s = scores[field]

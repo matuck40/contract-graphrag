@@ -70,8 +70,11 @@ def check_contract(
     asked again. Raises CheckFailed, with the verdicts so far, if a call fails.
     """
     passages = {chunk["id"]: chunk["text"] for chunk in chunks}
-    known = {(v["clause_id"], v["quote"]): v for v in saved or []
-             if v.get("prompt") == CHECK_PROMPT_ID and v.get("model") == model}
+    known = {
+        (v["clause_id"], v["quote"]): v
+        for v in saved or []
+        if v.get("prompt") == CHECK_PROMPT_ID and v.get("model") == model
+    }
     verdicts = []
     for clause in graph.clauses:
         verdict = known.get((clause.clause_id, clause.text))
@@ -81,9 +84,14 @@ def check_contract(
             except ExtractionError as error:
                 raise CheckFailed(error, verdicts) from error
             verdict = {
-                "clause_id": clause.clause_id, "category": clause.category, "quote": clause.text,
-                "chunk_id": clause.chunk_id, "fits": answer.fits, "reason": answer.reason,
-                "prompt": CHECK_PROMPT_ID, "model": model,
+                "clause_id": clause.clause_id,
+                "category": clause.category,
+                "quote": clause.text,
+                "chunk_id": clause.chunk_id,
+                "fits": answer.fits,
+                "reason": answer.reason,
+                "prompt": CHECK_PROMPT_ID,
+                "model": model,
             }
         verdicts.append(verdict)
     rejected = {v["clause_id"] for v in verdicts if not v["fits"]}
@@ -103,8 +111,14 @@ def stale_checks(facts_dir: Path = FACTS_DIR, out_dir: Path = CHECKED_DIR) -> li
 
 
 def check_file(
-    name: str, *, client, model: str, facts_dir: Path = FACTS_DIR, chunks_dir: Path = CHUNKS_DIR,
-    checks_dir: Path = CHECKS_DIR, out_dir: Path = CHECKED_DIR,
+    name: str,
+    *,
+    client,
+    model: str,
+    facts_dir: Path = FACTS_DIR,
+    chunks_dir: Path = CHUNKS_DIR,
+    checks_dir: Path = CHECKS_DIR,
+    out_dir: Path = CHECKED_DIR,
 ) -> list[dict]:
     """Check one contract: facts_dir/name in, out_dir/name and checks_dir/name
     out; returns the verdicts. If the LLM fails on a clause, the verdicts

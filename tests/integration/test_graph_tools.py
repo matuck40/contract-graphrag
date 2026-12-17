@@ -32,12 +32,17 @@ def test_contract_details_of_vitamin_shoppe(driver, tool_graph):
         (n("Vitamin Shoppe Industries Inc."), "Client"),
     }
     assert sorted(c.category for c in details.clauses) == [
-        "Anti-Assignment", "Cap On Liability", "License Grant", "Uncapped Liability",
+        "Anti-Assignment",
+        "Cap On Liability",
+        "License Grant",
+        "Uncapped Liability",
     ]
     anti = next(c for c in details.clauses if c.category == "Anti-Assignment")
     assert anti.text.startswith("Neither party may assign")
     assert anti.chunk_id == n("60e0caa2-6f15-5582-9d8d-ce4573ca80ce")
-    assert sorted(anti.binds) == sorted(anti.benefits) == sorted([n("Excite, Inc."), n("Vitamin Shoppe Industries Inc.")])
+    assert (
+        sorted(anti.binds) == sorted(anti.benefits) == sorted([n("Excite, Inc."), n("Vitamin Shoppe Industries Inc.")])
+    )
     assert details.amends == [] and details.amended_by == []
 
 
@@ -84,16 +89,20 @@ def test_filter_side_binds_vs_benefits(driver, tool_graph):
 
 
 def test_filter_item_cites_the_matching_clause(driver, tool_graph):
-    result = filter_contracts(party=tool_graph.name("Acme Search"), clause_category="non compete",
-                              side="binds", driver=driver)
+    result = filter_contracts(
+        party=tool_graph.name("Acme Search"), clause_category="non compete", side="binds", driver=driver
+    )
     [item] = result.contracts
     assert item.chunk_ids == [tool_graph.name("c2000000-0000-4000-8000-000000000003")]
     assert item.counterparties == [tool_graph.name("Excite, Inc.")]
     assert item.jurisdiction == tool_graph.name("New York")
     # The clause's own text comes along, so the answer can quote it word for word.
-    assert [(q.chunk_id, q.text) for q in item.quotes] == [(
-        tool_graph.name("c2000000-0000-4000-8000-000000000003"),
-        "During the term, Provider shall not offer search services to any other web portal.")]
+    assert [(q.chunk_id, q.text) for q in item.quotes] == [
+        (
+            tool_graph.name("c2000000-0000-4000-8000-000000000003"),
+            "During the term, Provider shall not offer search services to any other web portal.",
+        )
+    ]
 
 
 def test_filter_by_jurisdiction(driver, tool_graph):
@@ -104,7 +113,11 @@ def test_filter_by_jurisdiction(driver, tool_graph):
     # And the sentence of that chunk naming the law, to quote (phase 5, Task 10).
     law = tool_graph.name("New York")
     assert [(q.chunk_id, q.text) for q in result.contracts[0].quotes] == [
-        (tool_graph.name("c2000000-0000-4000-8000-000000000003"), f"This Agreement shall be governed by the laws of {law}.")]
+        (
+            tool_graph.name("c2000000-0000-4000-8000-000000000003"),
+            f"This Agreement shall be governed by the laws of {law}.",
+        )
+    ]
 
 
 def test_filter_by_party_cites_the_party_to_fact(driver, tool_graph):
@@ -113,7 +126,8 @@ def test_filter_by_party_cites_the_party_to_fact(driver, tool_graph):
     # Without a clause filter, the quote is the sentence naming the party.
     party = tool_graph.name("Acme Search Corp.")
     assert [(q.chunk_id, q.text) for q in result.contracts[0].quotes] == [
-        (tool_graph.name("c2000000-0000-4000-8000-000000000001"), f"This Agreement is made by {party}.")]
+        (tool_graph.name("c2000000-0000-4000-8000-000000000001"), f"This Agreement is made by {party}.")
+    ]
 
 
 def test_filter_by_date_alone_still_cites_a_source(driver, tool_graph):
@@ -189,8 +203,9 @@ def test_context_does_not_spread_through_the_law(driver, tool_graph):
     other = ContractGraph(
         contracts=[{"doc_id": "OTHER_CALIFORNIA_CONTRACT", "title": "Other"}],
         jurisdictions=[{"name": "California"}],
-        relationships=[{"type": "GOVERNED_BY", "source": "OTHER_CALIFORNIA_CONTRACT",
-                        "target": "California", "chunk_id": "c3"}],
+        relationships=[
+            {"type": "GOVERNED_BY", "source": "OTHER_CALIFORNIA_CONTRACT", "target": "California", "chunk_id": "c3"}
+        ],
     )
     load_contract(driver, prefixed(other, tool_graph.prefix))
 

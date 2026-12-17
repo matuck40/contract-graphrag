@@ -162,8 +162,13 @@ def test_report_is_written_to_the_report_dir(tmp_path):
     # every .json in the facts folder as a graph.
     out_dir, report_dir = tmp_path / "facts", tmp_path / "reports"
     out_dir.mkdir()
-    extract_to_file(write_chunks(tmp_path), SimpleNamespace(responses=FakeResponses()), model="m",
-                    out_dir=out_dir, report_dir=report_dir)
+    extract_to_file(
+        write_chunks(tmp_path),
+        SimpleNamespace(responses=FakeResponses()),
+        model="m",
+        out_dir=out_dir,
+        report_dir=report_dir,
+    )
     saved = json.loads((report_dir / f"{KEY}.json").read_text(encoding="utf-8"))
     assert saved["kept"] > 0 and saved["discarded_quotes"] == []
     assert sorted(p.name for p in out_dir.iterdir()) == [f"{KEY}.json"]  # only the graph
@@ -180,8 +185,10 @@ def test_skip_existing_keeps_only_contracts_without_a_graph(tmp_path):
 
 def test_header_reads_the_whole_preamble(tmp_path):
     # Task 5b: a heading-only chunk 0 must not hide the parties in chunk 1.
-    chunks = [{"id": "h0", "index": 0, "section": None, "text": "# EXHIBIT 10.1"}, *[
-        {**c, "index": c["index"] + 1} for c in CHUNKS]]
+    chunks = [
+        {"id": "h0", "index": 0, "section": None, "text": "# EXHIBIT 10.1"},
+        *[{**c, "index": c["index"] + 1} for c in CHUNKS],
+    ]
     path = tmp_path / f"{KEY}.json"
     path.write_text(json.dumps(chunks), encoding="utf-8")
     responses = FakeResponses()

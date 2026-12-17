@@ -21,23 +21,71 @@ from contract_graphrag.extraction.schema import ContractGraph
 # end, and only these words: "Federated Securities Corp." and "Federated
 # Investors, Inc." must stay two parties.
 LEGAL_SUFFIXES = {
-    "inc", "incorporated", "corp", "corporation", "co", "company",
-    "llc", "ltd", "limited", "lp", "plc",
+    "inc",
+    "incorporated",
+    "corp",
+    "corporation",
+    "co",
+    "company",
+    "llc",
+    "ltd",
+    "limited",
+    "lp",
+    "plc",
 }
 
 # US state abbreviations, so "NY" and "New York" are the same jurisdiction (D2).
 US_STATES = {
-    "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California",
-    "CO": "Colorado", "CT": "Connecticut", "DE": "Delaware", "FL": "Florida", "GA": "Georgia",
-    "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois", "IN": "Indiana", "IA": "Iowa",
-    "KS": "Kansas", "KY": "Kentucky", "LA": "Louisiana", "ME": "Maine", "MD": "Maryland",
-    "MA": "Massachusetts", "MI": "Michigan", "MN": "Minnesota", "MS": "Mississippi",
-    "MO": "Missouri", "MT": "Montana", "NE": "Nebraska", "NV": "Nevada", "NH": "New Hampshire",
-    "NJ": "New Jersey", "NM": "New Mexico", "NY": "New York", "NC": "North Carolina",
-    "ND": "North Dakota", "OH": "Ohio", "OK": "Oklahoma", "OR": "Oregon", "PA": "Pennsylvania",
-    "RI": "Rhode Island", "SC": "South Carolina", "SD": "South Dakota", "TN": "Tennessee",
-    "TX": "Texas", "UT": "Utah", "VT": "Vermont", "VA": "Virginia", "WA": "Washington",
-    "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming",
+    "AL": "Alabama",
+    "AK": "Alaska",
+    "AZ": "Arizona",
+    "AR": "Arkansas",
+    "CA": "California",
+    "CO": "Colorado",
+    "CT": "Connecticut",
+    "DE": "Delaware",
+    "FL": "Florida",
+    "GA": "Georgia",
+    "HI": "Hawaii",
+    "ID": "Idaho",
+    "IL": "Illinois",
+    "IN": "Indiana",
+    "IA": "Iowa",
+    "KS": "Kansas",
+    "KY": "Kentucky",
+    "LA": "Louisiana",
+    "ME": "Maine",
+    "MD": "Maryland",
+    "MA": "Massachusetts",
+    "MI": "Michigan",
+    "MN": "Minnesota",
+    "MS": "Mississippi",
+    "MO": "Missouri",
+    "MT": "Montana",
+    "NE": "Nebraska",
+    "NV": "Nevada",
+    "NH": "New Hampshire",
+    "NJ": "New Jersey",
+    "NM": "New Mexico",
+    "NY": "New York",
+    "NC": "North Carolina",
+    "ND": "North Dakota",
+    "OH": "Ohio",
+    "OK": "Oklahoma",
+    "OR": "Oregon",
+    "PA": "Pennsylvania",
+    "RI": "Rhode Island",
+    "SC": "South Carolina",
+    "SD": "South Dakota",
+    "TN": "Tennessee",
+    "TX": "Texas",
+    "UT": "Utah",
+    "VT": "Vermont",
+    "VA": "Virginia",
+    "WA": "Washington",
+    "WV": "West Virginia",
+    "WI": "Wisconsin",
+    "WY": "Wyoming",
 }
 
 # Other names of the same law, by lower-case spelling (Task 5c: China came out
@@ -54,7 +102,9 @@ LAW_ALIASES = {
 _LAW_SUFFIX = re.compile(r"\s+laws?$", re.I)
 
 # Words in front of a law's name that do not change which law it is (D2).
-_LAW_PREFIX = re.compile(r"^(?:the\s+)?(?:laws?\s+of\s+)?(?:the\s+)?(?:state|commonwealth)\s+of\s+|^(?:the\s+)?laws?\s+of\s+", re.I)
+_LAW_PREFIX = re.compile(
+    r"^(?:the\s+)?(?:laws?\s+of\s+)?(?:the\s+)?(?:state|commonwealth)\s+of\s+|^(?:the\s+)?laws?\s+of\s+", re.I
+)
 
 
 def party_key(name: str) -> str:
@@ -119,8 +169,9 @@ def _normalize_one(graph: ContractGraph, parties: dict[str, tuple[str, list[str]
     # Nodes: one per new name (two spellings in the same contract merge too).
     # In-contract aliases ("Client") are dropped: they mean another party in
     # every contract (spec 4.5 #8); the role on PARTY_TO still keeps them.
-    new_parties = {rename[p.name]: {"name": rename[p.name], "aliases": parties[party_key(p.name)][1]}
-                   for p in graph.parties}
+    new_parties = {
+        rename[p.name]: {"name": rename[p.name], "aliases": parties[party_key(p.name)][1]} for p in graph.parties
+    }
     new_laws = {rename[j.name]: {"name": rename[j.name]} for j in graph.jurisdictions}
 
     # Edges: same edge, renamed endpoints; an edge that became a repeat is dropped.

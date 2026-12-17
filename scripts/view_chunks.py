@@ -72,12 +72,14 @@ def main() -> None:
         total += len(chunks)
         anchor = f"c{n}"  # a short id so the list can link to the contract
 
-        toc.append(f'<li><a href="#{anchor}">{escape(path.stem)}</a> '
-                   f'<span class="meta">{len(chunks)} chunks</span></li>')
+        toc.append(
+            f'<li><a href="#{anchor}">{escape(path.stem)}</a> <span class="meta">{len(chunks)} chunks</span></li>'
+        )
         cards = [chunk_card(c, chunks[i - 1] if i else None) for i, c in enumerate(chunks)]
-        sections.append(f'<h2 id="{anchor}">{escape(path.stem)}</h2>'
-                        f'<p class="meta">{len(chunks)} chunks · <a href="#top">back to top</a></p>'
-                        + "".join(cards))
+        sections.append(
+            f'<h2 id="{anchor}">{escape(path.stem)}</h2>'
+            f'<p class="meta">{len(chunks)} chunks · <a href="#top">back to top</a></p>' + "".join(cards)
+        )
 
     page = (
         f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'

@@ -55,9 +55,7 @@ HEADER = ContractHeader(
     effective_date=None,
     parties=[
         PartyFact(name=EXCITE, role="Excite", aliases=["Excite"], quote='Excite, Inc. ("Excite")'),
-        PartyFact(
-            name=VS, role="Client", aliases=["Client"], quote='Vitamin Shoppe Industries Inc. ("Client")'
-        ),
+        PartyFact(name=VS, role="Client", aliases=["Client"], quote='Vitamin Shoppe Industries Inc. ("Client")'),
     ],
     quote="SPONSORSHIP AGREEMENT",
 )
@@ -146,7 +144,9 @@ def test_same_category_in_two_chunks_gives_one_clause_with_union_of_edges():
     # in one chunk and a mutual one in another become one clause whose edges
     # are the union of both.
     one_way = clause("License Grant", "Client grants to Excite a non-exclusive license", ["Client"], ["Excite"])
-    mutual = clause("License Grant", "Each party hereby grants to the other a license", ["Excite", "Client"], ["Excite", "Client"])
+    mutual = clause(
+        "License Grant", "Each party hereby grants to the other a license", ["Excite", "Client"], ["Excite", "Client"]
+    )
     graph, _ = build({"c2": facts([one_way]), "c3": facts([mutual])})
     cid = clause_id(KEY, "License Grant")
     assert len(graph.clauses) == 1
@@ -161,7 +161,13 @@ def test_every_relationship_has_the_chunk_id_of_its_fact():
     by_type = {}
     for r in graph.relationships:
         by_type.setdefault(r.type, set()).add(r.chunk_id)
-    assert by_type == {"PARTY_TO": {"c0"}, "GOVERNED_BY": {"c1"}, "HAS_CLAUSE": {"c1"}, "BINDS": {"c1"}, "BENEFITS": {"c1"}}
+    assert by_type == {
+        "PARTY_TO": {"c0"},
+        "GOVERNED_BY": {"c1"},
+        "HAS_CLAUSE": {"c1"},
+        "BINDS": {"c1"},
+        "BENEFITS": {"c1"},
+    }
 
 
 def test_first_verified_jurisdiction_wins():
@@ -228,8 +234,10 @@ def test_perfect_facts_rebuild_the_ground_truth():
     )
     by_chunk = {c["id"]: {"clauses": [], "jurisdiction": None, "term": None} for c in chunks}
     for node in expected.clauses:
-        mentions = {t: [alias[r.target] for r in expected.relationships if r.source == node.clause_id and r.type == t]
-                    for t in ("BINDS", "BENEFITS")}
+        mentions = {
+            t: [alias[r.target] for r in expected.relationships if r.source == node.clause_id and r.type == t]
+            for t in ("BINDS", "BENEFITS")
+        }
         by_chunk[node.chunk_id]["clauses"].append(
             ClauseFact(category=node.category, quote=node.text, binds=mentions["BINDS"], benefits=mentions["BENEFITS"])
         )
@@ -262,7 +270,9 @@ def build_one(chunk_text: str, chunk_facts: ChunkFacts, header: ContractHeader =
 def test_value_is_matched_as_whole_words():
     # "Kansas" is inside "Arkansas" (review finding 4).
     law = JurisdictionFact(name="Kansas", quote="governed by the laws of the State of Arkansas")
-    graph, report = build_one("This Agreement is governed by the laws of the State of Arkansas.", facts(jurisdiction=law))
+    graph, report = build_one(
+        "This Agreement is governed by the laws of the State of Arkansas.", facts(jurisdiction=law)
+    )
     assert graph.jurisdictions == []
     assert any("Kansas" in item for item in report.value_mismatches)
 
@@ -304,7 +314,10 @@ def test_header_quote_is_checked():
     )
     assert any(item.startswith("header") for item in missing.discarded_quotes)
     _, unnamed = build_contract_graph(
-        KEY, CHUNKS, HEADER.model_copy(update={"quote": "entered into by and between"}), {c["id"]: facts() for c in CHUNKS}
+        KEY,
+        CHUNKS,
+        HEADER.model_copy(update={"quote": "entered into by and between"}),
+        {c["id"]: facts() for c in CHUNKS},
     )
     assert any(item.startswith("header") for item in unnamed.value_mismatches)
 
@@ -329,8 +342,12 @@ def test_term_values_need_their_own_proof():
     # proof (review finding 8): each one not shown by the quote is dropped.
     text = "The term of this Agreement is two years from the Launch Date."
     graph, report = build_one(
-        text, ChunkFacts(clauses=[], jurisdiction=None,
-                         term=term(text, auto_renew=True, notice_period_days=90, expiration_date=date(2001, 1, 1)))
+        text,
+        ChunkFacts(
+            clauses=[],
+            jurisdiction=None,
+            term=term(text, auto_renew=True, notice_period_days=90, expiration_date=date(2001, 1, 1)),
+        ),
     )
     contract = graph.contracts[0]
     assert contract.term_text == text  # the term itself is proven
@@ -341,8 +358,12 @@ def test_term_values_need_their_own_proof():
 def test_term_values_shown_by_the_quote_are_kept():
     text = "This Agreement renews automatically unless either party gives 30 days notice before 2001."
     graph, _ = build_one(
-        text, ChunkFacts(clauses=[], jurisdiction=None,
-                         term=term(text, auto_renew=True, notice_period_days=30, expiration_date=date(2001, 6, 30)))
+        text,
+        ChunkFacts(
+            clauses=[],
+            jurisdiction=None,
+            term=term(text, auto_renew=True, notice_period_days=30, expiration_date=date(2001, 6, 30)),
+        ),
     )
     contract = graph.contracts[0]
     assert (contract.auto_renew, contract.notice_period_days, contract.expiration_date) == (True, 30, date(2001, 6, 30))
@@ -375,7 +396,9 @@ def test_preamble_is_chunk_0_when_long_enough():
 
 def test_party_in_second_preamble_chunk_is_kept():
     chunks = [HEADING, {"id": "p1", "text": PREAMBLE_TEXT}, {"id": "p2", "text": "x" * 1700}]
-    header = HEADER.model_copy(update={"quote": "MUTUAL TERMINATION AGREEMENT", "title": "Mutual Termination Agreement"})
+    header = HEADER.model_copy(
+        update={"quote": "MUTUAL TERMINATION AGREEMENT", "title": "Mutual Termination Agreement"}
+    )
     graph, report = build_contract_graph(KEY, chunks, header, {c["id"]: facts() for c in chunks})
 
     assert {p.name for p in graph.parties} == {EXCITE, VS}
@@ -403,10 +426,16 @@ def _party_problems(report):
 def test_party_name_split_by_markdown_bold_is_kept():
     # Phase 6 run 1: the power of attorney's text has "INVESTMENT **MANAGEMENT",
     # so the name was "not in its quote" and the party was dropped.
-    text = ('LIMITED POWER OF ATTORNEY dated as of January 1, 2004, that FEDERATED INVESTMENT '
-            '**MANAGEMENT COMPANY, a statutory trust (the "Adviser"), does** hereby appoint someone.')
-    party = PartyFact(name=FEDERATED, role="Adviser", aliases=["Adviser"],
-                      quote='FEDERATED INVESTMENT **MANAGEMENT COMPANY, a statutory trust (the "Adviser")')
+    text = (
+        "LIMITED POWER OF ATTORNEY dated as of January 1, 2004, that FEDERATED INVESTMENT "
+        '**MANAGEMENT COMPANY, a statutory trust (the "Adviser"), does** hereby appoint someone.'
+    )
+    party = PartyFact(
+        name=FEDERATED,
+        role="Adviser",
+        aliases=["Adviser"],
+        quote='FEDERATED INVESTMENT **MANAGEMENT COMPANY, a statutory trust (the "Adviser")',
+    )
     graph, report = _one_party_build(text, party)
     assert [p.name for p in graph.parties] == [FEDERATED]
     assert _party_problems(report) == []
@@ -416,10 +445,16 @@ def test_party_name_split_by_markdown_bold_is_kept():
 def test_party_defined_by_reference_and_named_in_a_table_is_kept():
     # Phase 6 run 1: "the company set forth below ("Company")", with the name
     # only in the table after it (Bravatek, Cardlytics).
-    text = ('This Reseller Agreement is made by i3 ICS ("Reseller") and the company set forth below '
-            '("Company"):\n| Company: Bravatek Solutions, Inc. (BVTK) | Telephone: 1-866 |')
-    party = PartyFact(name="Bravatek Solutions, Inc.", role="Company", aliases=["Company"],
-                      quote='the company set forth below ("Company")')
+    text = (
+        'This Reseller Agreement is made by i3 ICS ("Reseller") and the company set forth below '
+        '("Company"):\n| Company: Bravatek Solutions, Inc. (BVTK) | Telephone: 1-866 |'
+    )
+    party = PartyFact(
+        name="Bravatek Solutions, Inc.",
+        role="Company",
+        aliases=["Company"],
+        quote='the company set forth below ("Company")',
+    )
     graph, report = _one_party_build(text, party)
     assert [p.name for p in graph.parties] == ["Bravatek Solutions, Inc."]
     # Review finding 7: kept, but its PARTY_TO quote does not name it, and
@@ -430,8 +465,9 @@ def test_party_defined_by_reference_and_named_in_a_table_is_kept():
 def test_party_named_nowhere_in_the_preamble_is_still_dropped():
     # The guard against an invented party stays: no name in the text, no party.
     text = 'This Agreement is made by the company set forth below ("Company").'
-    party = PartyFact(name="Invented Corp.", role="Company", aliases=["Company"],
-                      quote='the company set forth below ("Company")')
+    party = PartyFact(
+        name="Invented Corp.", role="Company", aliases=["Company"], quote='the company set forth below ("Company")'
+    )
     graph, report = _one_party_build(text, party)
     assert graph.parties == []
     assert _party_problems(report) == ["party Invented Corp.: name not in its quote or the preamble"]

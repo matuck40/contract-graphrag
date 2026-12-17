@@ -60,13 +60,7 @@ def test_title_stops_at_the_first_subclause_number():
 
 def test_markdown_headings_also_start_sections():
     # Some contracts (Leju) come out of LiteParse with "#" headings.
-    text = (
-        "# ARTICLE I DEFINITIONS\n"
-        "Terms used in this Agreement.\n"
-        "\n"
-        "# ARTICLE II TERM\n"
-        "The term is one year.\n"
-    )
+    text = "# ARTICLE I DEFINITIONS\nTerms used in this Agreement.\n\n# ARTICLE II TERM\nThe term is one year.\n"
     chunks = split_into_chunks(text, contract_key="test")
     assert [c.section for c in chunks] == ["ARTICLE I DEFINITIONS", "ARTICLE II TERM"]
 

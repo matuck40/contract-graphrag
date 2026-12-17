@@ -12,13 +12,16 @@ MAX_WORDS = 160  # every description is sent on every LLM call
 
 def _llm_params(tool) -> list[str]:
     """The parameters the LLM fills: those before the `*` (clients come after)."""
-    return [p.name for p in inspect.signature(tool).parameters.values()
-            if p.kind is not inspect.Parameter.KEYWORD_ONLY]
+    return [p.name for p in inspect.signature(tool).parameters.values() if p.kind is not inspect.Parameter.KEYWORD_ONLY]
 
 
 def test_the_four_tools_of_the_spec():
     assert [t.__name__ for t in TOOLS] == [
-        "search_chunks", "get_graph_context", "filter_contracts", "get_contract_details"]
+        "search_chunks",
+        "get_graph_context",
+        "filter_contracts",
+        "get_contract_details",
+    ]
 
 
 @pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.__name__)

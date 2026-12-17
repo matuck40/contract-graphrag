@@ -12,11 +12,14 @@ from contract_graphrag.extraction.schema import ContractGraph, clause_id
 
 
 def _graph(key: str, categories: list[str]) -> ContractGraph:
-    clauses = [{"clause_id": clause_id(key, c), "category": c, "text": f"{c} quote", "chunk_id": f"{key}-c1"}
-               for c in categories]
+    clauses = [
+        {"clause_id": clause_id(key, c), "category": c, "text": f"{c} quote", "chunk_id": f"{key}-c1"}
+        for c in categories
+    ]
     rels = [{"type": "HAS_CLAUSE", "source": key, "target": c["clause_id"], "chunk_id": c["chunk_id"]} for c in clauses]
     return ContractGraph.model_validate(
-        {"contracts": [{"doc_id": key, "title": key}], "clauses": clauses, "relationships": rels})
+        {"contracts": [{"doc_id": key, "title": key}], "clauses": clauses, "relationships": rels}
+    )
 
 
 GRAPHS = {

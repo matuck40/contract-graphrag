@@ -44,8 +44,7 @@ def print_report(pdf: Path, text: str, chunks: list[Chunk], show: int) -> None:
     if not chunks:
         print("Chunks: 0 (no text left after cleaning)")
         return
-    print(f"Chunks: {len(chunks)} | size min {min(sizes)}, "
-          f"avg {sum(sizes) // len(sizes)}, max {max(sizes)}\n")
+    print(f"Chunks: {len(chunks)} | size min {min(sizes)}, avg {sum(sizes) // len(sizes)}, max {max(sizes)}\n")
 
     # One line per chunk: position, size, section title.
     print(f"{'#':>3}  {'chars':>5}  section")

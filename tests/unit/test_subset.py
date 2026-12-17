@@ -12,9 +12,7 @@ CUAD_DIR = Path(__file__).resolve().parents[2] / "data" / "raw" / "CUAD_v1"
 
 # The dataset is not in Git; skip these tests instead of failing on machines
 # (such as CI) where it was not downloaded.
-pytestmark = pytest.mark.skipif(
-    not CUAD_DIR.exists(), reason="CUAD dataset not downloaded"
-)
+pytestmark = pytest.mark.skipif(not CUAD_DIR.exists(), reason="CUAD dataset not downloaded")
 
 
 def test_subset_has_the_seven_groups():

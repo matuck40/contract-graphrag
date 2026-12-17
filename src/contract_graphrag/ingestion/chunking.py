@@ -125,9 +125,7 @@ def _split_long_text(text: str, max_chars: int, overlap: int) -> list[str]:
         start = end - overlap
 
 
-def split_into_chunks(
-    markdown: str, contract_key: str, max_chars: int = 3000, overlap: int = 300
-) -> list[Chunk]:
+def split_into_chunks(markdown: str, contract_key: str, max_chars: int = 3000, overlap: int = 300) -> list[Chunk]:
     """Cut a cleaned contract into chunks: one per section, long sections
     split into overlapping windows of at most max_chars characters."""
     # Each window advances by at least max_chars // 2 - overlap characters;

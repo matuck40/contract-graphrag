@@ -16,13 +16,7 @@ from contract_graphrag.extraction.verify import quote_in_chunk
 
 ROOT = Path(__file__).parents[2]
 FIXTURE = ROOT / "tests" / "fixtures" / "vitamin_shoppe_expected.json"
-CHUNKS = (
-    ROOT
-    / "data"
-    / "interim"
-    / "chunks"
-    / "VITAMINSHOPPECOMINC_09_13_1999-EX-10.26-SPONSORSHIP AGREEMENT.json"
-)
+CHUNKS = ROOT / "data" / "interim" / "chunks" / "VITAMINSHOPPECOMINC_09_13_1999-EX-10.26-SPONSORSHIP AGREEMENT.json"
 
 # The governing-law sentence as it sits in the Vitamin Shoppe chunk, with the
 # PDF's line break in the middle.

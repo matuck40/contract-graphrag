@@ -37,8 +37,15 @@ class PipelineError(RuntimeError):
     """The load did not finish with every contract in place."""
 
 
-def wait_for(name: str, check: Callable[[], None], timeout_s: float = WAIT_TIMEOUT_S,
-             interval_s: float = WAIT_INTERVAL_S, *, sleep=time.sleep, clock=time.monotonic) -> None:
+def wait_for(
+    name: str,
+    check: Callable[[], None],
+    timeout_s: float = WAIT_TIMEOUT_S,
+    interval_s: float = WAIT_INTERVAL_S,
+    *,
+    sleep=time.sleep,
+    clock=time.monotonic,
+) -> None:
     """Call `check` until it stops raising; give up after `timeout_s` with the
     last error. `sleep` and `clock` are for tests."""
     deadline = clock() + timeout_s
@@ -61,8 +68,9 @@ def run_step(module: str, runner=subprocess.run) -> None:
         raise PipelineError(f"{module} failed")
 
 
-def pipeline(checks: dict[str, Callable[[], None]], count_contracts: Callable[[], int],
-             *, runner=subprocess.run, wait=wait_for) -> None:
+def pipeline(
+    checks: dict[str, Callable[[], None]], count_contracts: Callable[[], int], *, runner=subprocess.run, wait=wait_for
+) -> None:
     """Wait for every service, ingest, load, and check the contract count."""
     for name, check in checks.items():
         wait(name, check)
@@ -80,8 +88,9 @@ def main() -> None:
     auth = (settings.neo4j_user, settings.neo4j_password.get_secret_value())
     with GraphDatabase.driver(settings.neo4j_uri, auth=auth) as driver:
         try:
-            pipeline({"OpenArch": oa.ping, "Neo4j": driver.verify_connectivity},
-                     lambda: graph_counts(driver)["Contract"])
+            pipeline(
+                {"OpenArch": oa.ping, "Neo4j": driver.verify_connectivity}, lambda: graph_counts(driver)["Contract"]
+            )
         except PipelineError as error:
             raise SystemExit(f"\nPIPELINE FAILED: {error}")
     print(f"\npipeline done: {EXPECTED_CONTRACTS} contracts in OpenArch and Neo4j")

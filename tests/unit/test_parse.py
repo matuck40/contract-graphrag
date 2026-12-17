@@ -10,9 +10,7 @@ from contract_graphrag.ingestion.subset import select_subset
 # Same dataset location as in test_subset.py (repository root / data / raw).
 CUAD_DIR = Path(__file__).resolve().parents[2] / "data" / "raw" / "CUAD_v1"
 
-needs_cuad = pytest.mark.skipif(
-    not CUAD_DIR.exists(), reason="CUAD dataset not downloaded"
-)
+needs_cuad = pytest.mark.skipif(not CUAD_DIR.exists(), reason="CUAD dataset not downloaded")
 
 # A valid one-page PDF with no text on it: what a scanned page looks like
 # when OCR is off. Written by hand so the test needs no extra library.

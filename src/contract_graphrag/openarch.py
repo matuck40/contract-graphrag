@@ -131,9 +131,7 @@ class OpenArchClient:
             raise OpenArchError(f"find_child {name!r} -> {response.status_code}: {response.text[:500]}")
         return response.json()["sys_id"]
 
-    def get_or_create(
-        self, parent_id: str, primary_type: str, name: str, title: str | None = None
-    ) -> str:
+    def get_or_create(self, parent_id: str, primary_type: str, name: str, title: str | None = None) -> str:
         """Return the id of the child `name`, creating it if it does not exist.
 
         Running ingestion twice must not duplicate folders or contracts.

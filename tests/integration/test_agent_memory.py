@@ -44,7 +44,11 @@ def test_memory_survives_a_restart(thread):
     settings = get_settings()
     llm = ScriptedLLM(script=[final("Three contracts."), final("Two of them.")])
     with open_checkpointer(settings) as saver:
-        ask(build_agent([], settings, model=llm, checkpointer=saver), "How many contracts bind Excite?", thread_id=thread)
+        ask(
+            build_agent([], settings, model=llm, checkpointer=saver),
+            "How many contracts bind Excite?",
+            thread_id=thread,
+        )
     with open_checkpointer(settings) as saver:  # a new connection, a new agent
         ask(build_agent([], settings, model=llm, checkpointer=saver), "And under New York law?", thread_id=thread)
     assert "How many contracts bind Excite?" in contents(llm.sent[1])

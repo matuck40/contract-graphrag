@@ -17,10 +17,14 @@ def q(kind: str, answer, **extra) -> dict:
 
 # --- Laws ---------------------------------------------------------------------
 
-@pytest.mark.parametrize("text", [
-    "The agreement is governed by the laws of the State of New York.",
-    "New York law governs it.",
-])
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The agreement is governed by the laws of the State of New York.",
+        "New York law governs it.",
+    ],
+)
 def test_law_found_in_any_wording(text):
     assert score_answer(q("law", "New York"), text).correct is True
 
@@ -37,13 +41,17 @@ def test_wrong_law_or_not_found_is_wrong():
 
 # --- Dates --------------------------------------------------------------------
 
-@pytest.mark.parametrize("text", [
-    "It is dated March 31, 1998.",
-    "Entered into as of the 31st day of March, 1998.",
-    "The agreement date is 1998-03-31.",
-    "Signed on 3/31/98.",
-    "Dated 31 March 1998.",
-])
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "It is dated March 31, 1998.",
+        "Entered into as of the 31st day of March, 1998.",
+        "The agreement date is 1998-03-31.",
+        "Signed on 3/31/98.",
+        "Dated 31 March 1998.",
+    ],
+)
 def test_date_found_in_any_format(text):
     assert score_answer(q("date", "1998-03-31"), text).correct is True
 
@@ -60,6 +68,7 @@ def test_not_found_is_wrong_when_the_golden_set_has_an_answer():
 
 # --- Yes / no -----------------------------------------------------------------
 
+
 def test_yes_no_read_from_the_first_word():
     assert score_answer(q("yes_no", "yes"), "Yes. Section 12.4 forbids assignment.").correct is True
     assert score_answer(q("yes_no", "yes"), "No, it does not.").correct is False
@@ -72,8 +81,10 @@ def test_yes_no_without_a_clear_first_word_goes_to_the_subagents():
 
 # --- Counts -------------------------------------------------------------------
 
-@pytest.mark.parametrize("text", ["8 contracts are governed by Pennsylvania law.",
-                                  "Eight contracts.", "There are eight (8) such contracts."])
+
+@pytest.mark.parametrize(
+    "text", ["8 contracts are governed by Pennsylvania law.", "Eight contracts.", "There are eight (8) such contracts."]
+)
 def test_count_found_as_digit_or_word(text):
     assert score_answer(q("count", 8), text).correct is True
 
@@ -99,6 +110,7 @@ def test_zero_in_words():
 
 # --- Lists of companies -------------------------------------------------------
 
+
 def test_list_needs_every_party_and_no_other():
     golden = q("list", ["Bank of America", "Cardlytics"])
     assert score_answer(golden, "The parties are Bank of America, N.A. and Cardlytics, Inc.").correct is True
@@ -114,11 +126,17 @@ def test_list_matches_apostrophes_and_suffixes():
 
 
 def test_list_of_contracts_goes_to_the_subagents():
-    assert score_answer(q("contracts", ["the sponsorship agreement between Excite and N2K"]),
-                        "EXCITE: N2KINC_10_16_1997 sponsorship agreement").correct is None
+    assert (
+        score_answer(
+            q("contracts", ["the sponsorship agreement between Excite and N2K"]),
+            "EXCITE: N2KINC_10_16_1997 sponsorship agreement",
+        ).correct
+        is None
+    )
 
 
 # --- Errors, sources and the LangSmith shape ----------------------------------
+
 
 def test_an_error_or_a_timeout_is_wrong():
     verdict = score_answer(q("law", "New York"), None)
@@ -168,10 +186,13 @@ def test_the_golden_date_among_others_goes_to_the_subagents():
     assert score_answer(q("date", "2010-11-04"), text).correct is None
 
 
-@pytest.mark.parametrize("text", [
-    "Governed by Delaware law; disputes in New York courts.",
-    "Not found in the contracts. The New York office is mentioned.",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Governed by Delaware law; disputes in New York courts.",
+        "Not found in the contracts. The New York office is mentioned.",
+    ],
+)
 def test_the_golden_law_next_to_another_law_or_not_found_goes_to_the_judges(text):
     # Review finding 2: naming the golden law anywhere scored correct, while
     # the judges count "the right value and also a wrong one" as incorrect.

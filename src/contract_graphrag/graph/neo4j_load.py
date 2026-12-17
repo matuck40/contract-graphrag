@@ -77,14 +77,24 @@ def graph_to_rows(graph: ContractGraph, texts: dict[tuple[str, str, str], str] |
     can send; every key of counts() is present, empty lists included.
     """
     rows: dict[str, list[dict]] = {key: [] for key in graph.counts()}
-    nodes = {"Contract": graph.contracts, "Party": graph.parties,
-             "Clause": graph.clauses, "Jurisdiction": graph.jurisdictions}
+    nodes = {
+        "Contract": graph.contracts,
+        "Party": graph.parties,
+        "Clause": graph.clauses,
+        "Jurisdiction": graph.jurisdictions,
+    }
     for label, items in nodes.items():
         rows[label] = [item.model_dump(mode="json") for item in items]
     for rel in graph.relationships:
-        rows[rel.type].append({"source": rel.source, "target": rel.target,
-                               "chunk_id": rel.chunk_id, "role": rel.role,
-                               "text": (texts or {}).get((rel.type, rel.source, rel.target))})
+        rows[rel.type].append(
+            {
+                "source": rel.source,
+                "target": rel.target,
+                "chunk_id": rel.chunk_id,
+                "role": rel.role,
+                "text": (texts or {}).get((rel.type, rel.source, rel.target)),
+            }
+        )
     return rows
 
 
@@ -118,8 +128,11 @@ def load_amends(driver: Driver, rels: list[Relationship]) -> None:
     Kept apart from load_contract: putting the base contract inside the
     amendment's graph would make load_contract clear the base's clauses.
     """
-    rows = [{"source": r.source, "target": r.target, "chunk_id": r.chunk_id, "role": None, "text": None}
-            for r in rels if r.type == "AMENDS"]
+    rows = [
+        {"source": r.source, "target": r.target, "chunk_id": r.chunk_id, "role": None, "text": None}
+        for r in rels
+        if r.type == "AMENDS"
+    ]
     if rows:
         driver.execute_query(REL_QUERIES["AMENDS"], rows=rows)
 

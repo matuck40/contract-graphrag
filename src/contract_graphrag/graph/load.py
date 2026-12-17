@@ -92,7 +92,9 @@ def amends_relationships(
 
 
 def load_plan(
-    graphs: dict[str, ContractGraph], doc_ids: dict[str, str], first_chunk_ids: dict[str, str],
+    graphs: dict[str, ContractGraph],
+    doc_ids: dict[str, str],
+    first_chunk_ids: dict[str, str],
     only: str | None = None,
 ) -> tuple[dict[str, ContractGraph], list[Relationship]]:
     """(the prepared graphs to write, by contract key; the AMENDS edges to write).
@@ -123,8 +125,10 @@ def main() -> None:
     #    are made to match across all of them (see load_plan).
     stale = stale_checks()
     if stale:
-        raise SystemExit("Nothing loaded: these checked graphs do not match the extraction, "
-                         "run clause_check again: " + "; ".join(stale))
+        raise SystemExit(
+            "Nothing loaded: these checked graphs do not match the extraction, "
+            "run clause_check again: " + "; ".join(stale)
+        )
     paths = sorted(CHECKED_DIR.glob("*.json"))
     if not paths:
         raise SystemExit(f"No checked contract graphs in {CHECKED_DIR}")

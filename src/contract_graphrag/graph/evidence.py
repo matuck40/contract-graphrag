@@ -73,7 +73,7 @@ def naming_sentence(chunk: str, names: list[str], prefer: tuple[str, ...] = ()) 
     wanted = [re.compile(p, re.IGNORECASE) for p in prefer]
 
     def rank(f):  # index of the first pattern the sentence matches; len(wanted) if none
-        return next((i for i, w in enumerate(wanted) if w.search(chunk[f[0]:f[1]])), len(wanted))
+        return next((i for i, w in enumerate(wanted) if w.search(chunk[f[0] : f[1]])), len(wanted))
 
     found.sort(key=rank)  # a stable sort: the chunk order is kept within a rank
     for start, end, at in found:

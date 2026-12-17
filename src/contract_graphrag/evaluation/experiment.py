@@ -89,16 +89,18 @@ def subagent_items(rows: list[dict]) -> list[dict]:
         needs_sources = bool(outputs["sources"])
         if not (needs_answer or needs_sources):
             continue
-        items.append({
-            "example_id": example["id"],
-            "run_id": row["run_id"],
-            "question": example["question"],
-            "golden_answer": example["answer"],
-            "golden_contracts": example["contracts"],
-            "answer": outputs["answer"],
-            "sources": outputs["sources"],
-            "judge": "both" if needs_answer and needs_sources else "answer" if needs_answer else "sources",
-        })
+        items.append(
+            {
+                "example_id": example["id"],
+                "run_id": row["run_id"],
+                "question": example["question"],
+                "golden_answer": example["answer"],
+                "golden_contracts": example["contracts"],
+                "answer": outputs["answer"],
+                "sources": outputs["sources"],
+                "judge": "both" if needs_answer and needs_sources else "answer" if needs_answer else "sources",
+            }
+        )
     return items
 
 
@@ -138,14 +140,12 @@ def feedback_items(verdicts: list[dict], sessions: dict[str, str]) -> list[dict]
     for verdict in verdicts:
         target = {"run_id": verdict["run_id"], "session_id": sessions[verdict["run_id"]]}
         if verdict.get("correct") is not None:
-            items.append({**target, "key": "correct",
-                          "score": int(verdict["correct"]), "comment": verdict["reason"]})
+            items.append({**target, "key": "correct", "score": int(verdict["correct"]), "comment": verdict["reason"]})
         sources = verdict.get("sources") or []
         if sources:
             share = sum(s["supported"] for s in sources) / len(sources)
             comment = " | ".join(f"{s['chunk_id']}: {s['reason']}" for s in sources)
-            items.append({**target, "key": "source_support",
-                          "score": share, "comment": comment})
+            items.append({**target, "key": "source_support", "score": share, "comment": comment})
     return items
 
 
@@ -163,19 +163,21 @@ def final_scores(rows: list[dict], verdicts: list[dict]) -> list[dict]:
         else:
             correct, reason = verdict.get("correct"), verdict.get("reason", "not judged")
         sources = verdict.get("sources") or []
-        scored.append({
-            "run_id": row["run_id"],
-            "id": row["example"]["id"],
-            "group": row["example"]["group"],
-            "question": row["example"]["question"],
-            "golden": row["example"]["answer"],
-            "answer": row["outputs"]["answer"],
-            "error": row["outputs"]["error"],
-            "tool_calls": row["outputs"]["tool_calls"],
-            "correct": correct,
-            "reason": reason,
-            "support": sum(s["supported"] for s in sources) / len(sources) if sources else None,
-        })
+        scored.append(
+            {
+                "run_id": row["run_id"],
+                "id": row["example"]["id"],
+                "group": row["example"]["group"],
+                "question": row["example"]["question"],
+                "golden": row["example"]["answer"],
+                "answer": row["outputs"]["answer"],
+                "error": row["outputs"]["error"],
+                "tool_calls": row["outputs"]["tool_calls"],
+                "correct": correct,
+                "reason": reason,
+                "support": sum(s["supported"] for s in sources) / len(sources) if sources else None,
+            }
+        )
     return scored
 
 
@@ -214,19 +216,27 @@ def report_markdown(title: str, systems: dict[str, tuple[list[dict], dict]], cau
     wrong answer with its cause. `systems` maps "rag"/"graphrag" to its
     scored lines (final_scores) and stats (tokens, cost, p50, dropped,
     experiment); `causes` maps system -> question id -> {cause, note}."""
-    lines = [f"## {title}", "",
-             "| System | Single-passage | Cross-document | All | Sources supported | Sources dropped "
-             "| Errors | Tokens | Cost | Median latency |",
-             "|---|---|---|---|---|---|---|---|---|---|"]
+    lines = [
+        f"## {title}",
+        "",
+        "| System | Single-passage | Cross-document | All | Sources supported | Sources dropped "
+        "| Errors | Tokens | Cost | Median latency |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
     for system, (scored, stats) in systems.items():
         table = summary(scored)
         cells = [f"{table[g]['correct']} of {table[g]['questions']}" for g in ("single", "cross", "all")]
         lines.append(
             f"| {SYSTEM_NAMES[system]} | {' | '.join(cells)} | {_pct(table['all']['support'])} "
             f"| {stats['dropped']} | {table['all']['errors']} | {stats['tokens']:,} "
-            f"| US$ {stats['cost']:.2f} | {stats['p50']:.1f} s |")
-    lines += ["", "Experiments in LangSmith (dataset `contract-graphrag-golden`): "
-              + ", ".join(f"`{stats['experiment']}`" for _, stats in systems.values()) + "."]
+            f"| US$ {stats['cost']:.2f} | {stats['p50']:.1f} s |"
+        )
+    lines += [
+        "",
+        "Experiments in LangSmith (dataset `contract-graphrag-golden`): "
+        + ", ".join(f"`{stats['experiment']}`" for _, stats in systems.values())
+        + ".",
+    ]
     for system, (scored, _) in systems.items():
         wrong = [s for s in scored if s["correct"] is not True]
         lines += ["", f"### {SYSTEM_NAMES[system]}: {len(wrong)} wrong answers", ""]

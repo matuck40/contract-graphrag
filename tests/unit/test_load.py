@@ -72,11 +72,13 @@ def test_amends_relationships_use_openarch_ids():
 
 def _small(key: str, party: str) -> ContractGraph:
     """One contract signed by one party."""
-    return ContractGraph.model_validate({
-        "contracts": [{"doc_id": key, "title": key}],
-        "parties": [{"name": party}],
-        "relationships": [{"type": "PARTY_TO", "source": party, "target": key, "chunk_id": "c0", "role": "Party"}],
-    })
+    return ContractGraph.model_validate(
+        {
+            "contracts": [{"doc_id": key, "title": key}],
+            "parties": [{"name": party}],
+            "relationships": [{"type": "PARTY_TO", "source": party, "target": key, "chunk_id": "c0", "role": "Party"}],
+        }
+    )
 
 
 ALL = {

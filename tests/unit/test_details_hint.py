@@ -6,14 +6,19 @@ from contract_graphrag.tools.graph_tools import missing_fields_hint
 
 
 def test_no_hint_when_every_field_is_there():
-    fields = {"agreement_date": "1998-09-23", "effective_date": "1998-09-23",
-              "expiration_date": "1999-09-23", "jurisdiction": "California"}
+    fields = {
+        "agreement_date": "1998-09-23",
+        "effective_date": "1998-09-23",
+        "expiration_date": "1999-09-23",
+        "jurisdiction": "California",
+    }
     assert missing_fields_hint(fields) is None
 
 
 def test_the_hint_names_the_missing_fields_and_sends_to_the_text():
-    hint = missing_fields_hint({"agreement_date": None, "effective_date": "2010-04-29",
-                                "expiration_date": None, "jurisdiction": "PRC"})
+    hint = missing_fields_hint(
+        {"agreement_date": None, "effective_date": "2010-04-29", "expiration_date": None, "jurisdiction": "PRC"}
+    )
     assert "agreement_date" in hint and "expiration_date" in hint
     assert "effective_date" not in hint and "jurisdiction" not in hint
     # Not extracted is not "not in the contract": read the text.

@@ -15,13 +15,18 @@ from contract_graphrag.config import Settings
 from contract_graphrag.tools.timeout import GraphQueryTimeout, TimedDriver
 
 CLAUSE = "Neither party may assign this Agreement, in whole or in part"
-RESULT = ToolResult(tool="filter_contracts", content=json.dumps({"count": 1, "contracts": [{
-    "doc_id": "doc-1", "quotes": [{"chunk_id": "c1", "text": CLAUSE}]}]}))
+RESULT = ToolResult(
+    tool="filter_contracts",
+    content=json.dumps(
+        {"count": 1, "contracts": [{"doc_id": "doc-1", "quotes": [{"chunk_id": "c1", "text": CLAUSE}]}]}
+    ),
+)
 
 
 def answer(*sources: Source) -> AgentAnswer:
-    return AgentAnswer(answer="One contract.", sources=list(sources), tool_calls=["filter_contracts"],
-                       tool_results=[RESULT])
+    return AgentAnswer(
+        answer="One contract.", sources=list(sources), tool_calls=["filter_contracts"], tool_results=[RESULT]
+    )
 
 
 def ok():
@@ -29,8 +34,10 @@ def ok():
 
 
 def client(ask=None, **checks) -> TestClient:
-    services = Services(ask=ask or (lambda question, thread_id: answer()),
-                        checks=checks or {"neo4j": ok, "openarch": ok, "postgres": ok})
+    services = Services(
+        ask=ask or (lambda question, thread_id: answer()),
+        checks=checks or {"neo4j": ok, "openarch": ok, "postgres": ok},
+    )
     return TestClient(create_app(services), raise_server_exceptions=False)
 
 
@@ -39,13 +46,17 @@ def test_ask_returns_the_spec_shape_with_checked_sources():
 
     def ask(question, thread_id):
         seen.update(question=question, thread_id=thread_id)
-        return answer(Source(chunk_id="c1", quote="Neither party may assign"),
-                      Source(chunk_id="c1", quote="an invented sentence"))
+        return answer(
+            Source(chunk_id="c1", quote="Neither party may assign"), Source(chunk_id="c1", quote="an invented sentence")
+        )
 
     response = client(ask).post("/ask", json={"question": "Which contracts?", "thread_id": "abc"})
     assert response.status_code == 200
-    assert response.json() == {"answer": "One contract.", "thread_id": "abc",
-                               "sources": [{"doc_id": "doc-1", "chunk_id": "c1", "quote": "Neither party may assign"}]}
+    assert response.json() == {
+        "answer": "One contract.",
+        "thread_id": "abc",
+        "sources": [{"doc_id": "doc-1", "chunk_id": "c1", "quote": "Neither party may assign"}],
+    }
     assert seen == {"question": "Which contracts?", "thread_id": "abc"}
 
 
@@ -85,8 +96,17 @@ def test_an_llm_timeout_is_504_not_503():
 
 
 def test_the_embeddings_client_has_the_same_limit():
-    client_ = embeddings_client(Settings(_env_file=None, openarch_url="x", openarch_user="u", openarch_password="p",
-                                         openai_api_key="k", neo4j_password="n", agent_timeout_s=7))
+    client_ = embeddings_client(
+        Settings(
+            _env_file=None,
+            openarch_url="x",
+            openarch_user="u",
+            openarch_password="p",
+            openai_api_key="k",
+            neo4j_password="n",
+            agent_timeout_s=7,
+        )
+    )
     assert client_.max_retries == 0 and client_.timeout == 7
 
 
@@ -154,12 +174,18 @@ def test_health_names_the_service_that_is_down():
     assert response.json() == {"status": "down", "neo4j": "down", "openarch": "ok", "postgres": "ok"}
 
 
-
 def test_the_tools_get_the_driver_with_the_query_time_limit():
     # Review finding 2 (phase 7): the API must hand the tools the timed driver,
     # not the plain one; a stuck graph query then ends as GraphQueryTimeout.
-    settings = Settings(_env_file=None, openarch_url="x", openarch_user="u", openarch_password="p",
-                        openai_api_key="k", neo4j_password="n", neo4j_query_timeout_s=3)
+    settings = Settings(
+        _env_file=None,
+        openarch_url="x",
+        openarch_user="u",
+        openarch_password="p",
+        openai_api_key="k",
+        neo4j_password="n",
+        neo4j_query_timeout_s=3,
+    )
     plain_driver = object()
     deps = tool_deps(plain_driver, oa="oa", settings=settings)
     assert isinstance(deps["driver"], TimedDriver)

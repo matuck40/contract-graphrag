@@ -64,8 +64,14 @@ def open_checkpointer(settings: Settings, connect_timeout_s: float = 5) -> Itera
     # cannot take a serializer.
     options = {"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row}
     # The pool opens without waiting for Postgres; it keeps trying to connect.
-    with ConnectionPool(settings.postgres_url.get_secret_value(), kwargs=options, min_size=1, max_size=4,
-                        check=ConnectionPool.check_connection, timeout=connect_timeout_s) as pool:
+    with ConnectionPool(
+        settings.postgres_url.get_secret_value(),
+        kwargs=options,
+        min_size=1,
+        max_size=4,
+        check=ConnectionPool.check_connection,
+        timeout=connect_timeout_s,
+    ) as pool:
         saver = LazyPostgresSaver(pool, serde=JsonPlusSerializer(allowed_msgpack_modules=SAVED_TYPES))
         try:
             saver.ensure_tables()

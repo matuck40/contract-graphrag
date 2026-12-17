@@ -13,8 +13,15 @@ from contract_graphrag.config import Settings
 
 
 def settings(**limits) -> Settings:
-    return Settings(_env_file=None, openarch_url="x", openarch_user="u", openarch_password="p",
-                    openai_api_key="k", neo4j_password="n", **limits)
+    return Settings(
+        _env_file=None,
+        openarch_url="x",
+        openarch_user="u",
+        openarch_password="p",
+        openai_api_key="k",
+        neo4j_password="n",
+        **limits,
+    )
 
 
 class Count(BaseModel):
@@ -90,8 +97,9 @@ def test_an_answer_that_arrives_just_late_is_kept():
 def test_the_next_question_of_an_answered_thread_still_has_a_time_limit():
     # The saved state keeps the last answer; it must not switch the clock off.
     s = settings(agent_recursion_limit=100, agent_timeout_s=0.5)
-    agent = build_agent(tools(), s, model=ScriptedLLM(script=[final("Done."), *loop_forever()]),
-                        checkpointer=InMemorySaver())
+    agent = build_agent(
+        tools(), s, model=ScriptedLLM(script=[final("Done."), *loop_forever()]), checkpointer=InMemorySaver()
+    )
     ask(agent, "First?", thread_id="t1", settings=s)
     with pytest.raises(AgentLimitError, match="0.5 seconds"):
         ask(agent, "And now?", thread_id="t1", settings=s)

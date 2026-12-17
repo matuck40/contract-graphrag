@@ -61,12 +61,23 @@ def chat_model(settings: Settings) -> ChatOpenAI:
     """The OpenAI chat model of LLM_MODEL. One call may last at most the time
     limit: the client's own retries (two by default) would make a hung call
     last three times as long, so there are none."""
-    return ChatOpenAI(model=settings.llm_model, temperature=0, timeout=settings.agent_timeout_s, max_retries=0,
-                      api_key=settings.openai_api_key.get_secret_value())
+    return ChatOpenAI(
+        model=settings.llm_model,
+        temperature=0,
+        timeout=settings.agent_timeout_s,
+        max_retries=0,
+        api_key=settings.openai_api_key.get_secret_value(),
+    )
 
 
-def build_agent(tools: list[BaseTool], settings: Settings, *, model: BaseChatModel | None = None,
-                checkpointer: BaseCheckpointSaver | None = None, system_prompt: str = SYSTEM_PROMPT):
+def build_agent(
+    tools: list[BaseTool],
+    settings: Settings,
+    *,
+    model: BaseChatModel | None = None,
+    checkpointer: BaseCheckpointSaver | None = None,
+    system_prompt: str = SYSTEM_PROMPT,
+):
     """The compiled graph. `model` is for tests (a scripted LLM); by default
     the OpenAI model of LLM_MODEL. Without a checkpointer there is no memory.
     `system_prompt` changes only for the plain RAG baseline (phase 6)."""

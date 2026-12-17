@@ -26,7 +26,14 @@ def test_one_tool_per_function_with_the_same_name():
 def test_the_llm_sees_only_its_own_arguments():
     tools = {t.name: t for t in build_tools(DEPS)}
     assert list(schema(tools["filter_contracts"])["properties"]) == [
-        "party", "clause_category", "side", "jurisdiction", "expires_before", "expires_after", "limit"]
+        "party",
+        "clause_category",
+        "side",
+        "jurisdiction",
+        "expires_before",
+        "expires_after",
+        "limit",
+    ]
     assert list(schema(tools["search_chunks"])["properties"]) == ["query", "k", "doc_id"]
     assert schema(tools["get_contract_details"])["required"] == ["doc_id"]
     for tool in tools.values():
