@@ -9,6 +9,7 @@ import logging
 import threading
 from collections.abc import Generator
 from contextlib import contextmanager
+from functools import lru_cache
 from typing import cast
 
 import psycopg
@@ -16,8 +17,8 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
-
-from contract_graphrag.config import Settings
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 log = logging.getLogger(__name__)
 
@@ -26,6 +27,23 @@ log = logging.getLogger(__name__)
 # (a checkpoint row could otherwise make Python build any object), and will
 # refuse unlisted ones in a future version.
 SAVED_TYPES = [("contract_graphrag.agent.agent", "FinalAnswer"), ("contract_graphrag.agent.agent", "Source")]
+
+
+class PostgresSettings(BaseSettings):
+    """Where the conversation memory lives (postgres_url <- POSTGRES_URL).
+    Required: only the API asks for it, so the ingestion Job never needs it.
+    Secret because the URL holds the password."""
+
+    # Same .env as the global settings; every other variable in it is ignored.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    postgres_url: SecretStr
+
+
+@lru_cache
+def get_postgres_settings() -> PostgresSettings:
+    """Return the Postgres settings; .env is read on the first call only (cached)."""
+    return PostgresSettings()
 
 
 class LazyPostgresSaver(PostgresSaver):
@@ -49,7 +67,7 @@ class LazyPostgresSaver(PostgresSaver):
 
 
 @contextmanager
-def open_checkpointer(settings: Settings, connect_timeout_s: float = 5) -> Generator[LazyPostgresSaver]:
+def open_checkpointer(settings: PostgresSettings, connect_timeout_s: float = 5) -> Generator[LazyPostgresSaver]:
     """A checkpointer on POSTGRES_URL; the connections close when the `with`
     block ends. It opens even while Postgres is down: the tables are created
     now if Postgres answers, otherwise on the first health check or question.
@@ -59,8 +77,6 @@ def open_checkpointer(settings: Settings, connect_timeout_s: float = 5) -> Gener
     one failed question at most, not every question until the API restarts.
     It also lets two threads' questions use Postgres at the same time.
     A question waits at most `connect_timeout_s` for a connection."""
-    if settings.postgres_url is None:
-        raise RuntimeError("POSTGRES_URL is not set: the agent's memory needs Postgres (see .env.example)")
     # The same connection options as PostgresSaver.from_conn_string, which
     # cannot take a serializer.
     options = {"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row}

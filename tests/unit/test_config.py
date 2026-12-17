@@ -16,11 +16,3 @@ def test_agent_limits_default_to_the_spec():
     settings = make()
     assert settings.agent_recursion_limit == 12
     assert settings.agent_timeout_s == 60
-
-
-def test_postgres_url_is_optional_and_secret():
-    assert make().postgres_url is None
-    settings = make(postgres_url="postgresql://graphrag:s3cret@localhost:5432/graphrag")
-    # The URL carries the password: printing the settings must not show it.
-    assert "s3cret" not in repr(settings)
-    assert settings.postgres_url.get_secret_value().endswith("/graphrag")

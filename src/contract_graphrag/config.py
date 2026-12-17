@@ -27,9 +27,6 @@ class Settings(BaseSettings):
     # Chat model that extracts graph facts from chunks (phase 2). Chosen at the
     # Task 4 review: it follows the structured output and accepts temperature=0.
     llm_model: str = "gpt-5.4-mini"
-    # Postgres, the agent's conversation memory (phase 5). Optional: only the
-    # agent with memory needs it. Secret because the URL holds the password.
-    postgres_url: SecretStr | None = None
     # Limits per question (spec 9.1): steps of the agent loop and seconds.
     agent_recursion_limit: int = 12
     agent_timeout_s: float = 60

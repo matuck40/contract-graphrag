@@ -11,7 +11,7 @@ from neo4j import Driver, GraphDatabase
 from contract_graphrag.agent.agent import build_agent
 from contract_graphrag.agent.tools import build_tools
 from contract_graphrag.config import Settings, get_settings
-from contract_graphrag.database import LazyPostgresSaver, open_checkpointer
+from contract_graphrag.database import LazyPostgresSaver, get_postgres_settings, open_checkpointer
 from contract_graphrag.neo4j_db.client import TimedDriver
 from contract_graphrag.neo4j_db.config import get_neo4j_settings
 from contract_graphrag.openarch.client import OpenArchClient
@@ -55,7 +55,7 @@ def open_clients() -> Generator[Clients]:
         GraphDatabase.driver(
             neo4j.neo4j_uri, auth=(neo4j.neo4j_user, neo4j.neo4j_password.get_secret_value())
         ) as driver,
-        open_checkpointer(settings) as saver,
+        open_checkpointer(get_postgres_settings()) as saver,
     ):
         oa = OpenArchClient.from_settings(get_openarch_settings())
         agent = build_agent(

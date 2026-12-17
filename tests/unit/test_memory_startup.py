@@ -6,18 +6,13 @@ import time
 import psycopg
 import pytest
 
-from contract_graphrag.config import Settings
-from contract_graphrag.database import LazyPostgresSaver, open_checkpointer, ping_postgres
+from contract_graphrag.database import LazyPostgresSaver, PostgresSettings, open_checkpointer, ping_postgres
 
 DOWN = "postgresql://graphrag:x@127.0.0.1:1/graphrag"  # connection refused at once
 
 
-def settings() -> Settings:
-    return Settings(
-        _env_file=None,
-        openai_api_key="k",
-        postgres_url=DOWN,
-    )
+def settings() -> PostgresSettings:
+    return PostgresSettings(_env_file=None, postgres_url=DOWN)
 
 
 def test_the_checkpointer_opens_while_postgres_is_down():
