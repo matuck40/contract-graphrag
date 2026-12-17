@@ -86,16 +86,16 @@ catch it: none uses `with TestClient(...)`, so the lifespan never runs in them. 
 
 ### Task 4: ty
 
-- [ ] `uv add --dev ty`; `[tool.ty]` in `pyproject.toml` checks `src/` and `scripts/` (D3).
-- [ ] Fix the `src/` diagnostics; one that is a real bug gets a failing test first.
-- [ ] Fix the `scripts/` diagnostics.
-- [ ] **Review:** `ty check` reports 0; the list of what was a real bug and what was only a missing hint.
+- [x] `uv add --dev ty` (ty 1.4.0); `[tool.ty.src]` in `pyproject.toml` checks `src/` and `scripts/` (D3) (f27852d).
+- [x] Fix the `src/` diagnostics; one that is a real bug gets a failing test first. None was a bug (a41ab6c).
+- [x] Fix the `scripts/` diagnostics (a41ab6c).
+- [x] **Review:** `ty check` reports 0. Real bugs: none. Missing hints: the Neo4j queries (`cast` to `LiteralString`, built only from constants), `RelationshipType` in `build.py`, `None` checks, `Generator` for `@contextmanager`, `itemgetter` in `graph_tools.py`. Ignored with a reason: the four in `_as_tool` (D4).
 
 ### Task 5: Makefile
 
-- [ ] Targets: `install` (`uv sync`), `format`, `lint`, `typecheck`, `test`, `test-integration` (prints that it calls paid APIs and needs Docker Compose), `check` (lint + format check + typecheck + test).
-- [ ] `make help` lists the targets.
-- [ ] **Review:** `make check` run, output shown.
+- [x] Targets: `install` (`uv sync`), `format`, `lint`, `typecheck`, `test`, `test-integration` (prints that it calls paid APIs and needs Docker Compose), `check` (lint + format check + typecheck + test).
+- [x] `make help` lists the targets (also the default: `make` alone).
+- [x] **Review:** `make check` run, exit 0: Ruff and ty pass, 130 files formatted, 374 tests passed.
 
 ### Task 6: CI
 
