@@ -21,6 +21,7 @@ from neo4j import GraphDatabase
 from openai import OpenAI
 
 from contract_graphrag.config import get_settings
+from contract_graphrag.neo4j_db.config import get_neo4j_settings
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.config import get_openarch_settings
 from contract_graphrag.tools import filter_contracts, get_contract_details, get_graph_context, search_chunks
@@ -92,9 +93,8 @@ def _short(data: dict) -> str:
 
 def main() -> int:
     settings = get_settings()
-    driver = GraphDatabase.driver(
-        settings.neo4j_uri, auth=(settings.neo4j_user, settings.neo4j_password.get_secret_value())
-    )
+    neo4j = get_neo4j_settings()
+    driver = GraphDatabase.driver(neo4j.neo4j_uri, auth=(neo4j.neo4j_user, neo4j.neo4j_password.get_secret_value()))
     text = {
         "oa": OpenArchClient.from_settings(get_openarch_settings()),
         "openai_client": OpenAI(api_key=settings.openai_api_key.get_secret_value()),

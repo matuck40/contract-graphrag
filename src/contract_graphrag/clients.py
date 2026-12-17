@@ -13,6 +13,7 @@ from contract_graphrag.agent.tools import build_tools
 from contract_graphrag.config import Settings, get_settings
 from contract_graphrag.database import LazyPostgresSaver, open_checkpointer
 from contract_graphrag.neo4j_db.client import TimedDriver
+from contract_graphrag.neo4j_db.config import get_neo4j_settings
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.config import get_openarch_settings
 
@@ -34,11 +35,11 @@ def embeddings_client(settings: Settings) -> openai.OpenAI:
     )
 
 
-def tool_deps(driver, oa: OpenArchClient, settings: Settings) -> dict:
+def tool_deps(driver, oa: OpenArchClient, settings: Settings, query_timeout_s: float) -> dict:
     """What the tools need. The driver gets a time limit on each query, so a
     stuck graph query ends as GraphQueryTimeout (504) instead of hanging."""
     return {
-        "driver": TimedDriver(driver, settings.neo4j_query_timeout_s),
+        "driver": TimedDriver(driver, query_timeout_s),
         "oa": oa,
         "settings": settings,
         "openai_client": embeddings_client(settings),
@@ -49,12 +50,15 @@ def tool_deps(driver, oa: OpenArchClient, settings: Settings) -> dict:
 def open_clients() -> Generator[Clients]:
     """Open every connection once, build the agent, and close them on exit."""
     settings = get_settings()
+    neo4j = get_neo4j_settings()
     with (
         GraphDatabase.driver(
-            settings.neo4j_uri, auth=(settings.neo4j_user, settings.neo4j_password.get_secret_value())
+            neo4j.neo4j_uri, auth=(neo4j.neo4j_user, neo4j.neo4j_password.get_secret_value())
         ) as driver,
         open_checkpointer(settings) as saver,
     ):
         oa = OpenArchClient.from_settings(get_openarch_settings())
-        agent = build_agent(build_tools(tool_deps(driver, oa, settings)), settings, checkpointer=saver)
+        agent = build_agent(
+            build_tools(tool_deps(driver, oa, settings, neo4j.neo4j_query_timeout_s)), settings, checkpointer=saver
+        )
         yield Clients(settings=settings, driver=driver, openarch=oa, saver=saver, agent=agent)

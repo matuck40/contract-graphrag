@@ -33,7 +33,7 @@ def fake(monkeypatch):
     oa = OpenArchClient("http://openarch.test", "user", "password")
     oa._http = httpx.Client(base_url="http://openarch.test", transport=httpx.MockTransport(answer))
     monkeypatch.setattr(search, "embed_texts", lambda texts, **kw: [[0.1, 0.2]])
-    settings = Settings(openai_api_key="k", neo4j_password="n")
+    settings = Settings(openai_api_key="k")
     return {"oa": oa, "openai_client": None, "settings": settings}, sent
 
 

@@ -13,7 +13,7 @@ from contract_graphrag.agent.tools import build_baseline_tools, build_tools
 from contract_graphrag.config import Settings
 from contract_graphrag.tools import TOOLS
 
-SETTINGS = Settings(_env_file=None, openai_api_key="k", neo4j_password="n")
+SETTINGS = Settings(_env_file=None, openai_api_key="k")
 DEPS = {"driver": None, "oa": None, "openai_client": None, "settings": SETTINGS}
 OTHER_TOOLS = [f.__name__ for f in TOOLS if f.__name__ != "search_chunks"]
 

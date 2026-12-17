@@ -29,7 +29,6 @@ def test_the_embeddings_client_has_the_same_limit():
         Settings(
             _env_file=None,
             openai_api_key="k",
-            neo4j_password="n",
             agent_timeout_s=7,
         )
     )
@@ -39,14 +38,9 @@ def test_the_embeddings_client_has_the_same_limit():
 def test_the_tools_get_the_driver_with_the_query_time_limit():
     # Review finding 2 (phase 7): the API must hand the tools the timed driver,
     # not the plain one; a stuck graph query then ends as GraphQueryTimeout.
-    settings = Settings(
-        _env_file=None,
-        openai_api_key="k",
-        neo4j_password="n",
-        neo4j_query_timeout_s=3,
-    )
+    settings = Settings(_env_file=None, openai_api_key="k")
     plain_driver = object()
-    deps = tool_deps(plain_driver, oa="oa", settings=settings)
+    deps = tool_deps(plain_driver, oa="oa", settings=settings, query_timeout_s=3)
     assert isinstance(deps["driver"], TimedDriver)
     assert deps["driver"].timeout_s == 3
     assert deps["oa"] == "oa" and deps["settings"] is settings and "openai_client" in deps

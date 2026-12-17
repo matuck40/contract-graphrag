@@ -27,20 +27,12 @@ class Settings(BaseSettings):
     # Chat model that extracts graph facts from chunks (phase 2). Chosen at the
     # Task 4 review: it follows the structured output and accepts temperature=0.
     llm_model: str = "gpt-5.4-mini"
-    # Neo4j, the knowledge graph (phase 3). Bolt is the driver's protocol;
-    # the password must match the one the Neo4j volume was created with.
-    neo4j_uri: str = "bolt://localhost:7687"
-    neo4j_user: str = "neo4j"
-    neo4j_password: SecretStr
     # Postgres, the agent's conversation memory (phase 5). Optional: only the
     # agent with memory needs it. Secret because the URL holds the password.
     postgres_url: SecretStr | None = None
     # Limits per question (spec 9.1): steps of the agent loop and seconds.
     agent_recursion_limit: int = 12
     agent_timeout_s: float = 60
-    # Limit per Neo4j query of the tools (phase 7): a stuck query fails, it
-    # does not hold the question.
-    neo4j_query_timeout_s: float = 10
 
 
 @lru_cache

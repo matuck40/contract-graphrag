@@ -49,6 +49,7 @@ from contract_graphrag.evaluation.experiment import (
 )
 from contract_graphrag.evaluation.golden import OUT_PATH as GOLDEN_PATH
 from contract_graphrag.evaluation.scoring import answer_evaluator
+from contract_graphrag.neo4j_db.config import get_neo4j_settings
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.config import get_openarch_settings
 
@@ -79,6 +80,7 @@ def commit() -> str:
 
 def run(system: str, limit: int | None) -> None:
     settings = get_settings()
+    neo4j = get_neo4j_settings()
     client = Client()
     golden = [json.loads(line) for line in GOLDEN_PATH.read_text().splitlines()]
     upload_dataset(client, golden)
@@ -86,7 +88,7 @@ def run(system: str, limit: int | None) -> None:
     data = pick(every, [q["id"] for q in golden], limit)
 
     with GraphDatabase.driver(
-        settings.neo4j_uri, auth=(settings.neo4j_user, settings.neo4j_password.get_secret_value())
+        neo4j.neo4j_uri, auth=(neo4j.neo4j_user, neo4j.neo4j_password.get_secret_value())
     ) as driver:
         deps = {
             "driver": driver,

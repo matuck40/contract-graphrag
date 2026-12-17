@@ -4,7 +4,6 @@ from contract_graphrag.config import Settings
 
 REQUIRED = {
     "openai_api_key": "k",
-    "neo4j_password": "n",
 }
 
 

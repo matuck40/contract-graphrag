@@ -19,7 +19,6 @@ import sys
 
 from neo4j import GraphDatabase
 
-from contract_graphrag.config import get_settings
 from contract_graphrag.extraction.clause_check import CHECKED_DIR, stale_checks
 from contract_graphrag.extraction.extract import CHUNKS_DIR, load_chunks
 from contract_graphrag.extraction.schema import ContractGraph, Relationship
@@ -35,6 +34,7 @@ from contract_graphrag.graph.neo4j_load import (
 from contract_graphrag.graph.normalize import normalize_graphs
 from contract_graphrag.ingestion.ingest import CONTRACTS_FOLDER, CUAD_DIR
 from contract_graphrag.ingestion.subset import select_subset
+from contract_graphrag.neo4j_db.config import get_neo4j_settings
 from contract_graphrag.openarch.client import OpenArchClient, document_name
 from contract_graphrag.openarch.config import get_openarch_settings
 from contract_graphrag.openarch.constants import ROOT_ID
@@ -138,7 +138,6 @@ def main() -> None:
     graphs = {p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8")) for p in paths}
 
     # 2. OpenArch ids for all of them before writing anything.
-    settings = get_settings()
     pdf_names = {p.stem: p.name for p in select_subset(CUAD_DIR) if p.stem in graphs}
     first_chunks = {key: load_chunks(CHUNKS_DIR / f"{key}.json")[0]["id"] for key in graphs}
     try:
@@ -149,8 +148,9 @@ def main() -> None:
         raise SystemExit(f"Nothing loaded: {error}") from error
 
     # 4. Neo4j: constraints, every contract, then the edges between them.
-    auth = (settings.neo4j_user, settings.neo4j_password.get_secret_value())
-    with GraphDatabase.driver(settings.neo4j_uri, auth=auth) as driver:
+    neo4j = get_neo4j_settings()
+    auth = (neo4j.neo4j_user, neo4j.neo4j_password.get_secret_value())
+    with GraphDatabase.driver(neo4j.neo4j_uri, auth=auth) as driver:
         if opts.reset:
             reset_graph(driver)
         create_constraints(driver)

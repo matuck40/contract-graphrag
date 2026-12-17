@@ -19,5 +19,5 @@ def test_reads_openarch_variables_and_hides_the_password(monkeypatch):
 def test_global_settings_load_without_openarch(monkeypatch):
     for name in ("OPENARCH_URL", "OPENARCH_USER", "OPENARCH_PASSWORD"):
         monkeypatch.delenv(name, raising=False)
-    settings = Settings(_env_file=None, openai_api_key="k", neo4j_password="n")
+    settings = Settings(_env_file=None, openai_api_key="k")
     assert not hasattr(settings, "openarch_url")

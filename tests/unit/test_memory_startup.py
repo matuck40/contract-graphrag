@@ -16,7 +16,6 @@ def settings() -> Settings:
     return Settings(
         _env_file=None,
         openai_api_key="k",
-        neo4j_password="n",
         postgres_url=DOWN,
     )
 
