@@ -110,7 +110,7 @@ def load_plan(
     chosen = [key for key in keys if only is None or only.upper() in key.upper()]
     if not chosen:
         raise LoadError(f"no contract graph matches {only!r}")
-    prepared = dict(zip(keys, prepare(graphs, doc_ids)))
+    prepared = dict(zip(keys, prepare(graphs, doc_ids), strict=True))
     written = {doc_ids[key] for key in chosen}
     amends = [r for r in amends_relationships(keys, doc_ids, first_chunk_ids) if r.source in written]
     return {key: prepared[key] for key in chosen}, amends

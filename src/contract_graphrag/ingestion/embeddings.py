@@ -73,10 +73,10 @@ def embed_texts_cached(
 
     keys = [_cache_key(model, dimensions, t) for t in texts]
     # Texts missing from the cache, each once even if repeated.
-    missing = list(dict.fromkeys(t for t, k in zip(texts, keys) if k not in cache))
+    missing = list(dict.fromkeys(t for t, k in zip(texts, keys, strict=True) if k not in cache))
     if missing:
         new_vectors = embed_texts(missing, client, model, dimensions, batch_size)
-        for text, vector in zip(missing, new_vectors):
+        for text, vector in zip(missing, new_vectors, strict=True):
             cache[_cache_key(model, dimensions, text)] = vector
         # Written to a temporary file first, which then replaces the cache
         # in one step: a stop halfway (Ctrl-C) never leaves a broken cache.

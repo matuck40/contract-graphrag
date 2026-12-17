@@ -136,7 +136,7 @@ def test_a_failed_write_keeps_the_old_cache(tmp_path, monkeypatch):
 def cosine_similarity(a: list[float], b: list[float]) -> float:
     """How close two vectors point: 1 = same direction, 0 = unrelated.
     The same measure OpenArch's vector search uses to rank chunks."""
-    dot = sum(x * y for x, y in zip(a, b))
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
     return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
 
 

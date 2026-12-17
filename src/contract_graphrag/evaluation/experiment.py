@@ -45,7 +45,8 @@ def pick(every: list, order: list[str], limit: int | None) -> list:
         return ordered
     single = [e for e in ordered if e.metadata["group"] == "single"]
     cross = [e for e in ordered if e.metadata["group"] == "cross"]
-    return [e for pair in zip(single, cross) for e in pair][:limit]
+    # The groups may differ in size: zip stops at the shorter one, on purpose.
+    return [e for pair in zip(single, cross, strict=False) for e in pair][:limit]
 
 
 def failed_answer(error: str) -> dict:

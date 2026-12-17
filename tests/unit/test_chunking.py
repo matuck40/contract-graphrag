@@ -4,6 +4,7 @@ Each test uses a small hand-written text shaped like the real CUAD output.
 """
 
 import uuid
+from itertools import pairwise
 
 from contract_graphrag.ingestion.chunking import split_into_chunks
 
@@ -77,7 +78,7 @@ def test_long_section_is_capped_with_overlap():
     assert all(len(c.text) <= 3000 for c in chunks)
     assert all(c.section == "1. LONG CLAUSE" for c in chunks)
     # Each chunk starts with the last 300 characters of the previous one.
-    for prev, nxt in zip(chunks, chunks[1:]):
+    for prev, nxt in pairwise(chunks):
         assert nxt.text[:300] == prev.text[-300:]
 
 
@@ -140,5 +141,5 @@ def test_long_text_without_paragraph_breaks_is_still_capped():
     chunks = split_into_chunks(text, contract_key="test", max_chars=3000, overlap=300)
     assert len(chunks) == 3
     assert all(len(c.text) <= 3000 for c in chunks)
-    for prev, nxt in zip(chunks, chunks[1:]):
+    for prev, nxt in pairwise(chunks):
         assert nxt.text[:300] == prev.text[-300:]

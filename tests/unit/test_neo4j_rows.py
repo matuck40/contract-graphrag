@@ -51,5 +51,5 @@ def test_one_uniqueness_constraint_per_node_key():
         "Jurisdiction) REQUIRE n.name",
     ]
     assert len(CONSTRAINTS) == 4
-    for key, query in zip(keys, CONSTRAINTS):
+    for key, query in zip(keys, CONSTRAINTS, strict=True):
         assert key in query and "IS UNIQUE" in query

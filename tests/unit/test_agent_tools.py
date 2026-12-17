@@ -42,7 +42,7 @@ def test_the_llm_sees_only_its_own_arguments():
 
 def test_the_description_is_the_docstring():
     # Without the code's indentation: the LLM reads plain lines.
-    for tool, function in zip(build_tools(DEPS), TOOLS):
+    for tool, function in zip(build_tools(DEPS), TOOLS, strict=True):
         assert tool.description == inspect.cleandoc(function.__doc__)
 
 
