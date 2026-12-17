@@ -25,6 +25,7 @@ from neo4j import GraphDatabase
 from contract_graphrag.config import get_settings
 from contract_graphrag.graph.neo4j_load import graph_counts
 from contract_graphrag.openarch.client import OpenArchClient
+from contract_graphrag.openarch.config import get_openarch_settings
 
 INGEST = "contract_graphrag.ingestion.ingest"
 LOAD = "contract_graphrag.graph.load"
@@ -84,7 +85,7 @@ def pipeline(
 
 def main() -> None:
     settings = get_settings()
-    oa = OpenArchClient.from_settings(settings)
+    oa = OpenArchClient.from_settings(get_openarch_settings())
     auth = (settings.neo4j_user, settings.neo4j_password.get_secret_value())
     with GraphDatabase.driver(settings.neo4j_uri, auth=auth) as driver:
         try:

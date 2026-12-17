@@ -12,6 +12,7 @@ from contract_graphrag.agent.agent import ask, build_agent
 from contract_graphrag.agent.tools import build_tools
 from contract_graphrag.config import get_settings
 from contract_graphrag.openarch.client import OpenArchClient
+from contract_graphrag.openarch.config import get_openarch_settings
 
 pytestmark = pytest.mark.integration
 
@@ -21,7 +22,7 @@ def agent(driver):
     settings = get_settings()
     deps = {
         "driver": driver,
-        "oa": OpenArchClient.from_settings(settings),
+        "oa": OpenArchClient.from_settings(get_openarch_settings()),
         "openai_client": OpenAI(api_key=settings.openai_api_key.get_secret_value()),
         "settings": settings,
     }

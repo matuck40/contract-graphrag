@@ -15,9 +15,6 @@ from contract_graphrag.config import Settings
 def settings(**limits) -> Settings:
     return Settings(
         _env_file=None,
-        openarch_url="x",
-        openarch_user="u",
-        openarch_password="p",
         openai_api_key="k",
         neo4j_password="n",
         **limits,

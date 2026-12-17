@@ -27,6 +27,7 @@ from contract_graphrag.ingestion.parquet import write_embeddings_parquet
 from contract_graphrag.ingestion.parse import parse_pdf
 from contract_graphrag.ingestion.subset import select_subset
 from contract_graphrag.openarch.client import OpenArchClient, document_name
+from contract_graphrag.openarch.config import get_openarch_settings
 from contract_graphrag.openarch.constants import ROOT_ID
 
 CUAD_DIR = Path("data/raw/CUAD_v1")
@@ -158,7 +159,7 @@ def main() -> None:
 
     # One set of clients for the whole run, built from .env.
     settings = get_settings()
-    oa = OpenArchClient.from_settings(settings)
+    oa = OpenArchClient.from_settings(get_openarch_settings())
     openai_client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
 
     results, failures = ingest_all(pdfs, oa, openai_client, settings)

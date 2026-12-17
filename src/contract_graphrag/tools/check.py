@@ -22,6 +22,7 @@ from openai import OpenAI
 
 from contract_graphrag.config import get_settings
 from contract_graphrag.openarch.client import OpenArchClient
+from contract_graphrag.openarch.config import get_openarch_settings
 from contract_graphrag.tools import filter_contracts, get_contract_details, get_graph_context, search_chunks
 
 REPORT = Path("docs/evaluation/phase-4-tools.md")
@@ -95,7 +96,7 @@ def main() -> int:
         settings.neo4j_uri, auth=(settings.neo4j_user, settings.neo4j_password.get_secret_value())
     )
     text = {
-        "oa": OpenArchClient.from_settings(settings),
+        "oa": OpenArchClient.from_settings(get_openarch_settings()),
         "openai_client": OpenAI(api_key=settings.openai_api_key.get_secret_value()),
         "settings": settings,
     }

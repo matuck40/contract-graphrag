@@ -34,7 +34,7 @@ from urllib.parse import quote
 
 import httpx
 
-from contract_graphrag.config import Settings
+from contract_graphrag.openarch.config import OpenArchSettings
 from contract_graphrag.openarch.constants import EMBEDDING_TYPE, EMBEDDINGS_DOC_NAME, MAX_NAME_LENGTH
 from contract_graphrag.openarch.exceptions import OpenArchError
 
@@ -77,7 +77,7 @@ class OpenArchClient:
         )
 
     @classmethod
-    def from_settings(cls, settings: Settings) -> "OpenArchClient":
+    def from_settings(cls, settings: OpenArchSettings) -> "OpenArchClient":
         """Build a client from .env; the password is unmasked only here."""
         return cls(
             settings.openarch_url,

@@ -14,9 +14,7 @@ from contract_graphrag.agent.sources import check_sources
 from contract_graphrag.agent.tools import build_tools
 from contract_graphrag.config import Settings
 
-SETTINGS = Settings(
-    _env_file=None, openarch_url="x", openarch_user="u", openarch_password="p", openai_api_key="k", neo4j_password="n"
-)
+SETTINGS = Settings(_env_file=None, openai_api_key="k", neo4j_password="n")
 
 
 class Count(BaseModel):

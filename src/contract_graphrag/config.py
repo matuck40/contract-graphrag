@@ -21,9 +21,6 @@ class Settings(BaseSettings):
     # ignored here.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    openarch_url: str
-    openarch_user: str
-    openarch_password: SecretStr
     openai_api_key: SecretStr
     embedding_model: str = "text-embedding-3-small"
     embedding_dimensions: int = 1024  # the OpenArch index is fixed at 1024

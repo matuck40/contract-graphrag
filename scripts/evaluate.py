@@ -50,6 +50,7 @@ from contract_graphrag.evaluation.experiment import (
 from contract_graphrag.evaluation.golden import OUT_PATH as GOLDEN_PATH
 from contract_graphrag.evaluation.scoring import answer_evaluator
 from contract_graphrag.openarch.client import OpenArchClient
+from contract_graphrag.openarch.config import get_openarch_settings
 
 OUT_DIR = Path("data/interim/phase6")
 REPORT_PATH = Path("docs/evaluation/phase-6-results.md")
@@ -89,7 +90,7 @@ def run(system: str, limit: int | None) -> None:
     ) as driver:
         deps = {
             "driver": driver,
-            "oa": OpenArchClient.from_settings(settings),
+            "oa": OpenArchClient.from_settings(get_openarch_settings()),
             "settings": settings,
             "openai_client": embeddings_client(settings),
         }

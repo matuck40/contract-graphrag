@@ -28,9 +28,6 @@ def test_the_embeddings_client_has_the_same_limit():
     client_ = embeddings_client(
         Settings(
             _env_file=None,
-            openarch_url="x",
-            openarch_user="u",
-            openarch_password="p",
             openai_api_key="k",
             neo4j_password="n",
             agent_timeout_s=7,
@@ -44,9 +41,6 @@ def test_the_tools_get_the_driver_with_the_query_time_limit():
     # not the plain one; a stuck graph query then ends as GraphQueryTimeout.
     settings = Settings(
         _env_file=None,
-        openarch_url="x",
-        openarch_user="u",
-        openarch_password="p",
         openai_api_key="k",
         neo4j_password="n",
         neo4j_query_timeout_s=3,

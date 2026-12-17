@@ -14,6 +14,7 @@ from contract_graphrag.config import Settings, get_settings
 from contract_graphrag.database import LazyPostgresSaver, open_checkpointer
 from contract_graphrag.neo4j_db.client import TimedDriver
 from contract_graphrag.openarch.client import OpenArchClient
+from contract_graphrag.openarch.config import get_openarch_settings
 
 
 @dataclass
@@ -54,6 +55,6 @@ def open_clients() -> Generator[Clients]:
         ) as driver,
         open_checkpointer(settings) as saver,
     ):
-        oa = OpenArchClient.from_settings(settings)
+        oa = OpenArchClient.from_settings(get_openarch_settings())
         agent = build_agent(build_tools(tool_deps(driver, oa, settings)), settings, checkpointer=saver)
         yield Clients(settings=settings, driver=driver, openarch=oa, saver=saver, agent=agent)

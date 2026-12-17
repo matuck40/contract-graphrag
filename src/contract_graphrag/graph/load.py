@@ -36,6 +36,7 @@ from contract_graphrag.graph.normalize import normalize_graphs
 from contract_graphrag.ingestion.ingest import CONTRACTS_FOLDER, CUAD_DIR
 from contract_graphrag.ingestion.subset import select_subset
 from contract_graphrag.openarch.client import OpenArchClient, document_name
+from contract_graphrag.openarch.config import get_openarch_settings
 from contract_graphrag.openarch.constants import ROOT_ID
 
 
@@ -141,7 +142,7 @@ def main() -> None:
     pdf_names = {p.stem: p.name for p in select_subset(CUAD_DIR) if p.stem in graphs}
     first_chunks = {key: load_chunks(CHUNKS_DIR / f"{key}.json")[0]["id"] for key in graphs}
     try:
-        doc_ids = resolve_doc_ids(OpenArchClient.from_settings(settings), pdf_names)
+        doc_ids = resolve_doc_ids(OpenArchClient.from_settings(get_openarch_settings()), pdf_names)
         # 3. Names normalized and ids swapped; the contracts and AMENDS edges to write.
         prepared, amends = load_plan(graphs, doc_ids, first_chunks, only=opts.only)
     except LoadError as error:
