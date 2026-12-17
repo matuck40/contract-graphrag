@@ -35,7 +35,22 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "ruff>=0.17.7",
 ]
+
+[tool.ruff]
+# The code is already written to about this width; 88 would rewrap far more.
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: errors, I: import order, B: likely bugs, UP: modern syntax,
+# SIM: simpler forms, S: security (bandit), RUF: Ruff's own checks.
+select = ["E", "F", "I", "B", "UP", "SIM", "S", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests use assert on purpose (S101) and fake passwords for fake services (S106).
+"tests/**" = ["S101", "S106"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
