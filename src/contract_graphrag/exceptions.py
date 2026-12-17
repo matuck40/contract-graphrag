@@ -9,7 +9,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from neo4j.exceptions import ServiceUnavailable, SessionExpired
 
-from contract_graphrag.openarch import OpenArchError
+from contract_graphrag.openarch.client import OpenArchError
 
 log = logging.getLogger(__name__)
 

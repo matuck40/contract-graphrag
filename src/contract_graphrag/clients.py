@@ -12,7 +12,7 @@ from contract_graphrag.agent.agent import build_agent
 from contract_graphrag.agent.memory import LazyPostgresSaver, open_checkpointer
 from contract_graphrag.agent.tools import build_tools
 from contract_graphrag.config import Settings, get_settings
-from contract_graphrag.openarch import OpenArchClient
+from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.tools.timeout import TimedDriver
 
 

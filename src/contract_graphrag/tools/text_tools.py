@@ -9,7 +9,7 @@ from openai import OpenAI
 from pydantic import BaseModel
 
 from contract_graphrag.config import Settings
-from contract_graphrag.openarch import OpenArchClient
+from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.retrieval import search
 from contract_graphrag.tools.inputs import check_doc_id, check_k
 

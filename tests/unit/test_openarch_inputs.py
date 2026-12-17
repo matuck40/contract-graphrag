@@ -9,7 +9,7 @@ import json
 import httpx
 import pytest
 
-from contract_graphrag.openarch import ROOT_ID, OpenArchClient
+from contract_graphrag.openarch.client import ROOT_ID, OpenArchClient
 
 
 def client_with(handler) -> tuple[OpenArchClient, list[httpx.Request]]:

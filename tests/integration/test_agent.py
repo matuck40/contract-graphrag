@@ -11,7 +11,7 @@ from openai import OpenAI
 from contract_graphrag.agent.agent import ask, build_agent
 from contract_graphrag.agent.tools import build_tools
 from contract_graphrag.config import get_settings
-from contract_graphrag.openarch import OpenArchClient
+from contract_graphrag.openarch.client import OpenArchClient
 
 pytestmark = pytest.mark.integration
 

@@ -49,7 +49,7 @@ from contract_graphrag.evaluation.experiment import (
 )
 from contract_graphrag.evaluation.golden import OUT_PATH as GOLDEN_PATH
 from contract_graphrag.evaluation.scoring import answer_evaluator
-from contract_graphrag.openarch import OpenArchClient
+from contract_graphrag.openarch.client import OpenArchClient
 
 OUT_DIR = Path("data/interim/phase6")
 REPORT_PATH = Path("docs/evaluation/phase-6-results.md")

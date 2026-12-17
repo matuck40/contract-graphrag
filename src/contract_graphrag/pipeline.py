@@ -24,7 +24,7 @@ from neo4j import GraphDatabase
 
 from contract_graphrag.config import get_settings
 from contract_graphrag.graph.neo4j_load import graph_counts
-from contract_graphrag.openarch import OpenArchClient
+from contract_graphrag.openarch.client import OpenArchClient
 
 INGEST = "contract_graphrag.ingestion.ingest"
 LOAD = "contract_graphrag.graph.load"

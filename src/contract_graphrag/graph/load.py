@@ -35,7 +35,7 @@ from contract_graphrag.graph.neo4j_load import (
 from contract_graphrag.graph.normalize import normalize_graphs
 from contract_graphrag.ingestion.ingest import CONTRACTS_FOLDER, CUAD_DIR
 from contract_graphrag.ingestion.subset import select_subset
-from contract_graphrag.openarch import ROOT_ID, OpenArchClient, document_name
+from contract_graphrag.openarch.client import ROOT_ID, OpenArchClient, document_name
 
 
 class LoadError(RuntimeError):

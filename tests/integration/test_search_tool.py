@@ -9,7 +9,7 @@ import pytest
 from openai import OpenAI
 
 from contract_graphrag.config import get_settings
-from contract_graphrag.openarch import OpenArchClient
+from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.tools.text_tools import search_chunks
 
 pytestmark = pytest.mark.integration

@@ -6,7 +6,7 @@ is created on every run. document_name returns a name that already fits, so
 the name we look up is the name OpenArch stored.
 """
 
-from contract_graphrag.openarch import MAX_NAME_LENGTH, document_name
+from contract_graphrag.openarch.client import MAX_NAME_LENGTH, document_name
 
 LONG = (
     "FEDERATEDGOVERNMENTINCOMESECURITIESINC_04_28_2020-EX-99.SERV AGREE-"

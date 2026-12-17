@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from contract_graphrag.config import Settings
-from contract_graphrag.openarch import OpenArchClient
+from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.retrieval import search
 from contract_graphrag.tools.inputs import ToolInputError
 from contract_graphrag.tools.text_tools import search_chunks

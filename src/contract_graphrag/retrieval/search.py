@@ -12,7 +12,7 @@ from openai import OpenAI
 
 from contract_graphrag.config import Settings
 from contract_graphrag.ingestion.embeddings import embed_texts
-from contract_graphrag.openarch import OpenArchClient
+from contract_graphrag.openarch.client import OpenArchClient
 
 OVERSAMPLE = 4  # candidates asked per chunk returned
 MIN_CANDIDATES = 20

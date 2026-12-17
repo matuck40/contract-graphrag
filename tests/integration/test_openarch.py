@@ -22,7 +22,7 @@ from pydantic import ValidationError
 from contract_graphrag.config import get_settings
 from contract_graphrag.ingestion.chunking import Chunk, chunk_id
 from contract_graphrag.ingestion.parquet import write_embeddings_parquet
-from contract_graphrag.openarch import ROOT_ID, OpenArchClient
+from contract_graphrag.openarch.client import ROOT_ID, OpenArchClient
 
 pytestmark = pytest.mark.integration  # every test in this file is "integration"
 
