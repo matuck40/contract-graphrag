@@ -10,10 +10,10 @@ import pytest
 from fastapi.testclient import TestClient
 from neo4j.exceptions import ServiceUnavailable
 
-import contract_graphrag.api.app as app_module
+import contract_graphrag.main as app_module
 from contract_graphrag.agent.agent import AgentAnswer, AgentLimitError, Source, ToolResult
-from contract_graphrag.api.app import Services, create_app, embeddings_client, tool_deps
 from contract_graphrag.config import Settings
+from contract_graphrag.main import Services, create_app, embeddings_client, tool_deps
 from contract_graphrag.tools.timeout import GraphQueryTimeout, TimedDriver
 
 CLAUSE = "Neither party may assign this Agreement, in whole or in part"

@@ -427,7 +427,7 @@ uv run python -m contract_graphrag.tools.check
 `http://localhost:8000/docs`). Each question costs about one cent:
 
 ```bash
-uv run uvicorn contract_graphrag.api.app:app --env-file .env
+uv run uvicorn contract_graphrag.main:app --env-file .env
 curl -X POST localhost:8000/ask -H 'content-type: application/json' \
   -d '{"question": "Which contracts are governed by the laws of Delaware?"}'
 curl localhost:8000/health

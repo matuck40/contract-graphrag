@@ -1,6 +1,6 @@
 """The API (spec 6): POST /ask and GET /health.
 
-    uv run uvicorn contract_graphrag.api.app:app
+    uv run uvicorn contract_graphrag.main:app
 
 The app gets its services (the agent and one health check per dependency)
 from `real_services` when it starts; tests hand it fakes instead.
