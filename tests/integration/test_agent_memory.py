@@ -9,8 +9,8 @@ from fake_llm import ScriptedLLM, final
 from langgraph.checkpoint.serde import jsonplus
 
 from contract_graphrag.agent.agent import ask, build_agent
-from contract_graphrag.agent.memory import open_checkpointer, ping_postgres
 from contract_graphrag.config import get_settings
+from contract_graphrag.database import open_checkpointer, ping_postgres
 
 pytestmark = pytest.mark.integration
 

@@ -6,8 +6,8 @@ import time
 import psycopg
 import pytest
 
-from contract_graphrag.agent.memory import LazyPostgresSaver, open_checkpointer, ping_postgres
 from contract_graphrag.config import Settings
+from contract_graphrag.database import LazyPostgresSaver, open_checkpointer, ping_postgres
 
 DOWN = "postgresql://graphrag:x@127.0.0.1:1/graphrag"  # connection refused at once
 

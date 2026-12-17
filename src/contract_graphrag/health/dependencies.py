@@ -6,8 +6,8 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from contract_graphrag.agent.memory import ping_postgres
 from contract_graphrag.clients import Clients
+from contract_graphrag.database import ping_postgres
 from contract_graphrag.dependencies import get_clients
 
 Checks = dict[str, Callable[[], None]]
