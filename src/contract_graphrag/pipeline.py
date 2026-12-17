@@ -92,7 +92,7 @@ def main() -> None:
                 {"OpenArch": oa.ping, "Neo4j": driver.verify_connectivity}, lambda: graph_counts(driver)["Contract"]
             )
         except PipelineError as error:
-            raise SystemExit(f"\nPIPELINE FAILED: {error}")
+            raise SystemExit(f"\nPIPELINE FAILED: {error}") from error
     print(f"\npipeline done: {EXPECTED_CONTRACTS} contracts in OpenArch and Neo4j")
 
 

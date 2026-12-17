@@ -3,6 +3,7 @@ dataset examples, one question's run (errors included), and the subagents'
 verdicts turned into feedback."""
 
 import json
+from pathlib import Path
 
 import httpx
 import openai
@@ -302,5 +303,5 @@ def test_merge_verdicts_needs_one_verdict_per_item():
 
 
 def test_judge_instructions_ask_for_the_run_id():
-    text = open("docs/evaluation/judge-instructions.md").read()
+    text = Path("docs/evaluation/judge-instructions.md").read_text()
     assert '"run_id"' in text

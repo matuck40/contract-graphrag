@@ -83,7 +83,7 @@ ANTI = clause("Anti-Assignment", "Neither party may assign this Agreement", ["Ex
 
 
 def test_header_gives_contract_parties_and_party_to():
-    graph, report = build({})
+    graph, _report = build({})
     assert graph.contracts[0].doc_id == KEY
     assert {p.name for p in graph.parties} == {EXCITE, VS}
     roles = {r.source: r.role for r in graph.relationships if r.type == "PARTY_TO"}

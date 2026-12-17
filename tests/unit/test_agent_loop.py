@@ -37,7 +37,7 @@ def make(script, checkpointer=None, functions=None):
 
 
 def test_one_tool_round_then_the_answer():
-    llm, agent = make(
+    _llm, agent = make(
         [call("filter_contracts", party="Excite"), final("Three contracts.", ("c1", "Neither party may assign"))]
     )
     result = ask(agent, "How many contracts bind Excite?", thread_id="t1")

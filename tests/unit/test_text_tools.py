@@ -40,7 +40,7 @@ def fake(monkeypatch):
 
 
 def test_search_returns_the_spec_shape(fake):
-    deps, sent = fake
+    deps, _sent = fake
     result = search_chunks("Who may use the other's trademarks?", **deps)
     assert result.model_dump(mode="json") == {
         "chunks": [

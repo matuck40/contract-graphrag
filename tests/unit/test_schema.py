@@ -93,7 +93,7 @@ def test_unknown_clause_category_is_rejected():
 def test_relationship_to_missing_node_is_rejected():
     parts = small_graph_parts()
     parts["relationships"].append(Relationship(type="BINDS", source=CLAUSE, target="Nobody Corp.", chunk_id="c15"))
-    with pytest.raises(ValidationError, match="Nobody Corp."):
+    with pytest.raises(ValidationError, match=r"Nobody Corp\."):
         ContractGraph(**parts)
 
 

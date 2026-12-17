@@ -81,7 +81,7 @@ class FakeResponses:
     def parse(self, **kwargs):
         shape, text = kwargs["text_format"], kwargs["input"]
         self.calls.append((shape, text))
-        if shape is ContractHeader:
+        if shape is ContractHeader:  # noqa: SIM108 (clearer than a nested ternary)
             answer = HEADER
         else:
             answer = CHUNK_1_FACTS if CHUNKS[1]["text"] in text else NO_FACTS

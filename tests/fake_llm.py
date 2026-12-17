@@ -5,13 +5,14 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.utils.function_calling import convert_to_openai_tool
+from pydantic import Field
 
 
 class ScriptedLLM(BaseChatModel):
     script: list[AIMessage]
     model_name: str = "gpt-5.4-mini"
-    sent: list = []  # the messages of each call
-    tool_names: list = []  # the tools offered on the last call
+    sent: list = Field(default_factory=list)  # the messages of each call
+    tool_names: list = Field(default_factory=list)  # the tools offered on the last call
 
     def _get_ls_params(self, **kwargs):
         # Deep Agents finds the harness profile by provider:model.

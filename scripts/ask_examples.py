@@ -10,6 +10,7 @@ read from the question's trace in LangSmith. Costs about US$ 0.01-0.03 per
 question. Writes docs/evaluation/phase-5-answers.md.
 """
 
+import contextlib
 import json
 import sys
 import time
@@ -154,10 +155,8 @@ def trace_of(client: Client, thread_id: str, after: float) -> dict:
     if llm:
         message = llm[-1].outputs["generations"][0][0]["message"]
         content = message.get("kwargs", message).get("content") or "{}"
-        try:
+        with contextlib.suppress(json.JSONDecodeError):
             given = json.loads(content).get("sources", [])
-        except json.JSONDecodeError:
-            pass
     # Summed from the LLM calls: the root total may not be filled in yet.
     tokens = sum((r.prompt_tokens or 0) + (r.completion_tokens or 0) for r in llm)
     return {"steps": list(steps.values()), "given": given, "tokens": tokens, "llm_calls": len(llm)}
@@ -184,7 +183,8 @@ def main() -> None:
         return
     threads, rows = {}, []
     with httpx.Client(base_url=API, timeout=120) as http:
-        assert http.get("/health").json()["status"] == "ok", "start the API first"
+        if http.get("/health").json()["status"] != "ok":
+            raise SystemExit("start the API first")
         for held_out, (label, question, key, expected) in [(False, q) for q in QUESTIONS] + [
             (True, q) for q in HELD_OUT
         ]:
@@ -279,7 +279,7 @@ def render(rows: list[dict]) -> str:
         "",
     ]
     lines += _table(tuned, 1)
-    lines += ["", "## Held-out questions", ""] + _table(held, len(tuned) + 1)
+    lines += ["", "## Held-out questions", "", *_table(held, len(tuned) + 1)]
     lines += ["", "## Every answer"]
     for i, r in enumerate(rows, 1):
         lines += _detail(i, r)

@@ -10,8 +10,6 @@ report it and stop instead of writing a partial graph silently (plan, Review
 Focus 5). A refusal (no parsed object) counts as a failure too.
 """
 
-from typing import TypeVar
-
 import openai
 from pydantic import BaseModel, ValidationError
 
@@ -25,14 +23,12 @@ from contract_graphrag.extraction.prompt import (
 )
 from contract_graphrag.extraction.schema import ClauseNode
 
-T = TypeVar("T", bound=BaseModel)
-
 
 class ExtractionError(RuntimeError):
     """The LLM could not answer for one chunk or clause; the message names it."""
 
 
-def _parse(client, *, model: str, instructions: str, text: str, shape: type[T], what: str) -> T:
+def _parse[T: BaseModel](client, *, model: str, instructions: str, text: str, shape: type[T], what: str) -> T:
     """One structured call; any API error or refusal becomes ExtractionError."""
     try:
         response = client.responses.parse(

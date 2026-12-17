@@ -41,5 +41,5 @@ def test_pdf_without_text_raises(tmp_path):
     blank = tmp_path / "blank.pdf"
     blank.write_bytes(BLANK_PDF)
     # The error must name the file, so a failing contract is easy to find.
-    with pytest.raises(ValueError, match="blank.pdf"):
+    with pytest.raises(ValueError, match=r"blank\.pdf"):
         parse_pdf(blank)

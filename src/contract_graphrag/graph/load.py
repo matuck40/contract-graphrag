@@ -144,7 +144,7 @@ def main() -> None:
         # 3. Names normalized and ids swapped; the contracts and AMENDS edges to write.
         prepared, amends = load_plan(graphs, doc_ids, first_chunks, only=opts.only)
     except LoadError as error:
-        raise SystemExit(f"Nothing loaded: {error}")
+        raise SystemExit(f"Nothing loaded: {error}") from error
 
     # 4. Neo4j: constraints, every contract, then the edges between them.
     auth = (settings.neo4j_user, settings.neo4j_password.get_secret_value())

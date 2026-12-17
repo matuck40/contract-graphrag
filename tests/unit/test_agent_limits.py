@@ -54,7 +54,7 @@ def test_it_stops_after_the_time_limit():
     s = settings(agent_recursion_limit=100, agent_timeout_s=0.5)
     agent = build_agent(tools(), s, model=ScriptedLLM(script=loop_forever()))
     started = time.monotonic()
-    with pytest.raises(AgentLimitError, match="0.5 seconds"):
+    with pytest.raises(AgentLimitError, match=r"0\.5 seconds"):
         ask(agent, "How many?", thread_id="t1", settings=s)
     assert time.monotonic() - started < 0.5 + 0.5  # at most one step over
 
@@ -101,5 +101,5 @@ def test_the_next_question_of_an_answered_thread_still_has_a_time_limit():
         tools(), s, model=ScriptedLLM(script=[final("Done."), *loop_forever()]), checkpointer=InMemorySaver()
     )
     ask(agent, "First?", thread_id="t1", settings=s)
-    with pytest.raises(AgentLimitError, match="0.5 seconds"):
+    with pytest.raises(AgentLimitError, match=r"0\.5 seconds"):
         ask(agent, "And now?", thread_id="t1", settings=s)
