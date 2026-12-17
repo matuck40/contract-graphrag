@@ -78,11 +78,11 @@ catch it: none uses `with TestClient(...)`, so the lifespan never runs in them. 
 
 ### Task 3: Lint fixes
 
-- [ ] Safe automatic fixes (`ruff check --fix`): import order, unused import, small rewrites.
-- [ ] By hand, one commit per rule group: long lines (`E501`), `zip` (`B905`), `raise ... from` (`B904`), mutable class defaults (`RUF012`), the rest.
-- [ ] Security findings: each one fixed, or suppressed with its reason (the `openarch.py` query: guarded by the UUID check; `random` in evaluation: sampling, not secrets).
-- [ ] `uv run pytest` green after each commit.
-- [ ] **Review:** `ruff check` reports 0; each suppression read.
+- [x] Safe automatic fixes (`ruff check --fix`): import order, unused import, small rewrites (83451f3). SIM905 turned off: it rewrote a short `split()` word list as 21 lines.
+- [x] By hand, one commit per rule group: long lines (`E501`, 5736b49; the prompt and golden data keep theirs), `zip` (`B905`, 073f0da), the rest (`B904`, `RUF012`, `RUF043`, `UP047` and others, 04ff621).
+- [x] Security findings: each one fixed, or suppressed with its reason (c6f52ce). The only fix: an `assert` in `ask_examples.py` became `SystemExit`. The odd Unicode characters (`RUF001`) are the ones the normalizers handle, kept with `noqa`.
+- [x] `uv run pytest` green after each commit (374 passed).
+- [x] **Review:** `ruff check` reports 0 (`All checks passed!`); each suppression read.
 
 ### Task 4: ty
 
