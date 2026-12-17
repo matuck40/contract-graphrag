@@ -389,7 +389,14 @@ still cheap. The API comes after the tools, when it has something real to call.
 | 5. Tools to answers | Agent (Deep Agents) with the four tools; Postgres checkpointer; FastAPI `/ask` and `/health`; LangSmith tracing | `curl` answers the example questions in 5.2 with sources, and the traces show the tool path |
 | 6. Answers to evidence | Golden set script (single-passage and cross-document); plain RAG baseline; evaluation runs (measurements 2 and 3) | Both systems scored in LangSmith; results table written |
 | 7. Delivery | Dockerfile; GitHub Actions (tests and image build); kind manifests in `k8s/`; ingestion as a Job | Section 7.4 passes on a fresh kind cluster and CI is green |
-| 8. Presentation | README with diagram, how to run and the results table | Repository ready to share |
+| 8. Code quality | Ruff (lint, format, security rules) and ty in `pyproject.toml`; a Makefile; CI runs `make check` | `make check` exits 0 locally and in CI, with no behavior change (the same tests pass) |
+| 9. Restructure | Packages by domain, following the FastAPI layout the review pointed to; clients through `Depends`; LangChain's `@tool`; tests mirror the packages and use `dependency_overrides` | Same behavior with the new layout; `make check` passes, `tests/` included in the type check |
+| 10. Conversations | An endpoint that returns a conversation's messages from the checkpointer | A client can read back a thread it wrote with `POST /ask` |
+| 11. Storage seams | A vector store interface (OpenArch is one implementation); one shared HTTP client | The tools depend on the interface; a fake store runs the unit tests |
+| 12. Logs | Structured logs (one JSON line per event, with the thread id) | A request can be followed through the logs |
+| 13. Lean image | An API-only Docker image, without the ingestion dependencies; CI builds it | The image runs the API and is smaller than in phase 7 |
+| 14. UI | A small web page that calls `/ask` and shows the sources | A question can be asked and answered from the browser |
+| 15. Presentation | README with diagram, how to run and the results table | Repository ready to share |
 
 ### 9.1 Defaults
 
@@ -410,8 +417,8 @@ rest of the design stays the same, and the change is recorded in this spec.
 ### 9.3 Branching
 
 GitHub Flow: `main` always works; each phase is a short-lived branch
-(`phase/1-documents-to-chunks` ... `phase/8-presentation`), merged into `main`
+(`phase/1-documents-to-chunks` ... `phase/15-presentation`), merged into `main`
 by pull request once its "done when" passes and CI is green. Small fixes go on
-their own short branches. `v1.0` is tagged after phase 8.
+their own short branches. `v1.0` is tagged after phase 15.
 
 ![Branching](branches.svg)

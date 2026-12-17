@@ -104,6 +104,8 @@ catch it: none uses `with TestClient(...)`, so the lifespan never runs in them. 
 
 ### Task 7: Documentation
 
-- [ ] README: a short "Development" section with the `make` commands; the status table gets the new phases.
-- [ ] `docs/spec.md` section 9: the phase list of D5.
-- [ ] **Review:** README and spec read; this plan updated with what changed during the phase.
+- [x] README: a short "Development" section with the `make` commands; the status table gets the new phases. The Tests section uses `make test`, and says ten seconds, not "under a second".
+- [x] `docs/spec.md` section 9: the phase list of D5, each with a "done when"; 9.3 now ends at `phase/15-presentation` and tags `v1.0` after phase 15.
+- [x] **Review:** README and spec read; this plan updated with what changed during the phase.
+
+Left for later: `docs/phases.svg` still draws eight phases; it is redrawn with the phase 15 presentation work.
