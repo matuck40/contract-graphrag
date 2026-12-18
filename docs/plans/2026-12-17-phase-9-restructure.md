@@ -85,14 +85,16 @@ No OpenAI call in the offline tests. **US$ 0.** Optional at the end, only if app
 - [x] `openarch.py` → `openarch/client.py` (a87fa5b, rename only), then `constants.py` and `exceptions.py` (59c3abf). The client no longer imports `ingestion/parquet.py`: a test loads it in a fresh interpreter and checks that neither pyarrow nor `contract_graphrag.ingestion` comes along.
 - [x] `tools/timeout.py` → `neo4j_db/client.py` (2ddc7d9, rename only), then `exceptions.py` with `GraphQueryTimeout` (299414f).
 - [x] `agent/memory.py` → `database.py` (7b4e339, rename only). `SAVED_TYPES` still names `contract_graphrag.agent.agent`, which is right until Task 6 moves it.
-- [ ] Config split for these services (D3), as four commits, one per owner (approved 2026-12-17):
-  - [ ] 6a. `openarch/config.py`: `OpenArchSettings` (`openarch_url`, `openarch_user`, `openarch_password`); `OpenArchClient.from_settings` takes it. Test first: it reads `OPENARCH_*` and hides the password; the global `Settings` loads without them.
-  - [ ] 6b. `neo4j_db/config.py`: `Neo4jSettings` (`neo4j_uri`, `neo4j_user`, `neo4j_password`, `neo4j_query_timeout_s`), same defaults as today.
-  - [ ] 6c. `PostgresSettings` inside `database.py` (one file, not a package), `postgres_url` required. Test first: without it, reading the settings fails at once.
-  - [ ] 6d. `chat/config.py`: `agent_recursion_limit`, `agent_timeout_s`; the spec defaults (12 steps, 60 s) stay.
+- [x] Config split for these services (D3), as four commits, one per owner (approved 2026-12-17):
+  - [x] 6a. `openarch/config.py`: `OpenArchSettings` (`openarch_url`, `openarch_user`, `openarch_password`); `OpenArchClient.from_settings` takes it (19ae794).
+  - [x] 6b. `neo4j_db/config.py`: `Neo4jSettings` (`neo4j_uri`, `neo4j_user`, `neo4j_password`, `neo4j_query_timeout_s`), same defaults as today (bc25922). `tool_deps` takes the query time limit as a number.
+  - [x] 6c. `PostgresSettings` inside `database.py` (one file, not a package), `postgres_url` required; pydantic replaces the `RuntimeError` in `open_checkpointer` (3d2d71b).
+  - [x] 6d. `chat/config.py`: `ChatSettings` with `agent_recursion_limit`, `agent_timeout_s`; the spec defaults (12 steps, 60 s) stay (473c235).
   - Global `config.py` keeps `openai_api_key`, `embedding_model`, `embedding_dimensions`, `llm_model`. Each `get_*_settings` uses `lru_cache`, like `get_settings`.
   - **Changed from D3:** D3 said the API "fails only at the first question" without `POSTGRES_URL`. That was true before phase 8; since the lifespan runs `open_checkpointer`, the API already stops at start-up (`RuntimeError`). Making the field required changes only who reports it (pydantic). The gain of the split is that each part asks only for its own variables: the ingestion Job never reads `POSTGRES_URL`.
-- [ ] **Review:** the config before and after; why each service has its own package.
+  - **Changed in 6d (approved 2026-12-17):** the limits are read in three places that also need the global settings (`chat_model` needs `llm_model` and the key). So the limits travel as a parameter: `chat_model(settings, timeout_s)`, `embeddings_client(settings, timeout_s)`, `build_agent(..., limits=)` and `ask(..., limits=)`, defaulting to `DEFAULT_LIMITS` (`ChatSettings.model_construct()`, the spec values without reading the environment). `Clients` carries `limits` for `get_ask`. `tests/unit/test_config.py` was removed; its default-limits test moved to `tests/unit/chat/test_chat_config.py`.
+  - Test names: a second `test_config.py` in another folder breaks pytest collection (no `__init__.py` in `tests/`), so the new ones are `test_openarch_config.py`, `test_neo4j_config.py`, `test_postgres_config.py`, `test_chat_config.py`.
+- [x] **Review:** the config before and after; why each service has its own package (2026-12-17). Commits are made only after the user's OK from 6c on (his request, 2026-12-17). 386 tests pass.
 
 ### Task 5: `graph_model/` and `embeddings.py`: the code both sides share
 
