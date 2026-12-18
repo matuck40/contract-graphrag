@@ -10,7 +10,7 @@ shows the same tools on the 30 real contracts, which closes phase 4 (spec 9:
 (well under US$ 0.001 in all) and never calls the chat LLM.
 
 Run:
-    uv run python -m contract_graphrag.tools.check
+    uv run python -m contract_graphrag.chat.tools.check
 """
 
 import json
@@ -132,7 +132,7 @@ def main() -> int:
     lines = [
         "# Phase 4: the tools on the full graph",
         "",
-        "Written by `uv run python -m contract_graphrag.tools.check`: the questions of spec 5.2, each "
+        "Written by `uv run python -m contract_graphrag.chat.tools.check`: the questions of spec 5.2, each "
         "through its tool path, on the 30 contracts in Neo4j and OpenArch. Size is the JSON the LLM "
         "would read (about 4 characters per token).",
         "",
