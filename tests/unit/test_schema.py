@@ -8,7 +8,7 @@ rejected with a ValidationError before it can reach Neo4j.
 import pytest
 from pydantic import ValidationError
 
-from contract_graphrag.extraction.schema import (
+from contract_graphrag.graph_model.schema import (
     CLAUSE_CATEGORIES,
     ClauseNode,
     ContractGraph,

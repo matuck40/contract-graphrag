@@ -15,7 +15,7 @@ from datetime import date
 
 from pydantic import BaseModel, ConfigDict
 
-from contract_graphrag.extraction.schema import ClauseCategory
+from contract_graphrag.graph_model.schema import ClauseCategory
 
 
 class _Fact(BaseModel):

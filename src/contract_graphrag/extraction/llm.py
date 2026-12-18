@@ -21,7 +21,7 @@ from contract_graphrag.extraction.prompt import (
     check_input,
     chunk_input,
 )
-from contract_graphrag.extraction.schema import ClauseNode
+from contract_graphrag.graph_model.schema import ClauseNode
 
 
 class ExtractionError(RuntimeError):

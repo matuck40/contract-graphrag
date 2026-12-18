@@ -14,8 +14,8 @@ from pathlib import Path
 import pytest
 from neo4j import GraphDatabase
 
-from contract_graphrag.extraction.schema import ContractGraph
 from contract_graphrag.graph.neo4j_load import create_constraints, load_contract
+from contract_graphrag.graph_model.schema import ContractGraph
 from contract_graphrag.neo4j_db.config import get_neo4j_settings
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"

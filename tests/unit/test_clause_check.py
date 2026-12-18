@@ -25,7 +25,7 @@ from contract_graphrag.extraction.clause_check import (
 from contract_graphrag.extraction.facts import ClauseVerdict
 from contract_graphrag.extraction.llm import ExtractionError, check_clause
 from contract_graphrag.extraction.prompt import CATEGORY_DEFINITIONS, CHECK_INSTRUCTIONS
-from contract_graphrag.extraction.schema import ContractGraph, clause_id
+from contract_graphrag.graph_model.schema import ContractGraph, clause_id
 
 KEY = "TEST_CONTRACT"
 TPB = clause_id(KEY, "Third Party Beneficiary")

@@ -8,7 +8,7 @@ field, so they can be compared as sets.
 from pathlib import Path
 
 from contract_graphrag.evaluation.cuad_truth import facts_for, truth_for
-from contract_graphrag.extraction.schema import ContractGraph
+from contract_graphrag.graph_model.schema import ContractGraph
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "vitamin_shoppe_expected.json"
 

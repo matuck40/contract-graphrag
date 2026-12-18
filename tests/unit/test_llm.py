@@ -22,7 +22,7 @@ from contract_graphrag.extraction.facts import (
 )
 from contract_graphrag.extraction.llm import ExtractionError, extract_chunk, extract_header
 from contract_graphrag.extraction.prompt import CATEGORY_DEFINITIONS
-from contract_graphrag.extraction.schema import CLAUSE_CATEGORIES
+from contract_graphrag.graph_model.schema import CLAUSE_CATEGORIES
 
 MODEL = "test-model"
 CHUNK = {"id": "chunk-20", "index": 20, "section": "16. GENERAL", "text": "Neither party may assign"}

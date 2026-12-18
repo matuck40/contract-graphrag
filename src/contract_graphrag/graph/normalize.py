@@ -15,7 +15,7 @@ the same between contracts (decisions D1 and D2 of the phase 3 plan).
 import re
 from collections import Counter
 
-from contract_graphrag.extraction.schema import ContractGraph
+from contract_graphrag.graph_model.schema import ContractGraph
 
 # Trailing legal suffixes ignored when matching party names (D1). Only at the
 # end, and only these words: "Federated Securities Corp." and "Federated

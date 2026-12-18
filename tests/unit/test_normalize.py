@@ -7,8 +7,8 @@ punctuation and a trailing legal suffix are ignored, never a real word.
 
 from pathlib import Path
 
-from contract_graphrag.extraction.schema import ContractGraph
 from contract_graphrag.graph.normalize import jurisdiction_name, normalize_graphs, party_key
+from contract_graphrag.graph_model.schema import ContractGraph
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "vitamin_shoppe_expected.json"
 

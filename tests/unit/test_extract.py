@@ -22,7 +22,7 @@ from contract_graphrag.extraction.facts import (
     PartyFact,
 )
 from contract_graphrag.extraction.llm import ExtractionError
-from contract_graphrag.extraction.schema import ContractGraph
+from contract_graphrag.graph_model.schema import ContractGraph
 
 KEY = "vitaminshoppe-test"
 CHUNKS = [

@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from contract_graphrag.extraction.schema import ContractGraph
 from contract_graphrag.extraction.verify import quote_in_chunk
+from contract_graphrag.graph_model.schema import ContractGraph
 
 ROOT = Path(__file__).parents[2]
 FIXTURE = ROOT / "tests" / "fixtures" / "vitamin_shoppe_expected.json"

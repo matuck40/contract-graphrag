@@ -6,8 +6,8 @@ import uuid
 import pytest
 from conftest import prefixed
 
-from contract_graphrag.extraction.schema import ContractGraph
 from contract_graphrag.graph.neo4j_load import load_contract
+from contract_graphrag.graph_model.schema import ContractGraph
 from contract_graphrag.tools import graph_tools
 from contract_graphrag.tools.graph_tools import filter_contracts, get_contract_details, get_graph_context
 from contract_graphrag.tools.inputs import ToolInputError

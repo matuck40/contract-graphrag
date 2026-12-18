@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from contract_graphrag.extraction.schema import ContractGraph
+from contract_graphrag.graph_model.schema import ContractGraph
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 

@@ -14,8 +14,8 @@ Counts are compared as "after minus before" for the same reason.
 import pytest
 from conftest import VITAMIN, prefixed, read_graph  # shared with the tool tests
 
-from contract_graphrag.extraction.schema import ContractGraph, Relationship
 from contract_graphrag.graph.neo4j_load import graph_counts, load_amends, load_contract
+from contract_graphrag.graph_model.schema import ContractGraph, Relationship
 
 pytestmark = pytest.mark.integration  # every test in this file is "integration"
 

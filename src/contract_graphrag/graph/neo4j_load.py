@@ -20,7 +20,7 @@ from typing import LiteralString, cast, get_args
 
 from neo4j import Driver, ManagedTransaction
 
-from contract_graphrag.extraction.schema import ALLOWED_TRIPLES, ContractGraph, Relationship, RelationshipType
+from contract_graphrag.graph_model.schema import ALLOWED_TRIPLES, ContractGraph, Relationship, RelationshipType
 
 # The unique key of each node label (spec 4.2).
 NODE_KEYS = {"Contract": "doc_id", "Party": "name", "Clause": "clause_id", "Jurisdiction": "name"}

@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from contract_graphrag.extraction.schema import ContractGraph
 from contract_graphrag.graph.load import LoadError, amends_relationships, load_plan, prepare, resolve_doc_ids
+from contract_graphrag.graph_model.schema import ContractGraph
 from contract_graphrag.openarch.constants import ROOT_ID
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "vitamin_shoppe_expected.json"

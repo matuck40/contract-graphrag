@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 from contract_graphrag.extraction.compare import compare_graphs
-from contract_graphrag.extraction.schema import ContractGraph, clause_id
+from contract_graphrag.graph_model.schema import ContractGraph, clause_id
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "vitamin_shoppe_expected.json"
 

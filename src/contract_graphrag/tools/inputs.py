@@ -14,8 +14,8 @@ import re
 import uuid
 from datetime import date
 
-from contract_graphrag.extraction.schema import CLAUSE_CATEGORIES
 from contract_graphrag.graph.normalize import jurisdiction_name, party_key
+from contract_graphrag.graph_model.schema import CLAUSE_CATEGORIES
 
 SIDES = ("BINDS", "BENEFITS")
 MAX_LIMIT = 50

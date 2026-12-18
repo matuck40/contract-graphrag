@@ -13,7 +13,7 @@ from contract_graphrag.evaluation.golden import (
     single_questions,
     write_jsonl,
 )
-from contract_graphrag.extraction.schema import CLAUSE_CATEGORIES
+from contract_graphrag.graph_model.schema import CLAUSE_CATEGORIES
 
 VITAMIN = "VITAMINSHOPPECOMINC_09_13_1999-EX-10.26-SPONSORSHIP AGREEMENT.PDF"
 NETGROCER = "NETGROCERINC_07_31_1998-EX-10.15-SPONSORSHIP AGREEMENT.PDF"

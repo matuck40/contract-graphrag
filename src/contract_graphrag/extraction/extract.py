@@ -25,7 +25,7 @@ from pydantic import ValidationError
 from contract_graphrag.config import get_settings
 from contract_graphrag.extraction.build import BuildReport, build_contract_graph, preamble
 from contract_graphrag.extraction.llm import ExtractionError, extract_chunk, extract_header
-from contract_graphrag.extraction.schema import ContractGraph
+from contract_graphrag.graph_model.schema import ContractGraph
 
 CHUNKS_DIR = Path("data/interim/chunks")  # written by phase 1
 FACTS_DIR = Path("data/interim/facts")  # one graph per contract, not versioned

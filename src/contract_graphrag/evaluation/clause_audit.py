@@ -28,7 +28,7 @@ from contract_graphrag.evaluation.cuad_truth import truth_for
 from contract_graphrag.evaluation.extraction_eval import cuad_rows
 from contract_graphrag.extraction.extract import CHUNKS_DIR, FACTS_DIR, load_chunks
 from contract_graphrag.extraction.prompt import CATEGORY_DEFINITIONS
-from contract_graphrag.extraction.schema import ContractGraph
+from contract_graphrag.graph_model.schema import ContractGraph
 
 AUDIT_DIR = Path("data/interim/audit")
 # The six categories with the most extras in the first evaluation (Task 6).

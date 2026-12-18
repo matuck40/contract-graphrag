@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from contract_graphrag.config import get_settings
 from contract_graphrag.extraction.compare import compare_graphs
 from contract_graphrag.extraction.extract import CHUNKS_DIR, MeteredClient, extract_contract
-from contract_graphrag.extraction.schema import ContractGraph
+from contract_graphrag.graph_model.schema import ContractGraph
 
 pytestmark = pytest.mark.integration
 

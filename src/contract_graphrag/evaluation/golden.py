@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Literal
 
 from contract_graphrag.evaluation.cuad_truth import truth_for
-from contract_graphrag.extraction.schema import CLAUSE_CATEGORIES
+from contract_graphrag.graph_model.schema import CLAUSE_CATEGORIES
 from contract_graphrag.ingestion.subset import _matches
 
 CSV_PATH = Path("data/raw/CUAD_v1/master_clauses.csv")
