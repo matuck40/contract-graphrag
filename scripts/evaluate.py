@@ -30,7 +30,7 @@ from neo4j import GraphDatabase
 
 from contract_graphrag.chat.agent.agent import ask, build_agent
 from contract_graphrag.chat.agent.prompt import BASELINE_PROMPT, SYSTEM_PROMPT
-from contract_graphrag.chat.agent.tools import build_baseline_tools, build_tools
+from contract_graphrag.chat.agent.tools import ToolClients, build_baseline_tools, build_tools
 from contract_graphrag.chat.config import get_chat_settings
 from contract_graphrag.clients import embeddings_client
 from contract_graphrag.config import get_settings
@@ -92,16 +92,16 @@ def run(system: str, limit: int | None) -> None:
     with GraphDatabase.driver(
         neo4j.neo4j_uri, auth=(neo4j.neo4j_user, neo4j.neo4j_password.get_secret_value())
     ) as driver:
-        deps = {
-            "driver": driver,
-            "oa": OpenArchClient.from_settings(get_openarch_settings()),
-            "settings": settings,
-            "openai_client": embeddings_client(settings, limits.agent_timeout_s),
-        }
+        clients = ToolClients(
+            driver=driver,
+            oa=OpenArchClient.from_settings(get_openarch_settings()),
+            openai_client=embeddings_client(settings, limits.agent_timeout_s),
+            settings=settings,
+        )
         if system == "rag":
-            agent = build_agent(build_baseline_tools(deps), settings, limits=limits, system_prompt=BASELINE_PROMPT)
+            agent = build_agent(build_baseline_tools(clients), settings, limits=limits, system_prompt=BASELINE_PROMPT)
         else:
-            agent = build_agent(build_tools(deps), settings, limits=limits, system_prompt=SYSTEM_PROMPT)
+            agent = build_agent(build_tools(clients), settings, limits=limits, system_prompt=SYSTEM_PROMPT)
 
         def target(inputs: dict) -> dict:
             # A new thread per question: no question sees another's tool results.

@@ -8,11 +8,11 @@ import json
 import pytest
 from pydantic import BaseModel
 
-from contract_graphrag.chat.agent.tools import as_json, build_tools
+from contract_graphrag.chat.agent.tools import ToolClients, as_json, build_tools
 from contract_graphrag.chat.tools import TOOLS, graph_tools
 from contract_graphrag.chat.tools.inputs import ToolInputError
 
-DEPS = {"driver": object(), "oa": object(), "openai_client": object(), "settings": object()}
+DEPS = ToolClients(driver=object(), oa=object(), openai_client=object(), settings=object())
 
 
 def schema(tool) -> dict:
@@ -81,4 +81,4 @@ def test_the_bound_client_reaches_the_function(monkeypatch):
     monkeypatch.setattr(graph_tools, "get_contract_details", details)
     tools = {t.name: t for t in build_tools(DEPS)}
     tools["get_contract_details"].invoke({"doc_id": "d1"})
-    assert seen["driver"] is DEPS["driver"]
+    assert seen["driver"] is DEPS.driver

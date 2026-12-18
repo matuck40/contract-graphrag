@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from neo4j.exceptions import ServiceUnavailable
 
 from contract_graphrag import clients
-from contract_graphrag.clients import embeddings_client, tool_deps
+from contract_graphrag.clients import embeddings_client, tool_clients
 from contract_graphrag.config import Settings
 from contract_graphrag.main import create_app
 from contract_graphrag.neo4j_db.client import TimedDriver
@@ -34,10 +34,10 @@ def test_the_tools_get_the_driver_with_the_query_time_limit():
     # not the plain one; a stuck graph query then ends as GraphQueryTimeout.
     settings = Settings(_env_file=None, openai_api_key="k")
     plain_driver = object()
-    deps = tool_deps(plain_driver, oa="oa", settings=settings, query_timeout_s=3)
-    assert isinstance(deps["driver"], TimedDriver)
-    assert deps["driver"].timeout_s == 3
-    assert deps["oa"] == "oa" and deps["settings"] is settings and "openai_client" in deps
+    clients = tool_clients(plain_driver, oa="oa", settings=settings, query_timeout_s=3)
+    assert isinstance(clients.driver, TimedDriver)
+    assert clients.driver.timeout_s == 3
+    assert clients.oa == "oa" and clients.settings is settings and clients.openai_client.max_retries == 0
 
 
 # The lifespan runs only when the client is used in a `with` block, as uvicorn

@@ -9,12 +9,28 @@ pins what the LLM reads, so a difference fails a test.
 
 import inspect
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from langchain_core.tools import BaseTool, tool
+from openai import OpenAI
 from pydantic import BaseModel
 
 from contract_graphrag.chat.tools import graph_tools, text_tools
+from contract_graphrag.chat.tools.graph_tools import GraphDriver
 from contract_graphrag.chat.tools.inputs import ToolInputError
+from contract_graphrag.config import Settings
+from contract_graphrag.openarch.client import OpenArchClient
+
+
+@dataclass
+class ToolClients:
+    """What the tools call: the graph for three of them, OpenArch and the
+    OpenAI embeddings for search_chunks."""
+
+    driver: GraphDriver
+    oa: OpenArchClient
+    openai_client: OpenAI
+    settings: Settings
 
 
 def description(function: Callable) -> str:
@@ -32,25 +48,23 @@ def as_json(call: Callable[[], BaseModel]) -> str:
         return f"Error: {error}"
 
 
-def _search_tool(deps: dict, text: str) -> BaseTool:
+def _search_tool(clients: ToolClients, text: str) -> BaseTool:
     """search_chunks with the OpenArch and OpenAI clients bound; `text` is its description."""
 
     @tool(description=text)
     def search_chunks(query: str, k: int = 5, doc_id: str | None = None) -> str:
         return as_json(
             lambda: text_tools.search_chunks(
-                query, k, doc_id, oa=deps["oa"], openai_client=deps["openai_client"], settings=deps["settings"]
+                query, k, doc_id, oa=clients.oa, openai_client=clients.openai_client, settings=clients.settings
             )
         )
 
     return search_chunks
 
 
-def build_tools(deps: dict) -> list[BaseTool]:
-    """The four tools of the spec, in its order, with their clients bound.
-    `deps` maps a client's name (`driver`, `oa`, `openai_client`, `settings`)
-    to the object."""
-    driver = deps["driver"]
+def build_tools(clients: ToolClients) -> list[BaseTool]:
+    """The four tools of the spec, in its order, with their clients bound."""
+    driver = clients.driver
 
     @tool(description=description(graph_tools.get_graph_context))
     def get_graph_context(chunk_ids: list[str], hops: int = 2) -> str:
@@ -76,7 +90,7 @@ def build_tools(deps: dict) -> list[BaseTool]:
     def get_contract_details(doc_id: str) -> str:
         return as_json(lambda: graph_tools.get_contract_details(doc_id, driver=driver))
 
-    search_chunks = _search_tool(deps, description(text_tools.search_chunks))
+    search_chunks = _search_tool(clients, description(text_tools.search_chunks))
     return [search_chunks, get_graph_context, filter_contracts, get_contract_details]
 
 
@@ -95,6 +109,6 @@ Returns the passages best first, each with text, chunk_id (cite it), doc_id
 and a rank score: higher is better, about 0.01 to 0.03, not a similarity."""
 
 
-def build_baseline_tools(deps: dict) -> list[BaseTool]:
+def build_baseline_tools(clients: ToolClients) -> list[BaseTool]:
     """The plain RAG baseline's only tool: search_chunks (spec 8.3)."""
-    return [_search_tool(deps, BASELINE_SEARCH_DESCRIPTION)]
+    return [_search_tool(clients, BASELINE_SEARCH_DESCRIPTION)]

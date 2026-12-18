@@ -23,6 +23,11 @@ from contract_graphrag.chat.tools.inputs import (
     match_jurisdiction,
     match_party,
 )
+from contract_graphrag.neo4j_db.client import TimedDriver
+
+# What the graph tools query: the Neo4j driver, or the API's wrapper that adds
+# a time limit to each query (it has the same execute_query).
+GraphDriver = Driver | TimedDriver
 
 # --- get_contract_details ---------------------------------------------------
 
@@ -104,7 +109,7 @@ RETURN c {.*} AS contract,
 """
 
 
-def get_contract_details(doc_id: str, *, driver: Driver) -> ContractDetails:
+def get_contract_details(doc_id: str, *, driver: GraphDriver) -> ContractDetails:
     """Everything the graph holds about one contract: dates, term, parties and their
     roles, governing law, amendments, and every extracted clause with its quote,
     chunk_id and the parties it binds or benefits.
@@ -186,7 +191,7 @@ RETURN c.doc_id AS doc_id, c.title AS title ORDER BY c.title, c.doc_id
 """
 
 
-def _empty_hint(driver: Driver, party: str) -> str:
+def _empty_hint(driver: GraphDriver, party: str) -> str:
     """What to do when a filter on a known party matched nothing."""
     found = driver.execute_query(_PARTY_CONTRACTS, party=party).records
     listed = "; ".join(f"{r['title']} (doc_id {r['doc_id']})" for r in found[:10])
@@ -242,13 +247,13 @@ RETURN size(matched) AS count,
 """
 
 
-def _known_parties(driver: Driver) -> dict[str, list[str]]:
+def _known_parties(driver: GraphDriver) -> dict[str, list[str]]:
     """Every Party name with its aliases, for match_party."""
     records = driver.execute_query("MATCH (p:Party) RETURN p.name AS name, coalesce(p.aliases, []) AS aliases").records
     return {r["name"]: r["aliases"] for r in records}
 
 
-def _known_jurisdictions(driver: Driver) -> list[str]:
+def _known_jurisdictions(driver: GraphDriver) -> list[str]:
     return [r["name"] for r in driver.execute_query("MATCH (j:Jurisdiction) RETURN j.name AS name").records]
 
 
@@ -261,7 +266,7 @@ def filter_contracts(
     expires_after: str | None = None,
     limit: int = 20,
     *,
-    driver: Driver,
+    driver: GraphDriver,
 ) -> FilterResult:
     """Count and list contracts by party, clause type, governing law or expiration date.
 
@@ -386,7 +391,7 @@ def _rank(row) -> tuple[int, str]:
     return _TYPE_ORDER.index(row["type"]), _statement(row)
 
 
-def get_graph_context(chunk_ids: list[str], hops: int = 2, *, driver: Driver) -> GraphContext:
+def get_graph_context(chunk_ids: list[str], hops: int = 2, *, driver: GraphDriver) -> GraphContext:
     """Graph facts around passages found by search_chunks: their contract, who each
     clause binds or benefits, the governing law, other contracts of the same parties.
 
