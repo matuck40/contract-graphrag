@@ -23,7 +23,7 @@ from contract_graphrag.extraction.facts import (
     PartyFact,
     TermFact,
 )
-from contract_graphrag.extraction.verify import quote_in_chunk
+from contract_graphrag.graph_model.quotes import quote_in_chunk
 from contract_graphrag.graph_model.schema import ContractGraph, clause_id
 
 KEY = "vitaminshoppe-test"

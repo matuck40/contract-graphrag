@@ -1,7 +1,7 @@
 """Clause texts sent with filter_contracts: long ones are cut, but what is
 left must still be a word-for-word copy of the passage."""
 
-from contract_graphrag.extraction.verify import quote_in_chunk
+from contract_graphrag.graph_model.quotes import quote_in_chunk
 from contract_graphrag.tools.graph_tools import QUOTE_CHARS, short_quote
 
 LONG = (

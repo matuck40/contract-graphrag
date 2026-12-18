@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from contract_graphrag.extraction.verify import quote_in_chunk
+from contract_graphrag.graph_model.quotes import quote_in_chunk
 from contract_graphrag.graph_model.schema import ContractGraph
 
 ROOT = Path(__file__).parents[2]

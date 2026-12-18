@@ -12,7 +12,7 @@ import json
 from pydantic import BaseModel
 
 from contract_graphrag.agent.agent import Source, ToolResult
-from contract_graphrag.extraction.verify import quote_in_chunk
+from contract_graphrag.graph_model.quotes import quote_in_chunk
 
 
 class CheckedSource(BaseModel):

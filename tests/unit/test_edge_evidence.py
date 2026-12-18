@@ -7,9 +7,9 @@ filter_contracts can quote it and the agent's source passes the check.
 
 from pathlib import Path
 
-from contract_graphrag.extraction.verify import quote_in_chunk
 from contract_graphrag.graph.evidence import LAW_WORDS, MAX_CHARS, edge_texts, naming_sentence
 from contract_graphrag.graph.neo4j_load import REL_QUERIES, graph_to_rows
+from contract_graphrag.graph_model.quotes import quote_in_chunk
 from contract_graphrag.graph_model.schema import ContractGraph
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "vitamin_shoppe_expected.json"

@@ -30,7 +30,7 @@ import re
 from dataclasses import dataclass, field
 
 from contract_graphrag.extraction.facts import ChunkFacts, ClauseFact, ContractHeader, PartyFact, TermFact
-from contract_graphrag.extraction.verify import quote_in_chunk
+from contract_graphrag.graph_model.quotes import quote_in_chunk
 from contract_graphrag.graph_model.schema import (
     ClauseNode,
     ContractGraph,
