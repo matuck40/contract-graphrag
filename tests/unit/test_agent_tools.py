@@ -8,8 +8,8 @@ import json
 import pytest
 from pydantic import BaseModel
 
-from contract_graphrag.chat.agent.tools import build_tools
-from contract_graphrag.chat.tools import TOOLS
+from contract_graphrag.chat.agent.tools import as_json, build_tools
+from contract_graphrag.chat.tools import TOOLS, graph_tools
 from contract_graphrag.chat.tools.inputs import ToolInputError
 
 DEPS = {"driver": object(), "oa": object(), "openai_client": object(), "settings": object()}
@@ -46,34 +46,39 @@ def test_the_description_is_the_docstring():
         assert tool.description == inspect.cleandoc(function.__doc__)
 
 
-# A stand-in with the same shape as the phase 4 tools: the LLM's arguments,
-# then the clients after `*`.
 class Answer(BaseModel):
     party: str
     count: int
 
 
-def count_contracts(party: str, limit: int = 20, *, driver) -> Answer:
-    """Count the contracts of a party."""
-    if party == "Exite":
-        raise ToolInputError("Unknown party 'Exite'. Closest names: Excite, Inc.")
-    if party == "boom":
-        raise RuntimeError("Neo4j is down")
-    assert driver is DEPS["driver"]  # the bound client reaches the function
-    return Answer(party=party, count=3)
-
-
 def test_the_answer_is_the_json_of_the_model():
-    [tool] = build_tools(DEPS, functions=[count_contracts])
-    assert json.loads(tool.invoke({"party": "Excite, Inc."})) == {"party": "Excite, Inc.", "count": 3}
+    assert json.loads(as_json(lambda: Answer(party="Excite, Inc.", count=3))) == {"party": "Excite, Inc.", "count": 3}
 
 
 def test_an_input_error_is_text_the_llm_can_read():
-    [tool] = build_tools(DEPS, functions=[count_contracts])
-    assert tool.invoke({"party": "Exite"}) == "Error: Unknown party 'Exite'. Closest names: Excite, Inc."
+    def call() -> Answer:
+        raise ToolInputError("Unknown party 'Exite'. Closest names: Excite, Inc.")
+
+    assert as_json(call) == "Error: Unknown party 'Exite'. Closest names: Excite, Inc."
 
 
 def test_any_other_error_is_not_hidden():
-    [tool] = build_tools(DEPS, functions=[count_contracts])
+    def call() -> Answer:
+        raise RuntimeError("Neo4j is down")
+
     with pytest.raises(RuntimeError, match="Neo4j is down"):
-        tool.invoke({"party": "boom"})
+        as_json(call)
+
+
+def test_the_bound_client_reaches_the_function(monkeypatch):
+    # The closure calls the phase 4 function by its module, at call time.
+    seen = {}
+
+    def details(doc_id, *, driver):
+        seen["driver"] = driver
+        return Answer(party=doc_id, count=1)
+
+    monkeypatch.setattr(graph_tools, "get_contract_details", details)
+    tools = {t.name: t for t in build_tools(DEPS)}
+    tools["get_contract_details"].invoke({"doc_id": "d1"})
+    assert seen["driver"] is DEPS["driver"]

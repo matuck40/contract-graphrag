@@ -5,13 +5,14 @@ import json
 
 from fake_llm import ScriptedLLM, call, final
 from langchain_core.messages import SystemMessage
+from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel
 
 from contract_graphrag.chat.agent.agent import ask, build_agent
 from contract_graphrag.chat.agent.prompt import SYSTEM_PROMPT
 from contract_graphrag.chat.agent.sources import check_sources
-from contract_graphrag.chat.agent.tools import build_tools
+from contract_graphrag.chat.agent.tools import as_json, build_tools
 from contract_graphrag.config import Settings
 
 SETTINGS = Settings(_env_file=None, openai_api_key="k")
@@ -22,16 +23,15 @@ class Count(BaseModel):
     chunk_ids: list[str]
 
 
-def filter_contracts(party: str, *, driver) -> Count:
+@tool
+def filter_contracts(party: str) -> str:
     """Count the contracts of a party."""
-    return Count(count=3, chunk_ids=["c1"])
+    return as_json(lambda: Count(count=3, chunk_ids=["c1"]))
 
 
-def make(script, checkpointer=None, functions=None):
+def make(script, checkpointer=None, tools=None):
     llm = ScriptedLLM(script=script)
-    deps = {"driver": None, "oa": None, "openai_client": None, "settings": SETTINGS}
-    tools = build_tools(deps, functions=functions or [filter_contracts])
-    return llm, build_agent(tools, SETTINGS, model=llm, checkpointer=checkpointer)
+    return llm, build_agent(tools or [filter_contracts], SETTINGS, model=llm, checkpointer=checkpointer)
 
 
 def test_one_tool_round_then_the_answer():
@@ -83,9 +83,10 @@ class Passage(BaseModel):
     text: str
 
 
-def read_clause(doc_id: str, *, driver) -> Passage:
+@tool
+def read_clause(doc_id: str) -> str:
     """Read a clause."""
-    return Passage(doc_id=doc_id, chunk_id="c1", text="Neither party may assign this Agreement.")
+    return as_json(lambda: Passage(doc_id=doc_id, chunk_id="c1", text="Neither party may assign this Agreement."))
 
 
 def test_a_follow_up_may_cite_a_tool_result_of_an_earlier_question():
@@ -99,7 +100,7 @@ def test_a_follow_up_may_cite_a_tool_result_of_an_earlier_question():
             final("Yes, without consent.", ("c1", "Neither party may assign")),
         ],
         checkpointer=InMemorySaver(),
-        functions=[read_clause],
+        tools=[read_clause],
     )
     ask(agent, "What does the assignment clause say?", thread_id="t1")
     second = ask(agent, "Is that a restriction?", thread_id="t1")

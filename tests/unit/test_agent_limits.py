@@ -4,11 +4,12 @@ import time
 
 import pytest
 from fake_llm import ScriptedLLM, call, final
+from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel
 
 from contract_graphrag.chat.agent.agent import AgentLimitError, ask, build_agent, chat_model
-from contract_graphrag.chat.agent.tools import build_tools
+from contract_graphrag.chat.agent.tools import as_json
 from contract_graphrag.chat.config import ChatSettings
 from contract_graphrag.config import Settings
 
@@ -23,14 +24,15 @@ class Count(BaseModel):
     count: int
 
 
-def slow_count(party: str, *, driver) -> Count:
+@tool
+def slow_count(party: str) -> str:
     """Count contracts, slowly."""
     time.sleep(0.2)
-    return Count(count=3)
+    return as_json(lambda: Count(count=3))
 
 
 def tools():
-    return build_tools({"driver": None}, functions=[slow_count])
+    return [slow_count]
 
 
 def loop_forever(n=50):
