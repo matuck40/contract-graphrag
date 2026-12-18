@@ -4,7 +4,7 @@ CUAD names an amendment after the agreement it changes, plus a suffix
 (_AMENDMENT, _SECONDAMENDMENT). The links come from those names, with no LLM.
 """
 
-from contract_graphrag.graph.amends import amendment_links
+from contract_graphrag.ingestion.graph.amends import amendment_links
 
 BASE = "FEDERATEDGOVERNMENTINCOMESECURITIESINC_04_28_2020-EX-99.SERV AGREE-SERVICES AGREEMENT"
 FIRST = BASE + "_AMENDMENT"

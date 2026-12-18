@@ -22,13 +22,13 @@ from collections.abc import Callable
 
 from neo4j import GraphDatabase
 
-from contract_graphrag.graph.neo4j_load import graph_counts
+from contract_graphrag.ingestion.graph.neo4j_load import graph_counts
 from contract_graphrag.neo4j_db.config import get_neo4j_settings
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.config import get_openarch_settings
 
 INGEST = "contract_graphrag.ingestion.ingest"
-LOAD = "contract_graphrag.graph.load"
+LOAD = "contract_graphrag.ingestion.graph.load"
 EXPECTED_CONTRACTS = 30  # the subset chosen in phase 1 (ingestion/subset.py)
 WAIT_TIMEOUT_S = 300
 WAIT_INTERVAL_S = 5

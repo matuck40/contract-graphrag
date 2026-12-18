@@ -9,8 +9,8 @@ as parameters, never inside the query text.
 from pathlib import Path
 from typing import get_args
 
-from contract_graphrag.graph.neo4j_load import CONSTRAINTS, NODE_QUERIES, REL_QUERIES, graph_to_rows
 from contract_graphrag.graph_model.schema import ContractGraph, RelationshipType
+from contract_graphrag.ingestion.graph.neo4j_load import CONSTRAINTS, NODE_QUERIES, REL_QUERIES, graph_to_rows
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "vitamin_shoppe_expected.json"
 
