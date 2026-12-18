@@ -20,9 +20,9 @@ from pathlib import Path
 from openai import OpenAI
 
 from contract_graphrag.config import Settings, get_settings
+from contract_graphrag.embeddings import embed_texts_cached
 from contract_graphrag.ingestion.chunking import Chunk, split_into_chunks
 from contract_graphrag.ingestion.clean import clean_markdown
-from contract_graphrag.ingestion.embeddings import embed_texts_cached
 from contract_graphrag.ingestion.parquet import write_embeddings_parquet
 from contract_graphrag.ingestion.parse import parse_pdf
 from contract_graphrag.ingestion.subset import select_subset

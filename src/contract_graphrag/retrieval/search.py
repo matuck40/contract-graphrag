@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from openai import OpenAI
 
 from contract_graphrag.config import Settings
-from contract_graphrag.ingestion.embeddings import embed_texts
+from contract_graphrag.embeddings import embed_texts
 from contract_graphrag.openarch.client import OpenArchClient
 
 OVERSAMPLE = 4  # candidates asked per chunk returned

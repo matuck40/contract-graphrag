@@ -13,7 +13,7 @@ from openai import OpenAI
 from pydantic import ValidationError
 
 from contract_graphrag.config import get_settings
-from contract_graphrag.ingestion.embeddings import embed_texts, embed_texts_cached
+from contract_graphrag.embeddings import embed_texts, embed_texts_cached
 
 MODEL = "text-embedding-3-small"
 
@@ -146,7 +146,7 @@ def test_a_failed_write_keeps_the_old_cache(tmp_path, monkeypatch):
     def crash(*args):
         raise KeyboardInterrupt  # stands in for Ctrl-C during the write
 
-    monkeypatch.setattr("contract_graphrag.ingestion.embeddings.os.replace", crash)
+    monkeypatch.setattr("contract_graphrag.embeddings.os.replace", crash)
     with pytest.raises(KeyboardInterrupt):
         embed_texts_cached(["text 5"], client=fake_client(), model=MODEL, dimensions=1024, cache_path=cache)
     assert cache.read_text() == before
