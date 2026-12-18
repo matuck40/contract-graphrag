@@ -7,6 +7,7 @@ need no network, no API key and cost nothing.
 
 import math
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 from openai import OpenAI
@@ -44,7 +45,7 @@ def test_batches_and_keeps_order():
     texts = [f"text {i}" for i in range(250)]
     client = fake_client()
 
-    vectors = embed_texts(texts, client=client, model=MODEL, dimensions=1024, batch_size=100)
+    vectors = embed_texts(texts, client=cast(OpenAI, client), model=MODEL, dimensions=1024, batch_size=100)
 
     # 250 texts in batches of 100: three calls of 100, 100 and 50 texts.
     assert [len(c["input"]) for c in client.embeddings.calls] == [100, 100, 50]
@@ -56,7 +57,7 @@ def test_batches_and_keeps_order():
 def test_passes_model_and_dimensions():
     client = fake_client()
 
-    embed_texts([f"text {i}" for i in range(5)], client=client, model=MODEL, dimensions=1024)
+    embed_texts([f"text {i}" for i in range(5)], client=cast(OpenAI, client), model=MODEL, dimensions=1024)
 
     # Every call asks for the same model and for 1024-long vectors.
     for call in client.embeddings.calls:
@@ -70,7 +71,7 @@ def test_wrong_size_raises():
     client = fake_client(size=1536)
 
     with pytest.raises(ValueError, match="1536"):
-        embed_texts(["text 0"], client=client, model=MODEL, dimensions=1024)
+        embed_texts(["text 0"], client=cast(OpenAI, client), model=MODEL, dimensions=1024)
 
 
 def test_unchanged_chunks_are_not_re_embedded(tmp_path):
@@ -80,24 +81,24 @@ def test_unchanged_chunks_are_not_re_embedded(tmp_path):
     texts = [f"text {i}" for i in range(3)]
 
     first = fake_client()
-    vectors = embed_texts_cached(texts, client=first, model=MODEL, dimensions=1024, cache_path=cache)
+    vectors = embed_texts_cached(texts, client=cast(OpenAI, first), model=MODEL, dimensions=1024, cache_path=cache)
     assert [len(c["input"]) for c in first.embeddings.calls] == [3]
 
     second = fake_client()
-    again = embed_texts_cached(texts, client=second, model=MODEL, dimensions=1024, cache_path=cache)
+    again = embed_texts_cached(texts, client=cast(OpenAI, second), model=MODEL, dimensions=1024, cache_path=cache)
     assert second.embeddings.calls == []  # everything came from the cache
     assert again == vectors
 
     # One text changed: only that one is sent, and the order is kept.
     third = fake_client()
     changed = ["text 0", "text 7", "text 2"]
-    result = embed_texts_cached(changed, client=third, model=MODEL, dimensions=1024, cache_path=cache)
+    result = embed_texts_cached(changed, client=cast(OpenAI, third), model=MODEL, dimensions=1024, cache_path=cache)
     assert [c["input"] for c in third.embeddings.calls] == [["text 7"]]
     assert [v[0] for v in result] == [0.0, 7.0, 2.0]
 
     # Another model never reuses these vectors.
     fourth = fake_client()
-    embed_texts_cached(texts, client=fourth, model="another-model", dimensions=1024, cache_path=cache)
+    embed_texts_cached(texts, client=cast(OpenAI, fourth), model="another-model", dimensions=1024, cache_path=cache)
     assert [len(c["input"]) for c in fourth.embeddings.calls] == [3]
 
 
@@ -107,7 +108,7 @@ def test_repeated_texts_are_embedded_once(tmp_path):
     client = fake_client()
     vectors = embed_texts_cached(
         ["text 1", "text 2", "text 1"],
-        client=client,
+        client=cast(OpenAI, client),
         model=MODEL,
         dimensions=1024,
         cache_path=tmp_path / "cache.json",
@@ -131,7 +132,9 @@ def test_a_short_answer_fails_before_the_cache_is_written(tmp_path):
     cache = tmp_path / "cache.json"
     client = SimpleNamespace(embeddings=ShortEmbeddings(1024))
     with pytest.raises(ValueError, match="shorter"):
-        embed_texts_cached(["text 1", "text 2"], client=client, model=MODEL, dimensions=1024, cache_path=cache)
+        embed_texts_cached(
+            ["text 1", "text 2"], client=cast(OpenAI, client), model=MODEL, dimensions=1024, cache_path=cache
+        )
     assert not cache.exists()
 
 
@@ -140,7 +143,7 @@ def test_a_failed_write_keeps_the_old_cache(tmp_path, monkeypatch):
     # one. If the program stops while writing (Ctrl-C, crash), the old cache
     # must still be readable, or every later run would fail.
     cache = tmp_path / "cache.json"
-    embed_texts_cached(["text 0"], client=fake_client(), model=MODEL, dimensions=1024, cache_path=cache)
+    embed_texts_cached(["text 0"], client=cast(OpenAI, fake_client()), model=MODEL, dimensions=1024, cache_path=cache)
     before = cache.read_text()
 
     def crash(*args):
@@ -148,7 +151,9 @@ def test_a_failed_write_keeps_the_old_cache(tmp_path, monkeypatch):
 
     monkeypatch.setattr("contract_graphrag.embeddings.os.replace", crash)
     with pytest.raises(KeyboardInterrupt):
-        embed_texts_cached(["text 5"], client=fake_client(), model=MODEL, dimensions=1024, cache_path=cache)
+        embed_texts_cached(
+            ["text 5"], client=cast(OpenAI, fake_client()), model=MODEL, dimensions=1024, cache_path=cache
+        )
     assert cache.read_text() == before
 
 
@@ -175,7 +180,7 @@ def test_real_api_vectors_follow_meaning():
 
     vectors = embed_texts(
         [question, termination, payment],
-        client=client,
+        client=cast(OpenAI, client),
         model=settings.embedding_model,
         dimensions=settings.embedding_dimensions,
     )
