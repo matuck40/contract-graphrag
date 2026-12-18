@@ -3,6 +3,7 @@ LLM runs in tests/integration/test_agent.py."""
 
 import json
 
+from fake_clients import unused_clients
 from fake_llm import ScriptedLLM, call, final
 from langchain_core.messages import SystemMessage
 from langchain_core.tools import tool
@@ -12,7 +13,7 @@ from pydantic import BaseModel
 from contract_graphrag.chat.agent.agent import ask, build_agent
 from contract_graphrag.chat.agent.prompt import SYSTEM_PROMPT
 from contract_graphrag.chat.agent.sources import check_sources
-from contract_graphrag.chat.agent.tools import ToolClients, as_json, build_tools
+from contract_graphrag.chat.agent.tools import as_json, build_tools
 from contract_graphrag.config import Settings
 
 SETTINGS = Settings(_env_file=None, openai_api_key="k")
@@ -48,7 +49,7 @@ def test_one_tool_round_then_the_answer():
 
 
 def test_the_llm_sees_our_prompt_and_only_our_tools():
-    clients = ToolClients(driver=None, oa=None, openai_client=None, settings=SETTINGS)
+    clients = unused_clients(SETTINGS)
     llm = ScriptedLLM(script=[final("Not found in the contracts.")])
     agent = build_agent(build_tools(clients), SETTINGS, model=llm)
     ask(agent, "What is the capital of France?", thread_id="t1")

@@ -6,13 +6,14 @@ import inspect
 import json
 
 import pytest
+from fake_clients import unused_clients
 from pydantic import BaseModel
 
-from contract_graphrag.chat.agent.tools import ToolClients, as_json, build_tools
+from contract_graphrag.chat.agent.tools import as_json, build_tools
 from contract_graphrag.chat.tools import TOOLS, graph_tools
 from contract_graphrag.chat.tools.inputs import ToolInputError
 
-DEPS = ToolClients(driver=object(), oa=object(), openai_client=object(), settings=object())
+DEPS = unused_clients()
 
 
 def schema(tool) -> dict:

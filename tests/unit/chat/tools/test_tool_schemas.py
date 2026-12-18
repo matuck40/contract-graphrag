@@ -5,12 +5,13 @@ LLM reads must show up here as a diff, on purpose."""
 
 import json
 
+from fake_clients import unused_clients
 from paths import FIXTURES
 
-from contract_graphrag.chat.agent.tools import ToolClients, build_baseline_tools, build_tools
+from contract_graphrag.chat.agent.tools import build_baseline_tools, build_tools
 
 SNAPSHOT = FIXTURES / "tool_schemas.json"
-DEPS = ToolClients(driver=object(), oa=object(), openai_client=object(), settings=object())
+DEPS = unused_clients()
 
 
 def view(tools) -> list[dict]:

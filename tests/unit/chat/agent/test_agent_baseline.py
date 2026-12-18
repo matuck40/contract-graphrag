@@ -4,17 +4,18 @@ Only the tools differ from GraphRAG: same model, same answer shape, same
 source check, same rules for citing. Its prompt and its tool description name
 no other tool, so it is never told about tools it does not have."""
 
+from fake_clients import unused_clients
 from fake_llm import ScriptedLLM, final
 from langchain_core.messages import SystemMessage
 
 from contract_graphrag.chat.agent.agent import ask, build_agent
 from contract_graphrag.chat.agent.prompt import BASELINE_PROMPT, SYSTEM_PROMPT
-from contract_graphrag.chat.agent.tools import ToolClients, build_baseline_tools, build_tools
+from contract_graphrag.chat.agent.tools import build_baseline_tools, build_tools
 from contract_graphrag.chat.tools import TOOLS
 from contract_graphrag.config import Settings
 
 SETTINGS = Settings(_env_file=None, openai_api_key="k")
-DEPS = ToolClients(driver=None, oa=None, openai_client=None, settings=SETTINGS)
+DEPS = unused_clients(SETTINGS)
 OTHER_TOOLS = [f.__name__ for f in TOOLS if f.__name__ != "search_chunks"]
 
 

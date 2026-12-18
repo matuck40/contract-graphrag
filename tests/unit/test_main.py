@@ -3,9 +3,11 @@ the wiring of the tools."""
 
 from contextlib import contextmanager
 from types import SimpleNamespace
+from typing import cast
 
 from api_fakes import client
 from fastapi.testclient import TestClient
+from neo4j import Driver
 from neo4j.exceptions import ServiceUnavailable
 
 from contract_graphrag import clients
@@ -13,6 +15,7 @@ from contract_graphrag.clients import embeddings_client, tool_clients
 from contract_graphrag.config import Settings
 from contract_graphrag.main import create_app
 from contract_graphrag.neo4j_db.client import TimedDriver
+from contract_graphrag.openarch.client import OpenArchClient
 
 
 def test_any_other_error_is_500_with_no_detail():
@@ -33,8 +36,9 @@ def test_the_tools_get_the_driver_with_the_query_time_limit():
     # Review finding 2 (phase 7): the API must hand the tools the timed driver,
     # not the plain one; a stuck graph query then ends as GraphQueryTimeout.
     settings = Settings(_env_file=None, openai_api_key="k")
-    plain_driver = object()
-    clients = tool_clients(plain_driver, oa="oa", settings=settings, query_timeout_s=3)
+    plain_driver = cast(Driver, object())  # stand-ins: never called here
+    oa = cast(OpenArchClient, "oa")
+    clients = tool_clients(plain_driver, oa=oa, settings=settings, query_timeout_s=3)
     assert isinstance(clients.driver, TimedDriver)
     assert clients.driver.timeout_s == 3
     assert clients.oa == "oa" and clients.settings is settings and clients.openai_client.max_retries == 0
