@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from contract_graphrag.pipeline import EXPECTED_CONTRACTS, INGEST, LOAD, PipelineError, pipeline, wait_for
+from contract_graphrag.ingestion.pipeline import EXPECTED_CONTRACTS, INGEST, LOAD, PipelineError, pipeline, wait_for
 
 
 class FakeClock:
