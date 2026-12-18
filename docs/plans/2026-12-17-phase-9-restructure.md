@@ -98,10 +98,10 @@ No OpenAI call in the offline tests. **US$ 0.** Optional at the end, only if app
 
 ### Task 5: `graph_model/` and `embeddings.py`: the code both sides share
 
-- [ ] `extraction/schema.py` → `graph_model/schema.py`; `graph/normalize.py` → `graph_model/normalize.py`; the quote check of `extraction/verify.py` → `graph_model/quotes.py`.
-- [ ] `ingestion/embeddings.py` → `embeddings.py`.
-- [ ] Test: no module outside `ingestion/` and `evaluation/` imports `contract_graphrag.ingestion` (read with `ast`, no import needed).
-- [ ] **Review:** the four API → ingestion imports, gone; the boundary test, red before this task, green after.
+- [x] `extraction/schema.py` → `graph_model/schema.py` (5987413); `graph/normalize.py` → `graph_model/normalize.py` (1b6f94b); `extraction/verify.py` → `graph_model/quotes.py` (cbfe3bf): the whole file is the quote check, so it moved whole. Each a rename only.
+- [x] `ingestion/embeddings.py` → `embeddings.py` (72c4f91, rename only; one `monkeypatch.setattr` names the module as a string and changed with it).
+- [x] Test (`tests/unit/test_api_boundary.py`, b2d4640): a fresh interpreter imports `contract_graphrag.main` and lists the `ingestion`, `extraction` and `graph` modules it loaded; the list must be empty. **Changed from the plan:** not an `ast` read of every module outside `ingestion/` and `evaluation/`. Until Task 7, `extraction/`, `graph/` and `pipeline.py` sit outside `ingestion/` and import each other, so that test would stay red past this task. Importing `main` checks exactly what the API loads, imports of imports included.
+- [x] **Review:** the four API → ingestion imports, gone; the boundary test, red before (four ingestion modules loaded), green after (2026-12-17). Found on the way: the first version matched names with `startswith("...graph")`, which also caught `graph_model`; it now matches a package or `package.`. A temporary forbidden import turned it red. `pyarrow` still loads with the API, through the Neo4j driver's optional dependencies, not our code. 387 tests pass.
 
 ### Task 6: `chat/agent/` and `chat/tools/` with `@tool`
 
