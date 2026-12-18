@@ -114,9 +114,11 @@ No OpenAI call in the offline tests. **US$ 0.** Optional at the end, only if app
 
 ### Task 7: `ingestion/` holds everything that runs before the API
 
-- [ ] `pipeline.py` → `ingestion/pipeline.py`; `extraction/` → `ingestion/extraction/`; `graph/` → `ingestion/graph/`.
-- [ ] `k8s/ingest-job.yaml`, `scripts/`, README commands updated.
-- [ ] **Review:** the final tree against the target above.
+- [x] `pipeline.py` → `ingestion/pipeline.py` (ca6e841); `extraction/` → `ingestion/extraction/` (ff51ed3); `graph/` → `ingestion/graph/` (3f6001b). Rename only: imports, their order, the Ruff per-file path of `prompt.py`, and the pipeline's `LOAD` module string, which `python -m` runs in a subprocess.
+- [x] Added: `test_every_step_names_a_module_that_exists` (3c95652). The pipeline tests fake the subprocess, so a stale `INGEST`/`LOAD` string stayed green; `find_spec` now checks both names.
+- [x] `k8s/ingest-job.yaml`, README commands, `docs/evaluation/clause-check.md` and the `Run:` lines in the module docstrings updated (773e34e). `scripts/` named none of the moved modules. Left for Task 9: the README "Repository layout" tree (stale since Task 2) and the figures `docs/delivery-pipeline.svg` and `docs/extraction-pipeline.svg`, which are generated from JSON.
+- [x] The boundary test watches one package, `contract_graphrag.ingestion` (df57082); a deliberate import of `ingestion.graph.neo4j_load` from `chat/tools/search.py` turned it red.
+- [x] **Review:** the tree matches the target above, apart from the Task 3 changes recorded there (`clients.py`, the shared `dependencies.py`, `health/dependencies.py`). 391 tests pass (`make check`).
 
 ### Task 8: Tests mirror the packages; `tests/` joins the type check
 
