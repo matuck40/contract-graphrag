@@ -5,12 +5,10 @@ node in Neo4j, or cross-contract questions count it twice. Only case,
 punctuation and a trailing legal suffix are ignored, never a real word.
 """
 
-from pathlib import Path
+from paths import VITAMIN_FIXTURE as FIXTURE
 
 from contract_graphrag.graph_model.normalize import jurisdiction_name, normalize_graphs, party_key
 from contract_graphrag.graph_model.schema import ContractGraph
-
-FIXTURE = Path(__file__).parents[1] / "fixtures" / "vitamin_shoppe_expected.json"
 
 
 def _graph(key: str, party: str, alias: str, law: str) -> ContractGraph:

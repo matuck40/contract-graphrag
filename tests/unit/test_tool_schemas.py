@@ -4,11 +4,12 @@ pinned in tests/fixtures/tool_schemas.json. It was written from the phase 5
 LLM reads must show up here as a diff, on purpose."""
 
 import json
-from pathlib import Path
+
+from paths import FIXTURES
 
 from contract_graphrag.chat.agent.tools import ToolClients, build_baseline_tools, build_tools
 
-SNAPSHOT = Path(__file__).parents[1] / "fixtures" / "tool_schemas.json"
+SNAPSHOT = FIXTURES / "tool_schemas.json"
 DEPS = ToolClients(driver=object(), oa=object(), openai_client=object(), settings=object())
 
 

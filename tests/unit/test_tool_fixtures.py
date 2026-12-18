@@ -1,11 +1,10 @@
 """The hand-written second contract of the tool tests must be a valid graph."""
 
 import json
-from pathlib import Path
+
+from paths import FIXTURES
 
 from contract_graphrag.graph_model.schema import ContractGraph
-
-FIXTURES = Path(__file__).parents[1] / "fixtures"
 
 
 def test_second_contract_fixture_is_valid():

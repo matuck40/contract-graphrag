@@ -1,14 +1,10 @@
 """Tests for turning a contract PDF into Markdown."""
 
-from pathlib import Path
-
 import pytest
+from paths import CUAD_DIR
 
 from contract_graphrag.ingestion.parse import parse_pdf
 from contract_graphrag.ingestion.subset import select_subset
-
-# Same dataset location as in test_subset.py (repository root / data / raw).
-CUAD_DIR = Path(__file__).resolve().parents[2] / "data" / "raw" / "CUAD_v1"
 
 needs_cuad = pytest.mark.skipif(not CUAD_DIR.exists(), reason="CUAD dataset not downloaded")
 

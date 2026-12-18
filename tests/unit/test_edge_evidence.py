@@ -5,14 +5,13 @@ also keeps the sentence of its chunk that names the law or the party, so
 filter_contracts can quote it and the agent's source passes the check.
 """
 
-from pathlib import Path
+from paths import VITAMIN_FIXTURE as FIXTURE
 
 from contract_graphrag.graph_model.quotes import quote_in_chunk
 from contract_graphrag.graph_model.schema import ContractGraph
 from contract_graphrag.ingestion.graph.evidence import LAW_WORDS, MAX_CHARS, edge_texts, naming_sentence
 from contract_graphrag.ingestion.graph.neo4j_load import REL_QUERIES, graph_to_rows
 
-FIXTURE = Path(__file__).parents[1] / "fixtures" / "vitamin_shoppe_expected.json"
 VITAMIN = "VITAMINSHOPPECOMINC_09_13_1999-EX-10.26-SPONSORSHIP AGREEMENT"
 
 LAW_CHUNK = """16. Notices. All notices shall be in writing.

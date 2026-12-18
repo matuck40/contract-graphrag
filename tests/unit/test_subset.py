@@ -1,14 +1,9 @@
 """Tests for the selection of the CUAD contract subset."""
 
-from pathlib import Path
-
 import pytest
+from paths import CUAD_DIR
 
 from contract_graphrag.ingestion.subset import select_subset
-
-# The CUAD dataset lives in data/raw/CUAD_v1 at the repository root
-# (parents[2] goes up from tests/unit/ to the root).
-CUAD_DIR = Path(__file__).resolve().parents[2] / "data" / "raw" / "CUAD_v1"
 
 # The dataset is not in Git; skip these tests instead of failing on machines
 # (such as CI) where it was not downloaded.

@@ -5,12 +5,10 @@ evaluation turns a row and a graph into the same shape, a set of facts per
 field, so they can be compared as sets.
 """
 
-from pathlib import Path
+from paths import VITAMIN_FIXTURE as FIXTURE
 
 from contract_graphrag.evaluation.cuad_truth import facts_for, truth_for
 from contract_graphrag.graph_model.schema import ContractGraph
-
-FIXTURE = Path(__file__).parents[1] / "fixtures" / "vitamin_shoppe_expected.json"
 
 # The real Vitamin Shoppe row, only the columns the evaluation reads; every
 # clause category not listed here is "No".

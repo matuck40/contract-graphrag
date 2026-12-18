@@ -6,15 +6,13 @@ edges are built with OpenArch ids on both ends. A fake OpenArch client stands
 in for the real one, so these tests need no server.
 """
 
-from pathlib import Path
-
 import pytest
+from paths import VITAMIN_FIXTURE as FIXTURE
 
 from contract_graphrag.graph_model.schema import ContractGraph
 from contract_graphrag.ingestion.graph.load import LoadError, amends_relationships, load_plan, prepare, resolve_doc_ids
 from contract_graphrag.openarch.constants import ROOT_ID
 
-FIXTURE = Path(__file__).parents[1] / "fixtures" / "vitamin_shoppe_expected.json"
 VITAMIN = "VITAMINSHOPPECOMINC_09_13_1999-EX-10.26-SPONSORSHIP AGREEMENT"
 BASE = "FEDERATEDGOVERNMENTINCOMESECURITIESINC_04_28_2020-EX-99.SERV AGREE-SERVICES AGREEMENT"
 FIRST = BASE + "_AMENDMENT"
