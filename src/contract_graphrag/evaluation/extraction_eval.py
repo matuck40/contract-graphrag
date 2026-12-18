@@ -26,10 +26,10 @@ from pathlib import Path
 
 from contract_graphrag.config import get_settings
 from contract_graphrag.evaluation.cuad_truth import FIELDS, facts_for, truth_for
-from contract_graphrag.extraction.clause_check import CHECKED_DIR, stale_checks
-from contract_graphrag.extraction.extract import FACTS_DIR, REPORTS_DIR
 from contract_graphrag.graph_model.normalize import normalize_graphs, party_key
 from contract_graphrag.graph_model.schema import ContractGraph
+from contract_graphrag.ingestion.extraction.clause_check import CHECKED_DIR, stale_checks
+from contract_graphrag.ingestion.extraction.extract import FACTS_DIR, REPORTS_DIR
 from contract_graphrag.ingestion.ingest import CUAD_DIR
 
 CSV_PATH = CUAD_DIR / "master_clauses.csv"

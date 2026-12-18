@@ -19,8 +19,6 @@ import sys
 
 from neo4j import GraphDatabase
 
-from contract_graphrag.extraction.clause_check import CHECKED_DIR, stale_checks
-from contract_graphrag.extraction.extract import CHUNKS_DIR, load_chunks
 from contract_graphrag.graph.amends import amendment_links
 from contract_graphrag.graph.evidence import edge_texts
 from contract_graphrag.graph.neo4j_load import (
@@ -32,6 +30,8 @@ from contract_graphrag.graph.neo4j_load import (
 )
 from contract_graphrag.graph_model.normalize import normalize_graphs
 from contract_graphrag.graph_model.schema import ContractGraph, Relationship
+from contract_graphrag.ingestion.extraction.clause_check import CHECKED_DIR, stale_checks
+from contract_graphrag.ingestion.extraction.extract import CHUNKS_DIR, load_chunks
 from contract_graphrag.ingestion.ingest import CONTRACTS_FOLDER, CUAD_DIR
 from contract_graphrag.ingestion.subset import select_subset
 from contract_graphrag.neo4j_db.config import get_neo4j_settings

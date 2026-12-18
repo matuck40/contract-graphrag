@@ -7,8 +7,8 @@ apart and crossed with the verdicts afterwards.
 """
 
 from contract_graphrag.evaluation.clause_audit import audit_items, blind, tally
-from contract_graphrag.extraction.prompt import CATEGORY_DEFINITIONS
 from contract_graphrag.graph_model.schema import ContractGraph, clause_id
+from contract_graphrag.ingestion.extraction.prompt import CATEGORY_DEFINITIONS
 
 
 def _graph(key: str, categories: list[str]) -> ContractGraph:

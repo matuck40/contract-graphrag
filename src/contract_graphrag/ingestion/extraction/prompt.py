@@ -12,7 +12,7 @@ different name as a different fact. The party list from pass 1 is given to
 pass 2 so that "Client" in chunk 20 is known to be Vitamin Shoppe.
 """
 
-from contract_graphrag.extraction.facts import PartyFact
+from contract_graphrag.ingestion.extraction.facts import PartyFact
 
 _QUOTE_RULES = """\
 Quotes:

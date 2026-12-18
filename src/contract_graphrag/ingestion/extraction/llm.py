@@ -13,15 +13,15 @@ Focus 5). A refusal (no parsed object) counts as a failure too.
 import openai
 from pydantic import BaseModel, ValidationError
 
-from contract_graphrag.extraction.facts import ChunkFacts, ClauseVerdict, ContractHeader, PartyFact
-from contract_graphrag.extraction.prompt import (
+from contract_graphrag.graph_model.schema import ClauseNode
+from contract_graphrag.ingestion.extraction.facts import ChunkFacts, ClauseVerdict, ContractHeader, PartyFact
+from contract_graphrag.ingestion.extraction.prompt import (
     CHECK_INSTRUCTIONS,
     CHUNK_INSTRUCTIONS,
     HEADER_INSTRUCTIONS,
     check_input,
     chunk_input,
 )
-from contract_graphrag.graph_model.schema import ClauseNode
 
 
 class ExtractionError(RuntimeError):

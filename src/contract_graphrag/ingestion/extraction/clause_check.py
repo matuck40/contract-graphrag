@@ -30,10 +30,10 @@ from pathlib import Path
 from openai import OpenAI
 
 from contract_graphrag.config import get_settings
-from contract_graphrag.extraction.extract import CHUNKS_DIR, FACTS_DIR, MeteredClient, load_chunks
-from contract_graphrag.extraction.llm import ExtractionError, check_clause
-from contract_graphrag.extraction.prompt import CHECK_INSTRUCTIONS
 from contract_graphrag.graph_model.schema import ContractGraph
+from contract_graphrag.ingestion.extraction.extract import CHUNKS_DIR, FACTS_DIR, MeteredClient, load_chunks
+from contract_graphrag.ingestion.extraction.llm import ExtractionError, check_clause
+from contract_graphrag.ingestion.extraction.prompt import CHECK_INSTRUCTIONS
 
 CHECKED_DIR = Path("data/interim/facts_checked")  # read by the load and the evaluation
 CHECKS_DIR = Path("data/interim/clause_checks")  # one list of verdicts per contract

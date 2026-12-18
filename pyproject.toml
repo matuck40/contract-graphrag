@@ -59,7 +59,7 @@ ignore = ["SIM905"]
 "src/contract_graphrag/evaluation/**" = ["S311"]
 # An LLM prompt and the golden data: long lines are text, and wrapping the prompt
 # would change what the model is sent.
-"src/contract_graphrag/extraction/prompt.py" = ["E501"]
+"src/contract_graphrag/ingestion/extraction/prompt.py" = ["E501"]
 "src/contract_graphrag/evaluation/golden.py" = ["E501"]
 
 [tool.ty.src]

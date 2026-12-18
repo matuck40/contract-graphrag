@@ -12,17 +12,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from contract_graphrag.extraction import extract
-from contract_graphrag.extraction.extract import MeteredClient, extract_contract, extract_to_file
-from contract_graphrag.extraction.facts import (
+from contract_graphrag.graph_model.schema import ContractGraph
+from contract_graphrag.ingestion.extraction import extract
+from contract_graphrag.ingestion.extraction.extract import MeteredClient, extract_contract, extract_to_file
+from contract_graphrag.ingestion.extraction.facts import (
     ChunkFacts,
     ClauseFact,
     ContractHeader,
     JurisdictionFact,
     PartyFact,
 )
-from contract_graphrag.extraction.llm import ExtractionError
-from contract_graphrag.graph_model.schema import ContractGraph
+from contract_graphrag.ingestion.extraction.llm import ExtractionError
 
 KEY = "vitaminshoppe-test"
 CHUNKS = [

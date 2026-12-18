@@ -13,9 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from contract_graphrag.extraction.build import build_contract_graph, preamble
-from contract_graphrag.extraction.compare import compare_graphs
-from contract_graphrag.extraction.facts import (
+from contract_graphrag.graph_model.quotes import quote_in_chunk
+from contract_graphrag.graph_model.schema import ContractGraph, clause_id
+from contract_graphrag.ingestion.extraction.build import build_contract_graph, preamble
+from contract_graphrag.ingestion.extraction.compare import compare_graphs
+from contract_graphrag.ingestion.extraction.facts import (
     ChunkFacts,
     ClauseFact,
     ContractHeader,
@@ -23,8 +25,6 @@ from contract_graphrag.extraction.facts import (
     PartyFact,
     TermFact,
 )
-from contract_graphrag.graph_model.quotes import quote_in_chunk
-from contract_graphrag.graph_model.schema import ContractGraph, clause_id
 
 KEY = "vitaminshoppe-test"
 EXCITE = "Excite, Inc."

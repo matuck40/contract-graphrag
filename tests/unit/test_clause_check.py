@@ -15,17 +15,17 @@ import httpx
 import openai
 import pytest
 
-from contract_graphrag.extraction.clause_check import (
+from contract_graphrag.graph_model.schema import ContractGraph, clause_id
+from contract_graphrag.ingestion.extraction.clause_check import (
     CHECK_PROMPT_ID,
     check_contract,
     check_file,
     drop_clauses,
     stale_checks,
 )
-from contract_graphrag.extraction.facts import ClauseVerdict
-from contract_graphrag.extraction.llm import ExtractionError, check_clause
-from contract_graphrag.extraction.prompt import CATEGORY_DEFINITIONS, CHECK_INSTRUCTIONS
-from contract_graphrag.graph_model.schema import ContractGraph, clause_id
+from contract_graphrag.ingestion.extraction.facts import ClauseVerdict
+from contract_graphrag.ingestion.extraction.llm import ExtractionError, check_clause
+from contract_graphrag.ingestion.extraction.prompt import CATEGORY_DEFINITIONS, CHECK_INSTRUCTIONS
 
 KEY = "TEST_CONTRACT"
 TPB = clause_id(KEY, "Third Party Beneficiary")

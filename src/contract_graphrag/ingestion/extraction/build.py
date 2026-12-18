@@ -29,7 +29,6 @@ clause text and the BINDS/BENEFITS edges are the union of all of them.
 import re
 from dataclasses import dataclass, field
 
-from contract_graphrag.extraction.facts import ChunkFacts, ClauseFact, ContractHeader, PartyFact, TermFact
 from contract_graphrag.graph_model.quotes import quote_in_chunk
 from contract_graphrag.graph_model.schema import (
     ClauseNode,
@@ -41,6 +40,7 @@ from contract_graphrag.graph_model.schema import (
     RelationshipType,
     clause_id,
 )
+from contract_graphrag.ingestion.extraction.facts import ChunkFacts, ClauseFact, ContractHeader, PartyFact, TermFact
 
 # Phrases that name both parties of a mutual clause. "the parties" is left
 # out: in "the parties' customers" it names no one (review finding 2).

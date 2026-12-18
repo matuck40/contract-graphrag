@@ -9,8 +9,8 @@ added (judged by hand, decision D3).
 import json
 from pathlib import Path
 
-from contract_graphrag.extraction.compare import compare_graphs
 from contract_graphrag.graph_model.schema import ContractGraph, clause_id
+from contract_graphrag.ingestion.extraction.compare import compare_graphs
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "vitamin_shoppe_expected.json"
 
