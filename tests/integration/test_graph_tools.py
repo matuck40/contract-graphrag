@@ -6,11 +6,11 @@ import uuid
 import pytest
 from conftest import prefixed
 
+from contract_graphrag.chat.tools import graph_tools
+from contract_graphrag.chat.tools.graph_tools import filter_contracts, get_contract_details, get_graph_context
+from contract_graphrag.chat.tools.inputs import ToolInputError
 from contract_graphrag.graph.neo4j_load import load_contract
 from contract_graphrag.graph_model.schema import ContractGraph
-from contract_graphrag.tools import graph_tools
-from contract_graphrag.tools.graph_tools import filter_contracts, get_contract_details, get_graph_context
-from contract_graphrag.tools.inputs import ToolInputError
 
 pytestmark = pytest.mark.integration
 

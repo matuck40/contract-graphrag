@@ -11,7 +11,7 @@ from operator import itemgetter
 from neo4j import Driver
 from pydantic import BaseModel
 
-from contract_graphrag.tools.inputs import (
+from contract_graphrag.chat.tools.inputs import (
     ToolInputError,
     check_chunk_ids,
     check_clause_category,

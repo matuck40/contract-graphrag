@@ -1,7 +1,7 @@
 """The shape check of the full-graph run (tools/check.py): it decides whether
 phase 4 is done, so it must catch an answer that breaks spec 5."""
 
-from contract_graphrag.tools.check import shape_problems
+from contract_graphrag.chat.tools.check import shape_problems
 
 GOOD_SEARCH = {"chunks": [{"text": "t", "chunk_id": "c1", "doc_id": "d1", "score": 0.03}]}
 

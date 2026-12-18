@@ -420,7 +420,7 @@ tools on the full graph (one embedding call per search, a fraction of a
 cent) and writes [docs/evaluation/phase-4-tools.md](docs/evaluation/phase-4-tools.md):
 
 ```bash
-uv run python -m contract_graphrag.tools.check
+uv run python -m contract_graphrag.chat.tools.check
 ```
 
 **11. Ask the agent.** Starts the API on port 8000 (Swagger at

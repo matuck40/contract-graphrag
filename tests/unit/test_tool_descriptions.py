@@ -5,7 +5,7 @@ import inspect
 
 import pytest
 
-from contract_graphrag.tools import TOOLS
+from contract_graphrag.chat.tools import TOOLS
 
 MAX_WORDS = 160  # every description is sent on every LLM call
 

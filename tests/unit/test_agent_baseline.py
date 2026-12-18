@@ -10,8 +10,8 @@ from langchain_core.messages import SystemMessage
 from contract_graphrag.chat.agent.agent import ask, build_agent
 from contract_graphrag.chat.agent.prompt import BASELINE_PROMPT, SYSTEM_PROMPT
 from contract_graphrag.chat.agent.tools import build_baseline_tools, build_tools
+from contract_graphrag.chat.tools import TOOLS
 from contract_graphrag.config import Settings
-from contract_graphrag.tools import TOOLS
 
 SETTINGS = Settings(_env_file=None, openai_api_key="k")
 DEPS = {"driver": None, "oa": None, "openai_client": None, "settings": SETTINGS}

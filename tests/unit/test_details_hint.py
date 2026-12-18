@@ -2,7 +2,7 @@
 field is not an answer: phase 6 run 1, where the agent answered "not stated"
 for three dates the contract text has."""
 
-from contract_graphrag.tools.graph_tools import missing_fields_hint
+from contract_graphrag.chat.tools.graph_tools import missing_fields_hint
 
 
 def test_no_hint_when_every_field_is_there():

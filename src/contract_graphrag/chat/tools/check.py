@@ -20,11 +20,11 @@ from pathlib import Path
 from neo4j import GraphDatabase
 from openai import OpenAI
 
+from contract_graphrag.chat.tools import filter_contracts, get_contract_details, get_graph_context, search_chunks
 from contract_graphrag.config import get_settings
 from contract_graphrag.neo4j_db.config import get_neo4j_settings
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.config import get_openarch_settings
-from contract_graphrag.tools import filter_contracts, get_contract_details, get_graph_context, search_chunks
 
 REPORT = Path("docs/evaluation/phase-4-tools.md")
 

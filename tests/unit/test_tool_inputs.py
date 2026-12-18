@@ -6,7 +6,7 @@ from datetime import date
 
 import pytest
 
-from contract_graphrag.tools.inputs import (
+from contract_graphrag.chat.tools.inputs import (
     ToolInputError,
     check_chunk_ids,
     check_clause_category,

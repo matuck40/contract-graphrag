@@ -8,10 +8,10 @@ contract's doc_id is read from Neo4j, where phase 3 stored the OpenArch id.
 import pytest
 from openai import OpenAI
 
+from contract_graphrag.chat.tools.text_tools import search_chunks
 from contract_graphrag.config import get_settings
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.config import get_openarch_settings
-from contract_graphrag.tools.text_tools import search_chunks
 
 pytestmark = pytest.mark.integration
 

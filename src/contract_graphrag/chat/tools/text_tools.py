@@ -8,10 +8,10 @@ the same way.
 from openai import OpenAI
 from pydantic import BaseModel
 
+from contract_graphrag.chat.tools.inputs import check_doc_id, check_k
 from contract_graphrag.config import Settings
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.retrieval import search
-from contract_graphrag.tools.inputs import check_doc_id, check_k
 
 
 class ChunkResult(BaseModel):

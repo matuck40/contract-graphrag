@@ -2,7 +2,7 @@
 conversation), so it stays short and keeps the rules the answer depends on."""
 
 from contract_graphrag.chat.agent.prompt import SYSTEM_PROMPT
-from contract_graphrag.tools import TOOLS
+from contract_graphrag.chat.tools import TOOLS
 
 
 def test_it_is_short():
