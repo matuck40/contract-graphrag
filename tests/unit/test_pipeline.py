@@ -1,6 +1,7 @@
 """The one-command load run by the Kubernetes Job (phase 7): wait for the
 services, ingest, load, then check that every contract is in the graph."""
 
+import importlib.util
 import subprocess
 
 import pytest
@@ -81,3 +82,10 @@ def test_a_failed_ingestion_stops_before_the_load():
 def test_it_fails_unless_every_contract_is_in_the_graph():
     with pytest.raises(PipelineError, match=r"29 contracts.*expected 30"):
         pipeline({}, lambda: 29, runner=Runner(), wait=no_wait)
+
+
+@pytest.mark.parametrize("module", [INGEST, LOAD])
+def test_every_step_names_a_module_that_exists(module):
+    # The steps run as `python -m module` in a subprocess, which the tests above
+    # fake; a module that was moved or renamed would only fail in the real Job.
+    assert importlib.util.find_spec(module) is not None
