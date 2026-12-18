@@ -1,6 +1,6 @@
 """The whole load in one command, for the Kubernetes ingestion Job (phase 7).
 
-Run: python -m contract_graphrag.pipeline
+Run: python -m contract_graphrag.ingestion.pipeline
 
 What: wait until OpenArch and Neo4j answer, run the ingestion (phase 1),
 run the graph load (phase 3), then check that every contract is in Neo4j.

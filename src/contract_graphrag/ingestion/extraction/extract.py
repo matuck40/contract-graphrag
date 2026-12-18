@@ -6,7 +6,7 @@ This module chains the phase-2 steps for one contract at a time:
 
 Run it from the repository root (needs OPENAI_API_KEY in .env and the
 chunks saved by `scripts/preview_chunks.py --all --save`):
-    uv run python -m contract_graphrag.extraction.extract --only VITAMIN
+    uv run python -m contract_graphrag.ingestion.extraction.extract --only VITAMIN
 
 Why a whole contract fails at once: if the LLM fails on one chunk, the graph
 would silently miss that chunk's facts, so nothing is written for that

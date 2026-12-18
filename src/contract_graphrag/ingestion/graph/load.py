@@ -1,6 +1,6 @@
 """Load the saved contract graphs into Neo4j (phase 3).
 
-Run: uv run python -m contract_graphrag.graph.load [--only TEXT] [--reset]
+Run: uv run python -m contract_graphrag.ingestion.graph.load [--only TEXT] [--reset]
 
 What: read every contract graph (data/interim/facts_checked: extracted in
 phase 2, clauses checked in Task 6b), give party and jurisdiction names one

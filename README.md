@@ -284,7 +284,7 @@ One script, `scripts/kind-up.sh`, does every step.
 ![Phase 7: from the repository to an answer on a local kind cluster](docs/delivery-pipeline.svg)
 
 - **One image, two commands.** The API pod runs `uvicorn`; the ingestion Job
-  runs `python -m contract_graphrag.pipeline` and stops. The image holds only
+  runs `python -m contract_graphrag.ingestion.pipeline` and stops. The image holds only
   the virtual environment, runs as a non-root user, and carries no `.env`,
   data or notes (`.dockerignore`).
 - **No secret in the repository.** The manifests name the Secret
@@ -373,7 +373,7 @@ Pass `doc_id=` to search a single contract.
 contract to `data/interim/facts/`:
 
 ```bash
-uv run python -m contract_graphrag.extraction.extract --only VITAMIN
+uv run python -m contract_graphrag.ingestion.extraction.extract --only VITAMIN
 ```
 
 It prints the counts per node label and relationship type, every dropped
@@ -388,7 +388,7 @@ question with yes. Clauses that do not fit are dropped. It reads
 `data/interim/clause_checks/`:
 
 ```bash
-uv run python -m contract_graphrag.extraction.clause_check
+uv run python -m contract_graphrag.ingestion.extraction.clause_check
 ```
 
 Why a second pass: [docs/evaluation/clause-check.md](docs/evaluation/clause-check.md).
@@ -404,7 +404,7 @@ uv run python -m contract_graphrag.evaluation.extraction_eval
 ingested in step 4 (each graph takes its contract's OpenArch id):
 
 ```bash
-uv run python -m contract_graphrag.graph.load          # add --reset to start from an empty graph
+uv run python -m contract_graphrag.ingestion.graph.load          # add --reset to start from an empty graph
 ```
 
 Steps 4 and 9 in one command, the one the Kubernetes Job runs: it waits for
@@ -412,7 +412,7 @@ the services, ingests, loads, and fails unless 30 contracts are in OpenArch
 and Neo4j:
 
 ```bash
-uv run python -m contract_graphrag.pipeline
+uv run python -m contract_graphrag.ingestion.pipeline
 ```
 
 **10. Try the tools.** Runs the questions of the spec through the four
@@ -591,7 +591,7 @@ The contracts come from the Contract Understanding Atticus Dataset,
 licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 CUAD itself is not redistributed here (download it as shown in "Running
 it"); two pieces of it are: the 33 clause category definitions in
-`src/contract_graphrag/extraction/prompt.py` and the contract quotes in
+`src/contract_graphrag/ingestion/extraction/prompt.py` and the contract quotes in
 `tests/fixtures/`. They stay under CC BY 4.0. The contracts are public SEC
 filings.
 

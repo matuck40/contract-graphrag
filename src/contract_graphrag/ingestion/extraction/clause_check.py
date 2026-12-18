@@ -1,7 +1,7 @@
 """Check every extracted clause with one small question (phase 3, Task 6b).
 
 Run (after the extraction, before the load and the evaluation):
-    uv run python -m contract_graphrag.extraction.clause_check [--only TEXT]
+    uv run python -m contract_graphrag.ingestion.extraction.clause_check [--only TEXT]
 
 What: for each clause in a contract graph, the LLM is asked whether the
 passage it came from answers its CUAD category's question with yes. A clause
