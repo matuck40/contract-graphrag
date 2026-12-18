@@ -6,11 +6,11 @@ import json
 import httpx
 import pytest
 
+from contract_graphrag.chat.tools import search
 from contract_graphrag.chat.tools.inputs import ToolInputError
 from contract_graphrag.chat.tools.text_tools import search_chunks
 from contract_graphrag.config import Settings
 from contract_graphrag.openarch.client import OpenArchClient
-from contract_graphrag.retrieval import search
 
 HIT = {
     "sysembed_id": "0eab1602-0b39-5b5a-9f06-56c04e314ffd",

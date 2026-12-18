@@ -1,6 +1,6 @@
 """The text tool of the agent (spec 5, tool 1): hybrid search on OpenArch.
 
-A thin layer over retrieval/search.py: it checks the LLM's arguments and
+A thin layer over search.py: it checks the LLM's arguments and
 returns a Pydantic model, like the graph tools, so all four tools answer in
 the same way.
 """
@@ -8,10 +8,10 @@ the same way.
 from openai import OpenAI
 from pydantic import BaseModel
 
+from contract_graphrag.chat.tools import search
 from contract_graphrag.chat.tools.inputs import check_doc_id, check_k
 from contract_graphrag.config import Settings
 from contract_graphrag.openarch.client import OpenArchClient
-from contract_graphrag.retrieval import search
 
 
 class ChunkResult(BaseModel):
