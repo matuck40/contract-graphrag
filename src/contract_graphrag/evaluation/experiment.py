@@ -15,8 +15,8 @@ from collections.abc import Callable
 
 from openai import APIStatusError, APITimeoutError
 
-from contract_graphrag.agent.agent import AgentAnswer, AgentLimitError
-from contract_graphrag.agent.sources import check_sources
+from contract_graphrag.chat.agent.agent import AgentAnswer, AgentLimitError
+from contract_graphrag.chat.agent.sources import check_sources
 from contract_graphrag.exceptions import SERVICE_ERRORS
 
 DATASET_NAME = "contract-graphrag-golden"

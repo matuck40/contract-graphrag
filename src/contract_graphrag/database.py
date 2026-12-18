@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 # with the conversation. LangGraph only rebuilds classes it was told about
 # (a checkpoint row could otherwise make Python build any object), and will
 # refuse unlisted ones in a future version.
-SAVED_TYPES = [("contract_graphrag.agent.agent", "FinalAnswer"), ("contract_graphrag.agent.agent", "Source")]
+SAVED_TYPES = [("contract_graphrag.chat.agent.agent", "FinalAnswer"), ("contract_graphrag.chat.agent.agent", "Source")]
 
 
 class PostgresSettings(BaseSettings):

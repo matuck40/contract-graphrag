@@ -1,7 +1,7 @@
 """The system prompt: sent first in every LLM call (never saved in the
 conversation), so it stays short and keeps the rules the answer depends on."""
 
-from contract_graphrag.agent.prompt import SYSTEM_PROMPT
+from contract_graphrag.chat.agent.prompt import SYSTEM_PROMPT
 from contract_graphrag.tools import TOOLS
 
 

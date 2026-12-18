@@ -7,8 +7,8 @@ from fake_llm import ScriptedLLM, call, final
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel
 
-from contract_graphrag.agent.agent import AgentLimitError, ask, build_agent, chat_model
-from contract_graphrag.agent.tools import build_tools
+from contract_graphrag.chat.agent.agent import AgentLimitError, ask, build_agent, chat_model
+from contract_graphrag.chat.agent.tools import build_tools
 from contract_graphrag.chat.config import ChatSettings
 from contract_graphrag.config import Settings
 

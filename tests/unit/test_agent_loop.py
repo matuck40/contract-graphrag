@@ -8,10 +8,10 @@ from langchain_core.messages import SystemMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel
 
-from contract_graphrag.agent.agent import ask, build_agent
-from contract_graphrag.agent.prompt import SYSTEM_PROMPT
-from contract_graphrag.agent.sources import check_sources
-from contract_graphrag.agent.tools import build_tools
+from contract_graphrag.chat.agent.agent import ask, build_agent
+from contract_graphrag.chat.agent.prompt import SYSTEM_PROMPT
+from contract_graphrag.chat.agent.sources import check_sources
+from contract_graphrag.chat.agent.tools import build_tools
 from contract_graphrag.config import Settings
 
 SETTINGS = Settings(_env_file=None, openai_api_key="k")

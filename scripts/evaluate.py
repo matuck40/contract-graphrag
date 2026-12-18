@@ -28,9 +28,9 @@ from typing import Any
 from langsmith import Client
 from neo4j import GraphDatabase
 
-from contract_graphrag.agent.agent import ask, build_agent
-from contract_graphrag.agent.prompt import BASELINE_PROMPT, SYSTEM_PROMPT
-from contract_graphrag.agent.tools import build_baseline_tools, build_tools
+from contract_graphrag.chat.agent.agent import ask, build_agent
+from contract_graphrag.chat.agent.prompt import BASELINE_PROMPT, SYSTEM_PROMPT
+from contract_graphrag.chat.agent.tools import build_baseline_tools, build_tools
 from contract_graphrag.chat.config import get_chat_settings
 from contract_graphrag.clients import embeddings_client
 from contract_graphrag.config import get_settings

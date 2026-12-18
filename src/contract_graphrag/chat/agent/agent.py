@@ -18,7 +18,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.errors import GraphRecursionError
 from pydantic import BaseModel, Field
 
-from contract_graphrag.agent.prompt import SYSTEM_PROMPT
+from contract_graphrag.chat.agent.prompt import SYSTEM_PROMPT
 from contract_graphrag.chat.config import DEFAULT_LIMITS, ChatSettings
 from contract_graphrag.config import Settings
 

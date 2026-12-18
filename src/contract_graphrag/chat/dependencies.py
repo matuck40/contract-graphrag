@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from contract_graphrag.agent.agent import AgentAnswer, ask
+from contract_graphrag.chat.agent.agent import AgentAnswer, ask
 from contract_graphrag.chat.service import Ask, BusyThreads
 from contract_graphrag.clients import Clients
 from contract_graphrag.dependencies import get_clients

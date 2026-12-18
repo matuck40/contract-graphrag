@@ -4,7 +4,7 @@ import json
 
 from fastapi.testclient import TestClient
 
-from contract_graphrag.agent.agent import AgentAnswer, Source, ToolResult
+from contract_graphrag.chat.agent.agent import AgentAnswer, Source, ToolResult
 from contract_graphrag.chat.dependencies import get_ask
 from contract_graphrag.health.dependencies import get_checks
 from contract_graphrag.main import create_app

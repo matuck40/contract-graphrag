@@ -7,9 +7,9 @@ no other tool, so it is never told about tools it does not have."""
 from fake_llm import ScriptedLLM, final
 from langchain_core.messages import SystemMessage
 
-from contract_graphrag.agent.agent import ask, build_agent
-from contract_graphrag.agent.prompt import BASELINE_PROMPT, SYSTEM_PROMPT
-from contract_graphrag.agent.tools import build_baseline_tools, build_tools
+from contract_graphrag.chat.agent.agent import ask, build_agent
+from contract_graphrag.chat.agent.prompt import BASELINE_PROMPT, SYSTEM_PROMPT
+from contract_graphrag.chat.agent.tools import build_baseline_tools, build_tools
 from contract_graphrag.config import Settings
 from contract_graphrag.tools import TOOLS
 

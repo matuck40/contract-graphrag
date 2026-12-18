@@ -11,8 +11,8 @@ from contextlib import contextmanager
 
 import openai
 
-from contract_graphrag.agent.agent import AgentAnswer, AgentLimitError
-from contract_graphrag.agent.sources import check_sources
+from contract_graphrag.chat.agent.agent import AgentAnswer, AgentLimitError
+from contract_graphrag.chat.agent.sources import check_sources
 from contract_graphrag.chat.exceptions import AgentStopped, ConversationBusy
 from contract_graphrag.chat.schemas import AskResponse
 from contract_graphrag.exceptions import SERVICE_ERRORS, ServiceDown

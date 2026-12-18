@@ -4,8 +4,8 @@ tool returned for that chunk_id. Built from the real runs of Task 4."""
 
 import json
 
-from contract_graphrag.agent.agent import Source, ToolResult
-from contract_graphrag.agent.sources import check_sources
+from contract_graphrag.chat.agent.agent import Source, ToolResult
+from contract_graphrag.chat.agent.sources import check_sources
 
 N2K = "f99b62c4-89cd-5d1f-84b7-a01b8dd1b1e7"
 VITAMIN = "60e0caa2-6f15-5582-9d8d-ce4573ca80ce"

@@ -8,8 +8,8 @@ shape, not the wording.
 import pytest
 from openai import OpenAI
 
-from contract_graphrag.agent.agent import ask, build_agent
-from contract_graphrag.agent.tools import build_tools
+from contract_graphrag.chat.agent.agent import ask, build_agent
+from contract_graphrag.chat.agent.tools import build_tools
 from contract_graphrag.config import get_settings
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.config import get_openarch_settings

@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, StringConstraints
 
-from contract_graphrag.agent.sources import CheckedSource
+from contract_graphrag.chat.agent.sources import CheckedSource
 
 
 class AskRequest(BaseModel):

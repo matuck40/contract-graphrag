@@ -8,7 +8,7 @@ import pytest
 from api_fakes import answer, client
 from neo4j.exceptions import ServiceUnavailable
 
-from contract_graphrag.agent.agent import AgentLimitError, Source
+from contract_graphrag.chat.agent.agent import AgentLimitError, Source
 from contract_graphrag.neo4j_db.exceptions import GraphQueryTimeout
 
 

@@ -9,7 +9,7 @@ import httpx
 import openai
 import pytest
 
-from contract_graphrag.agent.agent import AgentAnswer, AgentLimitError, Source, ToolResult
+from contract_graphrag.chat.agent.agent import AgentAnswer, AgentLimitError, Source, ToolResult
 from contract_graphrag.evaluation.experiment import (
     examples,
     experiment_prefix,

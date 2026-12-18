@@ -8,7 +8,7 @@ import json
 import pytest
 from pydantic import BaseModel
 
-from contract_graphrag.agent.tools import build_tools
+from contract_graphrag.chat.agent.tools import build_tools
 from contract_graphrag.tools import TOOLS
 from contract_graphrag.tools.inputs import ToolInputError
 
