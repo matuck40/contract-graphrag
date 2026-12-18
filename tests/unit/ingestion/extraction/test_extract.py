@@ -25,7 +25,7 @@ from contract_graphrag.ingestion.extraction.facts import (
 from contract_graphrag.ingestion.extraction.llm import ExtractionError
 
 KEY = "vitaminshoppe-test"
-CHUNKS = [
+CHUNKS: list[dict] = [
     {
         "id": "c0",
         "index": 0,

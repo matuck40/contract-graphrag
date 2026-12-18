@@ -10,6 +10,7 @@ import json
 import re
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -220,8 +221,12 @@ def test_perfect_facts_rebuild_the_ground_truth():
     contract = expected.contracts[0]
     text = {c["id"]: c["text"] for c in chunks}
     first = chunks[0]["text"]
-    roles = {r.source: r.role for r in expected.relationships if r.type == "PARTY_TO"}
+    roles = {r.source: r.role for r in expected.relationships if r.type == "PARTY_TO" and r.role is not None}
     alias = {p.name: p.aliases[0] for p in expected.parties}
+    # The fixture has both; the checks narrow str | None to str.
+    assert contract.title is not None and contract.term_text is not None
+    title = re.search(re.escape(contract.title), first, re.IGNORECASE)
+    assert title is not None
 
     header = ContractHeader(
         title=contract.title,
@@ -229,9 +234,9 @@ def test_perfect_facts_rebuild_the_ground_truth():
         agreement_date=contract.agreement_date,
         effective_date=contract.effective_date,
         parties=[PartyFact(name=p.name, role=roles[p.name], aliases=p.aliases, quote=p.name) for p in expected.parties],
-        quote=re.search(re.escape(contract.title), first, re.IGNORECASE).group(0),
+        quote=title.group(0),
     )
-    by_chunk = {c["id"]: {"clauses": [], "jurisdiction": None, "term": None} for c in chunks}
+    by_chunk: dict[str, dict[str, Any]] = {c["id"]: {"clauses": [], "jurisdiction": None, "term": None} for c in chunks}
     for node in expected.clauses:
         mentions = {
             t: [alias[r.target] for r in expected.relationships if r.source == node.clause_id and r.type == t]
@@ -241,7 +246,9 @@ def test_perfect_facts_rebuild_the_ground_truth():
             ClauseFact(category=node.category, quote=node.text, binds=mentions["BINDS"], benefits=mentions["BENEFITS"])
         )
     law = next(r for r in expected.relationships if r.type == "GOVERNED_BY")
-    sentence = re.search(rf"[^.]*\b{law.target}\b[^.]*", text[law.chunk_id]).group(0).strip()
+    found = re.search(rf"[^.]*\b{law.target}\b[^.]*", text[law.chunk_id])
+    assert found is not None
+    sentence = found.group(0).strip()
     by_chunk[law.chunk_id]["jurisdiction"] = JurisdictionFact(name=law.target, quote=sentence)
     term_chunk = next(c["id"] for c in chunks if quote_in_chunk(contract.term_text, c["text"]))
     by_chunk[term_chunk]["term"] = TermFact(

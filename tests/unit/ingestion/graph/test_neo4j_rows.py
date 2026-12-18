@@ -27,6 +27,7 @@ def test_rows_for_vitamin_fixture():
     # The role travels with PARTY_TO, as spec 4.5 #7 asks.
     assert {row["role"] for row in rows["PARTY_TO"]} == {"Excite", "Client"}
     # Dates become ISO text, which Cypher's date() reads.
+    assert graph.contracts[0].agreement_date is not None
     assert rows["Contract"][0]["agreement_date"] == graph.contracts[0].agreement_date.isoformat()
     # Every relationship row keeps its provenance.
     assert all(row["chunk_id"] for rel_type in get_args(RelationshipType) for row in rows[rel_type])

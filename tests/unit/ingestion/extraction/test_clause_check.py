@@ -52,7 +52,7 @@ def _graph() -> ContractGraph:
     )
 
 
-CHUNKS = [
+CHUNKS: list[dict] = [
     {"id": "c0", "index": 0, "section": None, "text": "This Agreement is between A Inc. and B Inc."},
     {"id": "c1", "index": 1, "section": None, "text": "16. GENERAL. " + PASSAGE_1},
     {"id": "c2", "index": 2, "section": None, "text": "9. TERM. " + PASSAGE_2},

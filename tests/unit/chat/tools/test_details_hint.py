@@ -19,6 +19,7 @@ def test_the_hint_names_the_missing_fields_and_sends_to_the_text():
     hint = missing_fields_hint(
         {"agreement_date": None, "effective_date": "2010-04-29", "expiration_date": None, "jurisdiction": "PRC"}
     )
+    assert hint is not None
     assert "agreement_date" in hint and "expiration_date" in hint
     assert "effective_date" not in hint and "jurisdiction" not in hint
     # Not extracted is not "not in the contract": read the text.

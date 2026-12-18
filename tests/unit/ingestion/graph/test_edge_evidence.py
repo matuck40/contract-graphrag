@@ -67,7 +67,9 @@ def test_governed_wins_over_organized_under_the_laws_and_short_law_names_are_tri
 
 def test_case_is_ignored_and_an_alias_is_tried_after_the_name():
     chunk = "SPONSORSHIP AGREEMENT between EXCITE, INC. and Vitamin Shoppe Industries Inc."
-    assert "EXCITE, INC." in naming_sentence(chunk, ["Excite, Inc.", "Excite"])
+    sentence = naming_sentence(chunk, ["Excite, Inc.", "Excite"])
+    assert sentence is not None
+    assert "EXCITE, INC." in sentence
     assert (
         naming_sentence("Excite will deliver the banners.", ["Excite, Inc.", "Excite"])
         == "Excite will deliver the banners."
@@ -86,6 +88,7 @@ def test_a_long_sentence_is_cut_around_the_name():
         + "."
     )
     text = naming_sentence(chunk, ["Delaware"])
+    assert text is not None
     assert len(text) <= MAX_CHARS and "Delaware" in text
     assert quote_in_chunk(text, chunk)
 
