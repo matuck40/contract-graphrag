@@ -14,7 +14,7 @@ be scored here; only the hand-written Vitamin Shoppe graph checks those.
 import re
 from datetime import date
 
-from contract_graphrag.graph.normalize import jurisdiction_name, party_key
+from contract_graphrag.graph_model.normalize import jurisdiction_name, party_key
 from contract_graphrag.graph_model.schema import CLAUSE_CATEGORIES, ContractGraph
 
 FIELDS = ("parties", "agreement_date", "effective_date", "expiration_date", "governing_law", "clauses")

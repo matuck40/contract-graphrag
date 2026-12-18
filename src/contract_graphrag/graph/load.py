@@ -30,7 +30,7 @@ from contract_graphrag.graph.neo4j_load import (
     load_contract,
     reset_graph,
 )
-from contract_graphrag.graph.normalize import normalize_graphs
+from contract_graphrag.graph_model.normalize import normalize_graphs
 from contract_graphrag.graph_model.schema import ContractGraph, Relationship
 from contract_graphrag.ingestion.ingest import CONTRACTS_FOLDER, CUAD_DIR
 from contract_graphrag.ingestion.subset import select_subset

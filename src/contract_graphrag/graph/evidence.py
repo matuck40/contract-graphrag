@@ -14,7 +14,7 @@ it is word for word by construction; the same check as phase 2 confirms it.
 import re
 
 from contract_graphrag.extraction.verify import quote_in_chunk
-from contract_graphrag.graph.normalize import LAW_ALIASES
+from contract_graphrag.graph_model.normalize import LAW_ALIASES
 from contract_graphrag.graph_model.schema import ContractGraph
 
 MAX_CHARS = 300  # the same length as a clause quote (tools.graph_tools.QUOTE_CHARS)

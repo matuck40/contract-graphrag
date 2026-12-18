@@ -14,7 +14,7 @@ import re
 import uuid
 from datetime import date
 
-from contract_graphrag.graph.normalize import jurisdiction_name, party_key
+from contract_graphrag.graph_model.normalize import jurisdiction_name, party_key
 from contract_graphrag.graph_model.schema import CLAUSE_CATEGORIES
 
 SIDES = ("BINDS", "BENEFITS")
