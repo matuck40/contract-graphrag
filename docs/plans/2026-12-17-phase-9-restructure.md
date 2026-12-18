@@ -105,10 +105,12 @@ No OpenAI call in the offline tests. **US$ 0.** Optional at the end, only if app
 
 ### Task 6: `chat/agent/` and `chat/tools/` with `@tool`
 
-- [ ] `agent/agent.py`, `prompt.py`, `sources.py` → `chat/agent/`; `SAVED_TYPES` updated (D2).
-- [ ] `tools/*` and `retrieval/search.py` → `chat/tools/`.
-- [ ] `_as_tool` (the `inspect` signature trick) replaced by `@tool` with the clients bound; the four `ty: ignore` lines go away. The tool descriptions the LLM reads stay word for word (the description tests check it).
-- [ ] **Review:** `_as_tool` and `@tool` side by side; the tool schemas before and after are equal.
+- [x] `agent/` → `chat/agent/` (8f8d3ac, rename only; `agent.py` and `sources.py` change one import line each). `SAVED_TYPES` names `contract_graphrag.chat.agent.agent` (D2). `agent/tools.py` went along to `chat/agent/tools.py`: it is where the tools become LangChain tools.
+- [x] `tools/` → `chat/tools/` (ca04086, rename only, README command too; c5fa0c5 for the command written inside `check.py`), `retrieval/search.py` → `chat/tools/search.py` (51eab37); `retrieval/` is gone.
+- [x] Snapshot first (2283f0b): `tests/fixtures/tool_schemas.json` holds the name, description and JSON Schema of the four tools and the baseline's `search_chunks`, written from `_as_tool`. A one-word change to a description turns it red.
+- [x] `_as_tool` replaced by `@tool` (7ac626b): each tool is a `@tool` closure made inside `build_tools`, calling the phase 4 function with its clients; `as_json` does what `run` did (JSON, or `Error: ...` for a `ToolInputError`). The snapshot passed unchanged on the first run; the four `ty: ignore` lines are gone (0 left in `src/` and `scripts/`). **Changed from the plan:** the `functions=` path of `build_tools` is gone; tests make their fake tools with `@tool` and test `as_json` directly. `InjectedToolArg`/`ToolRuntime` was set aside: it would change how the agent is invoked (`context=`) and the phase 4 functions could no longer be called directly.
+- [x] **Added (approved 2026-12-17):** `ToolClients` dataclass instead of the `deps` dict (24d99d9), so ty checks client names (a misspelled `clients.oaa` fails `ty check`). It surfaced a type mismatch the dict hid: the graph tools said `driver: Driver`, but the API passes a `TimedDriver`; `GraphDriver = Driver | TimedDriver` now says so. `tool_deps` is `tool_clients`.
+- [x] **Review:** `_as_tool` and `@tool` side by side; the tool schemas before and after are equal (the snapshot test). 389 tests pass.
 
 ### Task 7: `ingestion/` holds everything that runs before the API
 
