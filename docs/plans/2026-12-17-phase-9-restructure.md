@@ -122,9 +122,14 @@ No OpenAI call in the offline tests. **US$ 0.** Optional at the end, only if app
 
 ### Task 8: Tests mirror the packages; `tests/` joins the type check
 
-- [ ] The remaining tests move under `tests/unit/<package>/`.
-- [ ] `[tool.ty.src]` includes `tests`; the fakes get the hints they lack (89 diagnostics measured in phase 8, fewer after Task 3).
-- [ ] **Review:** `make check` with tests type-checked.
+- [x] The remaining tests move under `tests/unit/<package>/` (ab3ddd5 to 3124f2b, rename only, 391 tests at each commit). Left in `tests/unit/`: the tests of top-level modules (`main`, `api_boundary`, `embeddings`, `postgres_config`, `memory_startup`) and `ground_truth`, which checks the fixtures. `tests/integration/` stays flat: it tests the system, not one package.
+- [x] Added: `tests/paths.py` (1cdcef5). Twelve tests found their files with `Path(__file__).parents[n]`, which breaks when a file moves deeper; the paths now live in one place.
+- [x] `[tool.ty.src]` includes `tests` (3c79ff3): 83 diagnostics, fixed in four groups.
+  - Stand-in clients for the tool tests, `tests/fake_clients.py` with `cast` (46d8fe4): 83 → 67.
+  - `str | None` narrowed with `assert ... is not None` before use (951b183): 67 → 32.
+  - Class fakes (`FakeDriver`, `FakeOpenArch`, the embeddings client) cast where they are handed over (7a667a8): 32 → 13.
+  - The rest (9503e84): the openai SDK now uses `httpx2`, so its errors are built with `httpx2.Request`; four deliberate wrong values keep a `# ty: ignore[rule]` with the reason; `fake_llm._get_ls_params` matches its parent's signature. 13 → 0.
+- [x] **Review:** `make check` type-checks the tests; a deliberate `BROKEN: int = "text"` in a test made ty report it. 391 tests pass. Not run: the two integration tests touched (`test_agent_memory`, `test_graph_tools`), Docker was down; they run in Task 9.
 
 ### Task 9: Docker check and documentation
 
