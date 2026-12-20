@@ -63,9 +63,8 @@ ignore = ["SIM905"]
 "src/contract_graphrag/evaluation/golden.py" = ["E501"]
 
 [tool.ty.src]
-# tests/ joins at the end of phase 9: its fakes stand in for real types,
-# and those tests are rewritten with dependency_overrides there.
-include = ["src", "scripts"]
+# tests/ too: a fake stands in for a real type through a cast (tests/fake_clients.py).
+include = ["src", "scripts", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
