@@ -7,6 +7,8 @@ no other tool, so it is never told about tools it does not have."""
 from fake_clients import unused_clients
 from fake_llm import ScriptedLLM, final
 from langchain_core.messages import SystemMessage
+from langchain_core.tools import BaseTool
+from pydantic import BaseModel
 
 from contract_graphrag.chat.agent.agent import ask, build_agent
 from contract_graphrag.chat.agent.prompt import BASELINE_PROMPT, SYSTEM_PROMPT
@@ -19,12 +21,19 @@ DEPS = unused_clients(SETTINGS)
 OTHER_TOOLS = [f.__name__ for f in TOOLS if f.__name__ != "search_chunks"]
 
 
+def json_schema(tool: BaseTool) -> dict:
+    # LangChain types the schema loosely (a pydantic class, a v1 class or a dict); ours is a pydantic class.
+    schema = tool.tool_call_schema
+    assert isinstance(schema, type) and issubclass(schema, BaseModel)
+    return schema.model_json_schema()
+
+
 def test_the_baseline_has_only_search_chunks_with_the_same_arguments():
     (tool,) = build_baseline_tools(DEPS)
     graphrag = {t.name: t for t in build_tools(DEPS)}["search_chunks"]
     assert tool.name == "search_chunks"
     # Same arguments; only the description differs (next test).
-    ours, theirs = (t.tool_call_schema.model_json_schema() for t in (tool, graphrag))
+    ours, theirs = (json_schema(t) for t in (tool, graphrag))
     assert ours["properties"] == theirs["properties"]
     assert ours.get("required") == theirs.get("required")
 

@@ -8,7 +8,7 @@ arguments of each call, so the tests can read the prompt that was sent.
 
 from types import SimpleNamespace
 
-import httpx
+import httpx2  # the HTTP library the openai SDK itself uses; its errors take its Request
 import openai
 import pytest
 from pydantic import ValidationError
@@ -134,7 +134,7 @@ def test_refusal_raises_with_chunk_id():
 
 
 def test_api_error_raises_with_chunk_id():
-    request = httpx.Request("POST", "https://api.openai.com/v1/responses")
+    request = httpx2.Request("POST", "https://api.openai.com/v1/responses")
     client = fake_client(error=openai.APIConnectionError(request=request))
     with pytest.raises(ExtractionError, match="chunk-20"):
         extract_chunk(CHUNK, PARTIES, client=client, model=MODEL)

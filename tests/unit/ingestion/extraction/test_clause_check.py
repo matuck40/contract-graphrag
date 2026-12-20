@@ -11,7 +11,7 @@ import json
 import os
 from types import SimpleNamespace
 
-import httpx
+import httpx2  # the HTTP library the openai SDK itself uses; its errors take its Request
 import openai
 import pytest
 
@@ -99,7 +99,7 @@ def test_check_instructions_name_the_near_misses_found_in_the_audit():
 
 
 def test_check_clause_api_error_names_the_clause():
-    request = httpx.Request("POST", "https://api.openai.com/v1/responses")
+    request = httpx2.Request("POST", "https://api.openai.com/v1/responses")
     client = _client(error=openai.APIConnectionError(request=request))
     with pytest.raises(ExtractionError, match="Third Party Beneficiary"):
         check_clause(_graph().clauses[0], "text", client=client, model="m")
@@ -223,7 +223,7 @@ def _dirs(tmp_path):
 def test_verdicts_paid_for_are_kept_when_a_later_call_fails(tmp_path):
     # Review finding 6: a failure on clause 2 lost the verdict of clause 1.
     dirs = _dirs(tmp_path)
-    request = httpx.Request("POST", "https://api.openai.com/v1/responses")
+    request = httpx2.Request("POST", "https://api.openai.com/v1/responses")
     failing = _client(error=openai.APIConnectionError(request=request), fail_on="Termination For Convenience")
     with pytest.raises(ExtractionError):
         check_file("X.json", client=failing, model="m", **dirs)

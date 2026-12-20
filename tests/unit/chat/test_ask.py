@@ -2,7 +2,7 @@
 
 import threading
 
-import httpx
+import httpx2  # the HTTP library the openai SDK itself uses; its errors take its Request
 import openai
 import pytest
 from api_fakes import answer, client
@@ -61,7 +61,7 @@ def test_an_llm_timeout_is_504_not_503():
     # Review finding 1: openai's timeout error is a kind of connection error,
     # so it fell into the 503 group; it is the time limit, so 504.
     def ask(question, thread_id):
-        raise openai.APITimeoutError(request=httpx.Request("POST", "https://api.openai.com/v1/responses"))
+        raise openai.APITimeoutError(request=httpx2.Request("POST", "https://api.openai.com/v1/responses"))
 
     assert client(ask).post("/ask", json={"question": "Which contracts?"}).status_code == 504
 

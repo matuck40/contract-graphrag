@@ -2,11 +2,13 @@
 OpenAI call, no cost. Each test uses its own thread_id and deletes it."""
 
 import uuid
+from typing import cast
 
 import psycopg
 import pytest
 from fake_llm import ScriptedLLM, final
 from langgraph.checkpoint.serde import jsonplus
+from psycopg_pool import ConnectionPool
 
 from contract_graphrag.chat.agent.agent import ask, build_agent
 from contract_graphrag.config import get_settings
@@ -89,7 +91,8 @@ def test_memory_comes_back_after_postgres_drops_the_connection():
     # Postgres restart every question got 503 until the API was restarted.
     with open_checkpointer(get_postgres_settings()) as saver:
         ping_postgres(saver)
-        with saver.conn.connection() as conn:
+        pool = cast(ConnectionPool, saver.conn)  # open_checkpointer always gives the saver a pool
+        with pool.connection() as conn:
             pid = conn.info.backend_pid
         # What a Postgres restart does to the app's open connection.
         with psycopg.connect(get_postgres_settings().postgres_url.get_secret_value(), autocommit=True) as admin:

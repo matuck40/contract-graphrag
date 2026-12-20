@@ -134,7 +134,8 @@ def test_doc_id_of_the_wrong_type_is_a_readable_error(bad):
 
 def test_one_chunk_id_as_text_is_not_split_into_letters():
     with pytest.raises(ToolInputError, match="list"):
-        check_chunk_ids("0eab1602-0b39-5b5a-9f06-56c04e314ffd")
+        # Text where a list belongs, on purpose: what an LLM can send.
+        check_chunk_ids("0eab1602-0b39-5b5a-9f06-56c04e314ffd")  # ty: ignore[invalid-argument-type]
 
 
 @pytest.mark.parametrize("check,name", [(check_limit, "limit"), (check_k, "k"), (check_hops, "hops")])

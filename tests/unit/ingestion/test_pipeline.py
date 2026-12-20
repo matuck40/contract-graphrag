@@ -3,6 +3,7 @@ services, ingest, load, then check that every contract is in the graph."""
 
 import importlib.util
 import subprocess
+from collections.abc import Callable
 
 import pytest
 
@@ -65,7 +66,10 @@ def no_wait(name, check):
 
 def test_it_waits_for_every_service_then_ingests_then_loads():
     events = []
-    checks = {"OpenArch": lambda: events.append("wait OpenArch"), "Neo4j": lambda: events.append("wait Neo4j")}
+    checks: dict[str, Callable[[], None]] = {
+        "OpenArch": lambda: events.append("wait OpenArch"),
+        "Neo4j": lambda: events.append("wait Neo4j"),
+    }
     runner = Runner()
     pipeline(checks, lambda: EXPECTED_CONTRACTS, runner=runner, wait=no_wait)
     assert events == ["wait OpenArch", "wait Neo4j"]

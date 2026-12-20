@@ -74,7 +74,8 @@ def test_valid_graph_is_accepted():
 
 def test_unknown_relationship_type_is_rejected():
     with pytest.raises(ValidationError):
-        Relationship(type="SIGNED", source=EXCITE, target=DOC, chunk_id="c0")
+        # A wrong value on purpose: the type checker objects, pydantic must too.
+        Relationship(type="SIGNED", source=EXCITE, target=DOC, chunk_id="c0")  # ty: ignore[invalid-argument-type]
 
 
 def test_triple_outside_schema_is_rejected():
@@ -87,7 +88,7 @@ def test_triple_outside_schema_is_rejected():
 
 def test_unknown_clause_category_is_rejected():
     with pytest.raises(ValidationError):
-        ClauseNode(clause_id="x", category="Free Pizza", text="...", chunk_id="c1")
+        ClauseNode(clause_id="x", category="Free Pizza", text="...", chunk_id="c1")  # ty: ignore[invalid-argument-type]
 
 
 def test_relationship_to_missing_node_is_rejected():
@@ -99,7 +100,7 @@ def test_relationship_to_missing_node_is_rejected():
 
 def test_extra_property_is_rejected():
     with pytest.raises(ValidationError):
-        PartyNode(name=EXCITE, aliases=[], ceo="George Bell")
+        PartyNode(name=EXCITE, aliases=[], ceo="George Bell")  # ty: ignore[unknown-argument]
 
 
 def test_party_to_requires_role():

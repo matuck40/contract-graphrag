@@ -180,7 +180,7 @@ def test_real_api_vectors_follow_meaning():
 
     vectors = embed_texts(
         [question, termination, payment],
-        client=cast(OpenAI, client),
+        client=client,
         model=settings.embedding_model,
         dimensions=settings.embedding_dimensions,
     )
