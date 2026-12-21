@@ -27,7 +27,7 @@ The full design is in [docs/spec.md](docs/spec.md).
 | 6. Answers to evidence | Golden set, plain RAG baseline, evaluation | **Done** |
 | 7. Delivery | Docker image, CI, local Kubernetes | **Done** |
 | 8. Code quality | Ruff (lint, format, security rules), ty, Makefile, CI runs `make check` | **Done** |
-| 9. Restructure | Packages by domain (FastAPI layout), dependencies with `Depends` | Planned |
+| 9. Restructure | Packages by domain (FastAPI layout), dependencies with `Depends` | **Done** |
 | 10. Conversations | Endpoint to read a conversation's history | Planned |
 | 11. Storage seams | Vector store abstraction, one shared HTTP client | Planned |
 | 12. Logs | Structured logs | Planned |
