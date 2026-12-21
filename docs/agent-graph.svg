@@ -50,10 +50,10 @@
 <text x="463.2" y="264" font-size="11" fill="#C9D1D9" text-anchor="start" dominant-baseline="central" font-family="Menlo, Consolas, monospace">LangChain   langchain/agents/factory.py:1614  add_node("model")</text>
 <rect x="395" y="275" width="66.8" height="18" rx="9" fill="#3FB68B"/>
 <text x="428.4" y="284" font-size="10" fill="#0D1117" text-anchor="middle" dominant-baseline="central" font-weight="bold">our code</text>
-<text x="469.8" y="284" font-size="11" fill="#E6EDF3" text-anchor="start" dominant-baseline="central" font-family="Menlo, Consolas, monospace">agent/agent.py: chat_model(), gpt-5.4-mini, temperature=0</text>
+<text x="469.8" y="284" font-size="11" fill="#E6EDF3" text-anchor="start" dominant-baseline="central" font-family="Menlo, Consolas, monospace">chat/agent/agent.py: chat_model(), gpt-5.4-mini, temperature=0</text>
 <rect x="395" y="295" width="66.8" height="18" rx="9" fill="#3FB68B"/>
 <text x="428.4" y="304" font-size="10" fill="#0D1117" text-anchor="middle" dominant-baseline="central" font-weight="bold">our code</text>
-<text x="469.8" y="304" font-size="11" fill="#E6EDF3" text-anchor="start" dominant-baseline="central" font-family="Menlo, Consolas, monospace">agent/prompt.py: the system prompt</text>
+<text x="469.8" y="304" font-size="11" fill="#E6EDF3" text-anchor="start" dominant-baseline="central" font-family="Menlo, Consolas, monospace">chat/agent/prompt.py: the system prompt</text>
 <rect x="395" y="340" width="60.199999999999996" height="18" rx="9" fill="#8B949E"/>
 <text x="425.1" y="349" font-size="10" fill="#0D1117" text-anchor="middle" dominant-baseline="central" font-weight="bold">library</text>
 <text x="463.2" y="349" font-size="11" fill="#C9D1D9" text-anchor="start" dominant-baseline="central" font-family="Menlo, Consolas, monospace">the conditional edges   factory.py:1991 and :2072</text>
@@ -63,7 +63,7 @@
 <text x="463.2" y="408" font-size="11" fill="#C9D1D9" text-anchor="start" dominant-baseline="central" font-family="Menlo, Consolas, monospace">LangGraph   langgraph/prebuilt/tool_node.py:644  ToolNode</text>
 <rect x="395" y="419" width="66.8" height="18" rx="9" fill="#3FB68B"/>
 <text x="428.4" y="428" font-size="10" fill="#0D1117" text-anchor="middle" dominant-baseline="central" font-weight="bold">our code</text>
-<text x="469.8" y="428" font-size="11" fill="#E6EDF3" text-anchor="start" dominant-baseline="central" font-family="Menlo, Consolas, monospace">agent/tools.py → the functions in tools/*.py (phase 4)</text>
+<text x="469.8" y="428" font-size="11" fill="#E6EDF3" text-anchor="start" dominant-baseline="central" font-family="Menlo, Consolas, monospace">chat/agent/tools.py → the functions in chat/tools/*.py (phase 4)</text>
 <rect x="395" y="511" width="60.199999999999996" height="18" rx="9" fill="#8B949E"/>
 <text x="425.1" y="520" font-size="10" fill="#0D1117" text-anchor="middle" dominant-baseline="central" font-weight="bold">library</text>
 <text x="463.2" y="520" font-size="11" fill="#C9D1D9" text-anchor="start" dominant-baseline="central" font-family="Menlo, Consolas, monospace">Deep Agents   deepagents/middleware/_parent_notifier.py</text>
@@ -74,5 +74,5 @@
 <rect x="20" y="630" width="960" height="92" rx="10" fill="#10221B" stroke="#3FB68B" stroke-width="1.3"/>
 <text x="36" y="652" font-size="13" fill="#3FB68B" text-anchor="start" dominant-baseline="central" font-weight="bold">We do not draw the graph.</text>
 <text x="36" y="676" font-size="12" fill="#C9D1D9" text-anchor="start" dominant-baseline="central">We write what runs inside two nodes: model (which LLM, with which instructions) and tools (the 4 phase 4 functions),</text>
-<text x="36" y="696" font-size="12" fill="#C9D1D9" text-anchor="start" dominant-baseline="central">and call create_deep_agent(model, tools, system_prompt, checkpointer) in agent/agent.py. The libraries build the rest.</text>
+<text x="36" y="696" font-size="12" fill="#C9D1D9" text-anchor="start" dominant-baseline="central">and call create_deep_agent(model, tools, system_prompt, checkpointer) in chat/agent/agent.py. The libraries build the rest.</text>
 <text x="20" y="744" font-size="10.5" fill="#8B949E" text-anchor="start" dominant-baseline="central">Left out for clarity: the model → model edge (when every tool call already has an answer, injected by a middleware, the LLM is called again; factory.py:2040).</text></svg>
