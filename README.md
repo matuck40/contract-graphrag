@@ -384,15 +384,16 @@ chunks sent, text by text, and reports the contract as failed if not.
 
 ```python
 from openai import OpenAI
+from contract_graphrag.chat.tools.search import search_chunks
 from contract_graphrag.config import get_settings
-from contract_graphrag.openarch import OpenArchClient
-from contract_graphrag.retrieval.search import search_chunks
+from contract_graphrag.openarch.client import OpenArchClient
+from contract_graphrag.openarch.config import get_openarch_settings
 
 settings = get_settings()
 hits = search_chunks(
     "How can the agreement be terminated?",
     k=5,
-    oa=OpenArchClient.from_settings(settings),
+    oa=OpenArchClient.from_settings(get_openarch_settings()),
     openai_client=OpenAI(api_key=settings.openai_api_key.get_secret_value()),
     settings=settings,
 )
