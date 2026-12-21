@@ -310,6 +310,40 @@ Delaware?" was answered with two contracts and two checked sources, and the
 follow-up "How many of them are there?" on the same thread with "2
 contracts", so the Postgres memory works in the cluster too.
 
+## How phase 9 works
+
+The package is now grouped by domain, following the
+[FastAPI best-practices layout](https://github.com/zhanymkanov/fastapi-best-practices):
+one folder per thing the system does (`chat/`, `health/`, `ingestion/`) or
+talks to (`openarch/`, `neo4j_db/`), and the pieces they share at the top
+(see "Repository layout" below). Nothing a user sees changed: `/ask` and
+`/health` take the same requests and give the same answers and status codes.
+
+- **FastAPI wires the API.** `main.py` only opens the connections at start-up
+  (the lifespan) and mounts two routers. Each endpoint asks for what it needs
+  with `Depends`, and tests swap those for fakes with
+  `app.dependency_overrides`. This replaces a hand-made `Services` object
+  passed into the app.
+- **The agent tools are plain LangChain `@tool` functions,** made once with
+  the connections they use, in place of a wrapper written for the purpose.
+- **The API never loads the ingestion code.** What both sides need (the
+  graph schema, party-name normalization, the quote check, embeddings) moved
+  to `graph_model/` and `embeddings.py`. A test starts the API in a fresh
+  Python process and fails if any `contract_graphrag.ingestion` module was
+  imported.
+- **Moves kept their history.** Every move is its own commit, made with
+  `git mv` and no edit, so `git log --follow` still shows where each file
+  came from.
+- **Tests mirror the source folders** (`tests/unit/chat/`,
+  `tests/unit/ingestion/`...) and are now type-checked with ty, like the
+  code. Fakes stand in for real types through `typing.cast`
+  (`tests/fake_clients.py`).
+
+**Result.** `make check` passes with 391 offline tests (375 before the phase).
+The 33 free integration tests pass against Docker Compose. The image built
+from the new layout starts with `uvicorn contract_graphrag.main:app`, and
+`GET /health` answers 200 with Neo4j, OpenArch and Postgres all "ok".
+
 ## Running it
 
 Requirements: [uv](https://docs.astral.sh/uv/), Docker, and an OpenAI API key.
