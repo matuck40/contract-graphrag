@@ -48,9 +48,9 @@
     },
     {
       "kind": "step",
-      "name": "Job ingest · contract_graphrag.pipeline",
+      "name": "Job ingest · contract_graphrag.ingestion.pipeline",
       "what": "wait for OpenArch and Neo4j, ingest, load, check 30",
-      "uses": ["pipeline.py", "ingestion/ingest.py", "graph/load.py"],
+      "uses": ["ingestion/pipeline.py", "ingest.py", "graph/load.py"],
       "side": [["file", "/data PDFs"]]
     },
     {
@@ -63,7 +63,7 @@
       "kind": "step",
       "name": "API pod · POST /ask",
       "what": "through kubectl port-forward svc/api 8000:8000",
-      "uses": ["api/app.py", "agent/agent.py"],
+      "uses": ["chat/router.py", "chat/agent/agent.py"],
       "api": "OpenAI",
       "side": [["db", "Postgres"]]
     },
