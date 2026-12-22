@@ -52,7 +52,7 @@
 <rect x="70" y="341" width="160" height="22" rx="11" fill="none" stroke="#3FB68B" stroke-width="1.2"/>
 <text x="150" y="352" font-size="11.5" fill="#3FB68B" text-anchor="middle" dominant-baseline="central" font-weight="bold" font-family="Menlo, Consolas, monospace">tools</text>
 <text x="250" y="346" font-size="12" fill="#E6EDF3" text-anchor="start" dominant-baseline="central">Our code runs: filter_contracts → {"count": 3}</text>
-<text x="250" y="363" font-size="10.5" fill="#8B949E" text-anchor="start" dominant-baseline="central" font-style="italic">agent/tools.py → the phase 4 function</text>
+<text x="250" y="363" font-size="10.5" fill="#8B949E" text-anchor="start" dominant-baseline="central" font-style="italic">chat/agent/tools.py → the phase 4 function</text>
 <rect x="690" y="343" width="45" height="18" rx="9" fill="#58A6FF"/>
 <text x="712.5" y="352" font-size="10" fill="#0D1117" text-anchor="middle" dominant-baseline="central" font-weight="bold">Human</text>
 <rect x="739" y="343" width="24" height="18" rx="9" fill="#9D95F0"/>
@@ -204,7 +204,7 @@
 <rect x="14" y="790" width="972" height="74" rx="8" fill="#2A2010" stroke="#E3A04A" stroke-width="1.2"/>
 <rect x="28" y="799" width="52" height="18" rx="9" fill="#E3A04A"/>
 <text x="54.0" y="808" font-size="10" fill="#0D1117" text-anchor="middle" dominant-baseline="central" font-weight="bold">System</text>
-<text x="92" y="808" font-size="12" fill="#C9D1D9" text-anchor="start" dominant-baseline="central">is sent in every LLM call (orange, first) but is never in the saved state: it lives in the code (agent/prompt.py).</text>
+<text x="92" y="808" font-size="12" fill="#C9D1D9" text-anchor="start" dominant-baseline="central">is sent in every LLM call (orange, first) but is never in the saved state: it lives in the code (chat/agent/prompt.py).</text>
 <text x="28" y="830" font-size="12" fill="#C9D1D9" text-anchor="start" dominant-baseline="central">12 checkpoints for 2 questions: one after every node. The step count is what recursion_limit=12 caps, per invoke:</text>
 <text x="28" y="848" font-size="12" fill="#C9D1D9" text-anchor="start" dominant-baseline="central">question 1 used steps 0-5 (6 steps, one tool round); every extra tool round adds 2 (model + tools).</text>
 <text x="20" y="874" font-size="10.5" fill="#8B949E" text-anchor="start" dominant-baseline="central">Source: agent.stream(..., stream_mode="updates") and agent.get_state_history(config) on the run above.</text></svg>

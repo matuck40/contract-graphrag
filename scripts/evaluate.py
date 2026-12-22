@@ -28,10 +28,11 @@ from typing import Any
 from langsmith import Client
 from neo4j import GraphDatabase
 
-from contract_graphrag.agent.agent import ask, build_agent
-from contract_graphrag.agent.prompt import BASELINE_PROMPT, SYSTEM_PROMPT
-from contract_graphrag.agent.tools import build_baseline_tools, build_tools
-from contract_graphrag.api.app import embeddings_client
+from contract_graphrag.chat.agent.agent import ask, build_agent
+from contract_graphrag.chat.agent.prompt import BASELINE_PROMPT, SYSTEM_PROMPT
+from contract_graphrag.chat.agent.tools import ToolClients, build_baseline_tools, build_tools
+from contract_graphrag.chat.config import get_chat_settings
+from contract_graphrag.clients import embeddings_client
 from contract_graphrag.config import get_settings
 from contract_graphrag.evaluation.experiment import (
     DATASET_NAME,
@@ -49,7 +50,9 @@ from contract_graphrag.evaluation.experiment import (
 )
 from contract_graphrag.evaluation.golden import OUT_PATH as GOLDEN_PATH
 from contract_graphrag.evaluation.scoring import answer_evaluator
-from contract_graphrag.openarch import OpenArchClient
+from contract_graphrag.neo4j_db.config import get_neo4j_settings
+from contract_graphrag.openarch.client import OpenArchClient
+from contract_graphrag.openarch.config import get_openarch_settings
 
 OUT_DIR = Path("data/interim/phase6")
 REPORT_PATH = Path("docs/evaluation/phase-6-results.md")
@@ -78,6 +81,8 @@ def commit() -> str:
 
 def run(system: str, limit: int | None) -> None:
     settings = get_settings()
+    limits = get_chat_settings()
+    neo4j = get_neo4j_settings()
     client = Client()
     golden = [json.loads(line) for line in GOLDEN_PATH.read_text().splitlines()]
     upload_dataset(client, golden)
@@ -85,22 +90,22 @@ def run(system: str, limit: int | None) -> None:
     data = pick(every, [q["id"] for q in golden], limit)
 
     with GraphDatabase.driver(
-        settings.neo4j_uri, auth=(settings.neo4j_user, settings.neo4j_password.get_secret_value())
+        neo4j.neo4j_uri, auth=(neo4j.neo4j_user, neo4j.neo4j_password.get_secret_value())
     ) as driver:
-        deps = {
-            "driver": driver,
-            "oa": OpenArchClient.from_settings(settings),
-            "settings": settings,
-            "openai_client": embeddings_client(settings),
-        }
+        clients = ToolClients(
+            driver=driver,
+            oa=OpenArchClient.from_settings(get_openarch_settings()),
+            openai_client=embeddings_client(settings, limits.agent_timeout_s),
+            settings=settings,
+        )
         if system == "rag":
-            agent = build_agent(build_baseline_tools(deps), settings, system_prompt=BASELINE_PROMPT)
+            agent = build_agent(build_baseline_tools(clients), settings, limits=limits, system_prompt=BASELINE_PROMPT)
         else:
-            agent = build_agent(build_tools(deps), settings, system_prompt=SYSTEM_PROMPT)
+            agent = build_agent(build_tools(clients), settings, limits=limits, system_prompt=SYSTEM_PROMPT)
 
         def target(inputs: dict) -> dict:
             # A new thread per question: no question sees another's tool results.
-            return run_question(lambda q: ask(agent, q, str(uuid.uuid4()), settings), inputs["question"])
+            return run_question(lambda q: ask(agent, q, str(uuid.uuid4()), limits), inputs["question"])
 
         print(f"{system}: {len(data)} questions, about US$ {0.017 * len(data):.2f}")
         results = client.evaluate(

@@ -8,9 +8,10 @@ contract's doc_id is read from Neo4j, where phase 3 stored the OpenArch id.
 import pytest
 from openai import OpenAI
 
+from contract_graphrag.chat.tools.text_tools import search_chunks
 from contract_graphrag.config import get_settings
-from contract_graphrag.openarch import OpenArchClient
-from contract_graphrag.tools.text_tools import search_chunks
+from contract_graphrag.openarch.client import OpenArchClient
+from contract_graphrag.openarch.config import get_openarch_settings
 
 pytestmark = pytest.mark.integration
 
@@ -31,7 +32,7 @@ def test_hybrid_search_inside_one_contract(vitamin_doc_id):
         "Who owns the user data?",
         k=3,
         doc_id=vitamin_doc_id,
-        oa=OpenArchClient.from_settings(settings),
+        oa=OpenArchClient.from_settings(get_openarch_settings()),
         openai_client=OpenAI(api_key=settings.openai_api_key.get_secret_value()),
         settings=settings,
     )

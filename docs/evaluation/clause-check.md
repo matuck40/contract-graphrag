@@ -36,7 +36,7 @@ reason is in [clause-audit.json](clause-audit.json). To audit a new extraction, 
 
 ## 2. The check
 
-`uv run python -m contract_graphrag.extraction.clause_check` runs after the extraction. For each
+`uv run python -m contract_graphrag.ingestion.extraction.clause_check` runs after the extraction. For each
 extracted clause it makes one small LLM call:
 
 - **In:** the category, its CUAD question, the quote and the chunk it came from.

@@ -12,11 +12,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from contract_graphrag.ingestion.chunking import Chunk
-
-# The embedding type names the vector index in OpenArch. It is also part of
-# the name of the embeddings document: "_e_" + type.
-EMBEDDING_TYPE = "openai1024"
-EMBEDDINGS_DOC_NAME = f"_e_{EMBEDDING_TYPE}"
+from contract_graphrag.openarch.constants import EMBEDDING_TYPE
 
 # Where a chunk sits in the source file. OpenArch's reader expects the column;
 # we do not track pages yet, so every row holds null.

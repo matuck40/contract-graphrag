@@ -19,10 +19,11 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
-from contract_graphrag.config import get_settings
 from contract_graphrag.ingestion.chunking import Chunk, chunk_id
 from contract_graphrag.ingestion.parquet import write_embeddings_parquet
-from contract_graphrag.openarch import ROOT_ID, OpenArchClient
+from contract_graphrag.openarch.client import OpenArchClient
+from contract_graphrag.openarch.config import get_openarch_settings
+from contract_graphrag.openarch.constants import ROOT_ID
 
 pytestmark = pytest.mark.integration  # every test in this file is "integration"
 
@@ -56,7 +57,7 @@ def test_folder(client):
 def client() -> OpenArchClient:
     """A client built from .env; skip the test if OpenArch is not reachable."""
     try:
-        settings = get_settings()
+        settings = get_openarch_settings()
     except ValidationError:
         pytest.skip("no .env with the OpenArch settings")
     try:

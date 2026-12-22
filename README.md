@@ -27,7 +27,7 @@ The full design is in [docs/spec.md](docs/spec.md).
 | 6. Answers to evidence | Golden set, plain RAG baseline, evaluation | **Done** |
 | 7. Delivery | Docker image, CI, local Kubernetes | **Done** |
 | 8. Code quality | Ruff (lint, format, security rules), ty, Makefile, CI runs `make check` | **Done** |
-| 9. Restructure | Packages by domain (FastAPI layout), dependencies with `Depends` | Planned |
+| 9. Restructure | Packages by domain (FastAPI layout), dependencies with `Depends` | **Done** |
 | 10. Conversations | Endpoint to read a conversation's history | Planned |
 | 11. Storage seams | Vector store abstraction, one shared HTTP client | Planned |
 | 12. Logs | Structured logs | Planned |
@@ -284,7 +284,7 @@ One script, `scripts/kind-up.sh`, does every step.
 ![Phase 7: from the repository to an answer on a local kind cluster](docs/delivery-pipeline.svg)
 
 - **One image, two commands.** The API pod runs `uvicorn`; the ingestion Job
-  runs `python -m contract_graphrag.pipeline` and stops. The image holds only
+  runs `python -m contract_graphrag.ingestion.pipeline` and stops. The image holds only
   the virtual environment, runs as a non-root user, and carries no `.env`,
   data or notes (`.dockerignore`).
 - **No secret in the repository.** The manifests name the Secret
@@ -309,6 +309,40 @@ Through a port-forward, "Which contracts are governed by the laws of
 Delaware?" was answered with two contracts and two checked sources, and the
 follow-up "How many of them are there?" on the same thread with "2
 contracts", so the Postgres memory works in the cluster too.
+
+## How phase 9 works
+
+The package is now grouped by domain, following the
+[FastAPI best-practices layout](https://github.com/zhanymkanov/fastapi-best-practices):
+one folder per thing the system does (`chat/`, `health/`, `ingestion/`) or
+talks to (`openarch/`, `neo4j_db/`), and the pieces they share at the top
+(see "Repository layout" below). Nothing a user sees changed: `/ask` and
+`/health` take the same requests and give the same answers and status codes.
+
+- **FastAPI wires the API.** `main.py` only opens the connections at start-up
+  (the lifespan) and mounts two routers. Each endpoint asks for what it needs
+  with `Depends`, and tests swap those for fakes with
+  `app.dependency_overrides`. This replaces a hand-made `Services` object
+  passed into the app.
+- **The agent tools are plain LangChain `@tool` functions,** made once with
+  the connections they use, in place of a wrapper written for the purpose.
+- **The API never loads the ingestion code.** What both sides need (the
+  graph schema, party-name normalization, the quote check, embeddings) moved
+  to `graph_model/` and `embeddings.py`. A test starts the API in a fresh
+  Python process and fails if any `contract_graphrag.ingestion` module was
+  imported.
+- **Moves kept their history.** Every move is its own commit, made with
+  `git mv` and no edit, so `git log --follow` still shows where each file
+  came from.
+- **Tests mirror the source folders** (`tests/unit/chat/`,
+  `tests/unit/ingestion/`...) and are now type-checked with ty, like the
+  code. Fakes stand in for real types through `typing.cast`
+  (`tests/fake_clients.py`).
+
+**Result.** `make check` passes with 391 offline tests (375 before the phase).
+The 33 free integration tests pass against Docker Compose. The image built
+from the new layout starts with `uvicorn contract_graphrag.main:app`, and
+`GET /health` answers 200 with Neo4j, OpenArch and Postgres all "ok".
 
 ## Running it
 
@@ -350,15 +384,16 @@ chunks sent, text by text, and reports the contract as failed if not.
 
 ```python
 from openai import OpenAI
+from contract_graphrag.chat.tools.search import search_chunks
 from contract_graphrag.config import get_settings
-from contract_graphrag.openarch import OpenArchClient
-from contract_graphrag.retrieval.search import search_chunks
+from contract_graphrag.openarch.client import OpenArchClient
+from contract_graphrag.openarch.config import get_openarch_settings
 
 settings = get_settings()
 hits = search_chunks(
     "How can the agreement be terminated?",
     k=5,
-    oa=OpenArchClient.from_settings(settings),
+    oa=OpenArchClient.from_settings(get_openarch_settings()),
     openai_client=OpenAI(api_key=settings.openai_api_key.get_secret_value()),
     settings=settings,
 )
@@ -373,7 +408,7 @@ Pass `doc_id=` to search a single contract.
 contract to `data/interim/facts/`:
 
 ```bash
-uv run python -m contract_graphrag.extraction.extract --only VITAMIN
+uv run python -m contract_graphrag.ingestion.extraction.extract --only VITAMIN
 ```
 
 It prints the counts per node label and relationship type, every dropped
@@ -388,7 +423,7 @@ question with yes. Clauses that do not fit are dropped. It reads
 `data/interim/clause_checks/`:
 
 ```bash
-uv run python -m contract_graphrag.extraction.clause_check
+uv run python -m contract_graphrag.ingestion.extraction.clause_check
 ```
 
 Why a second pass: [docs/evaluation/clause-check.md](docs/evaluation/clause-check.md).
@@ -404,7 +439,7 @@ uv run python -m contract_graphrag.evaluation.extraction_eval
 ingested in step 4 (each graph takes its contract's OpenArch id):
 
 ```bash
-uv run python -m contract_graphrag.graph.load          # add --reset to start from an empty graph
+uv run python -m contract_graphrag.ingestion.graph.load          # add --reset to start from an empty graph
 ```
 
 Steps 4 and 9 in one command, the one the Kubernetes Job runs: it waits for
@@ -412,7 +447,7 @@ the services, ingests, loads, and fails unless 30 contracts are in OpenArch
 and Neo4j:
 
 ```bash
-uv run python -m contract_graphrag.pipeline
+uv run python -m contract_graphrag.ingestion.pipeline
 ```
 
 **10. Try the tools.** Runs the questions of the spec through the four
@@ -420,14 +455,14 @@ tools on the full graph (one embedding call per search, a fraction of a
 cent) and writes [docs/evaluation/phase-4-tools.md](docs/evaluation/phase-4-tools.md):
 
 ```bash
-uv run python -m contract_graphrag.tools.check
+uv run python -m contract_graphrag.chat.tools.check
 ```
 
 **11. Ask the agent.** Starts the API on port 8000 (Swagger at
 `http://localhost:8000/docs`). Each question costs about one cent:
 
 ```bash
-uv run uvicorn contract_graphrag.api.app:app --env-file .env
+uv run uvicorn contract_graphrag.main:app --env-file .env
 curl -X POST localhost:8000/ask -H 'content-type: application/json' \
   -d '{"question": "Which contracts are governed by the laws of Delaware?"}'
 curl localhost:8000/health
@@ -563,25 +598,34 @@ and fails if any rule drops a true fact.
 ## Repository layout
 
 ```
-src/contract_graphrag/
-  ingestion/     subset, parse, clean, chunking, embeddings, parquet, ingest
-  extraction/    schema, facts, prompt, llm, verify, build, compare, extract
-  openarch.py    OpenArch REST client
-  retrieval/     search_chunks
-  graph/         normalization, amendments, Neo4j load
-  tools/         the four agent tools, argument checks, full-graph check
-  agent/         the agent, its prompt and conversation memory
-  api/           FastAPI app: POST /ask, GET /health
-  evaluation/    golden set, scoring, extraction evaluation
-  pipeline.py    the one load command run by the Kubernetes Job
-  config.py      settings read from .env
-scripts/         chunk preview and viewer, evaluation, kind-up.sh
-tests/           unit/, integration/ and fixtures/ (the hand-written ground truth)
-infra/           docker-compose.yml, kind-config.yaml
-k8s/             Kubernetes manifests: services, API, ingestion Job
-Dockerfile       the image for the API and the Job
-.github/         CI: tests and image build on every push
-docs/            spec, plans, images
+src/contract_graphrag/        one folder per domain; shared pieces at the top
+  main.py          FastAPI app: opens the clients, mounts the two routers
+  config.py        settings read from .env
+  clients.py       connections opened once at start-up, closed at shutdown
+  database.py      conversation memory on Postgres (LangGraph checkpointer)
+  dependencies.py  what every route can ask for (FastAPI Depends)
+  exceptions.py    shared errors: a service down (503), the rest (500)
+  embeddings.py    embedding vectors from the OpenAI API
+  chat/            POST /ask: router, service, schemas
+    agent/         the agent, its prompt, the source check
+    tools/         the four agent tools, argument checks, chunk search
+  health/          GET /health: one check per service
+  graph_model/     graph schema, name normalization, quote check
+  neo4j_db/        Neo4j client with a time limit on every query
+  openarch/        OpenArch REST client
+  ingestion/       the load path, never imported by the API
+    subset, parse, clean, chunking, parquet, ingest, pipeline
+    extraction/    prompt, llm, facts, build, clause_check, compare, extract
+    graph/         amendments, evidence, Neo4j load
+  evaluation/      golden set, scoring, extraction evaluation
+scripts/           chunk preview and viewer, evaluation, kind-up.sh
+tests/             unit/ mirrors the source folders; integration/;
+                   fixtures/ (the hand-written ground truth); shared fakes
+infra/             docker-compose.yml, kind-config.yaml
+k8s/               Kubernetes manifests: services, API, ingestion Job
+Dockerfile         the image for the API and the Job
+.github/           CI: tests and image build on every push
+docs/              spec, plans, images
 ```
 
 ## Data and license
@@ -591,7 +635,7 @@ The contracts come from the Contract Understanding Atticus Dataset,
 licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 CUAD itself is not redistributed here (download it as shown in "Running
 it"); two pieces of it are: the 33 clause category definitions in
-`src/contract_graphrag/extraction/prompt.py` and the contract quotes in
+`src/contract_graphrag/ingestion/extraction/prompt.py` and the contract quotes in
 `tests/fixtures/`. They stay under CC BY 4.0. The contracts are public SEC
 filings.
 

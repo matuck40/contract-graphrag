@@ -5,11 +5,9 @@ hand from the CUAD annotations. These tests check that it is a valid graph
 and that its counts are exactly the ones spec 4.6 states.
 """
 
-from pathlib import Path
+from paths import VITAMIN_FIXTURE as FIXTURE
 
-from contract_graphrag.extraction.schema import ContractGraph, clause_id
-
-FIXTURE = Path(__file__).parents[1] / "fixtures" / "vitamin_shoppe_expected.json"
+from contract_graphrag.graph_model.schema import ContractGraph, clause_id
 
 
 def load_fixture() -> ContractGraph:

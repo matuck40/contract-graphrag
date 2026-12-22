@@ -6,11 +6,11 @@ import uuid
 import pytest
 from conftest import prefixed
 
-from contract_graphrag.extraction.schema import ContractGraph
-from contract_graphrag.graph.neo4j_load import load_contract
-from contract_graphrag.tools import graph_tools
-from contract_graphrag.tools.graph_tools import filter_contracts, get_contract_details, get_graph_context
-from contract_graphrag.tools.inputs import ToolInputError
+from contract_graphrag.chat.tools import graph_tools
+from contract_graphrag.chat.tools.graph_tools import filter_contracts, get_contract_details, get_graph_context
+from contract_graphrag.chat.tools.inputs import ToolInputError
+from contract_graphrag.graph_model.schema import ContractGraph
+from contract_graphrag.ingestion.graph.neo4j_load import load_contract
 
 pytestmark = pytest.mark.integration
 
@@ -183,6 +183,7 @@ def test_context_names_chunks_without_facts(driver, tool_graph):
     context = get_graph_context([tool_graph.name(LICENSE_CHUNK), empty], driver=driver)
     assert context.statements  # the other chunk still answers
     assert context.chunks_without_facts == [empty]
+    assert context.hint is not None
     assert "get_contract_details" in context.hint
 
 
@@ -220,6 +221,7 @@ def test_an_empty_filter_on_a_known_party_says_why_and_names_its_contracts(drive
     # type gave count 0, and the agent concluded the contract did not exist.
     result = filter_contracts(party=tool_graph.name("Acme Search"), clause_category="Exclusivity", driver=driver)
     assert result.count == 0
+    assert result.hint is not None
     assert "Acme Search Corp." in result.hint and tool_graph.second_id in result.hint
     assert "search_chunks" in result.hint
 

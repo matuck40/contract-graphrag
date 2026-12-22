@@ -14,9 +14,9 @@ from pathlib import Path
 import pytest
 from neo4j import GraphDatabase
 
-from contract_graphrag.config import get_settings
-from contract_graphrag.extraction.schema import ContractGraph
-from contract_graphrag.graph.neo4j_load import create_constraints, load_contract
+from contract_graphrag.graph_model.schema import ContractGraph
+from contract_graphrag.ingestion.graph.neo4j_load import create_constraints, load_contract
+from contract_graphrag.neo4j_db.config import get_neo4j_settings
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 VITAMIN = FIXTURES / "vitamin_shoppe_expected.json"
@@ -25,10 +25,8 @@ SECOND = FIXTURES / "second_contract.json"
 
 @pytest.fixture
 def driver():
-    settings = get_settings()
-    with GraphDatabase.driver(
-        settings.neo4j_uri, auth=(settings.neo4j_user, settings.neo4j_password.get_secret_value())
-    ) as drv:
+    neo4j = get_neo4j_settings()
+    with GraphDatabase.driver(neo4j.neo4j_uri, auth=(neo4j.neo4j_user, neo4j.neo4j_password.get_secret_value())) as drv:
         create_constraints(drv)
         yield drv
 

@@ -1,6 +1,9 @@
 """A chat model that plays a script instead of calling OpenAI: each call
 returns the next AIMessage of the script and records what it was sent."""
 
+from typing import Any
+
+from langchain_core.language_models.base import LangSmithParams
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
@@ -14,9 +17,9 @@ class ScriptedLLM(BaseChatModel):
     sent: list = Field(default_factory=list)  # the messages of each call
     tool_names: list = Field(default_factory=list)  # the tools offered on the last call
 
-    def _get_ls_params(self, **kwargs):
+    def _get_ls_params(self, stop: list[str] | None = None, **kwargs: Any) -> LangSmithParams:
         # Deep Agents finds the harness profile by provider:model.
-        return {"ls_provider": "openai", "ls_model_name": self.model_name}
+        return LangSmithParams(ls_provider="openai", ls_model_name=self.model_name)
 
     @property
     def _llm_type(self) -> str:

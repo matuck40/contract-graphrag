@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from contract_graphrag.evaluation.golden import PARTY_NAMES
-from contract_graphrag.graph.normalize import LAW_ALIASES, US_STATES, party_key
+from contract_graphrag.graph_model.normalize import LAW_ALIASES, US_STATES, party_key
 
 
 @dataclass(frozen=True)

@@ -1,6 +1,6 @@
 """Ask the example questions through the running API and write the phase 5 report.
 
-    uv run uvicorn contract_graphrag.api.app:app --env-file .env   # in another terminal
+    uv run uvicorn contract_graphrag.main:app --env-file .env   # in another terminal
     uv run --env-file .env python scripts/ask_examples.py
     uv run --env-file .env python scripts/ask_examples.py --retrace   # report again from the saved answers, free
 

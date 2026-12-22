@@ -17,11 +17,13 @@ import pytest
 from openai import OpenAI
 from pydantic import ValidationError
 
+from contract_graphrag.chat.tools.search import search_chunks
 from contract_graphrag.config import get_settings
 from contract_graphrag.ingestion.ingest import ingest_contract
 from contract_graphrag.ingestion.subset import select_subset
-from contract_graphrag.openarch import ROOT_ID, OpenArchClient, document_name
-from contract_graphrag.retrieval.search import search_chunks
+from contract_graphrag.openarch.client import OpenArchClient, document_name
+from contract_graphrag.openarch.config import get_openarch_settings
+from contract_graphrag.openarch.constants import ROOT_ID
 
 pytestmark = pytest.mark.integration
 
@@ -32,12 +34,13 @@ CUAD_DIR = Path("data/raw/CUAD_v1")
 def settings():
     try:
         settings = get_settings()
+        openarch_url = get_openarch_settings().openarch_url
     except ValidationError:
         pytest.skip("no .env with the OpenAI and OpenArch settings")
     try:
-        httpx.get(settings.openarch_url, timeout=5)
+        httpx.get(openarch_url, timeout=5)
     except httpx.TransportError:
-        pytest.skip(f"OpenArch is not running at {settings.openarch_url}")
+        pytest.skip(f"OpenArch is not running at {openarch_url}")
     if not CUAD_DIR.exists():
         pytest.skip("CUAD data not found in data/raw")
     return settings
@@ -50,7 +53,7 @@ def _all_hits(oa, doc_id: str, settings) -> list[dict]:
 
 
 def test_vitamin_shoppe_end_to_end(settings):
-    oa = OpenArchClient.from_settings(settings)
+    oa = OpenArchClient.from_settings(get_openarch_settings())
     openai_client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
     folder_id = oa.get_or_create(ROOT_ID, "SysFolder", "contracts")
     pdf = next(p for p in select_subset(CUAD_DIR) if "VITAMINSHOPPE" in p.name.upper())
@@ -90,7 +93,7 @@ def _pdf(name_part: str) -> Path:
 def test_rerun_is_idempotent(settings, name_part):
     # Ingesting the same contract twice must update it in place: same
     # document, one document with that name, same number of chunks.
-    oa = OpenArchClient.from_settings(settings)
+    oa = OpenArchClient.from_settings(get_openarch_settings())
     openai_client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
     folder_id = oa.get_or_create(ROOT_ID, "SysFolder", "contracts")
     pdf = _pdf(name_part)
@@ -118,7 +121,7 @@ def test_rerun_is_idempotent(settings, name_part):
 def test_doc_filter_isolates_contracts(settings):
     # With two contracts in the index, a search filtered by one contract
     # returns only that contract's chunks (Review Focus 4).
-    oa = OpenArchClient.from_settings(settings)
+    oa = OpenArchClient.from_settings(get_openarch_settings())
     openai_client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
     folder_id = oa.get_or_create(ROOT_ID, "SysFolder", "contracts")
 

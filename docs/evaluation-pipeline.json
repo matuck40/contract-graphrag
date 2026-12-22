@@ -13,7 +13,7 @@
       "kind": "step",
       "name": "evaluation/golden.py · select()",
       "what": "20 single-passage + 20 cross-document, fixed seed",
-      "uses": ["evaluation/cuad_truth.py", "extraction/schema.py"]
+      "uses": ["evaluation/cuad_truth.py", "graph_model/schema.py"]
     },
     {
       "kind": "data",
@@ -25,7 +25,7 @@
       "kind": "step",
       "name": "scripts/evaluate.py · client.evaluate()",
       "what": "each question through one agent, a new thread each time",
-      "uses": ["agent/agent.py", "evaluation/experiment.py"],
+      "uses": ["chat/agent/agent.py", "evaluation/experiment.py"],
       "api": "OpenAI · LangSmith",
       "side": [["db", "the graph"]]
     },
@@ -39,7 +39,7 @@
       "kind": "step",
       "name": "evaluation/scoring.py · score_answer()",
       "what": "law, date, yes/no, count, companies: read with rules",
-      "uses": ["evaluation/golden.py", "graph/normalize.py"]
+      "uses": ["evaluation/golden.py", "graph_model/normalize.py"]
     },
     {
       "kind": "data",

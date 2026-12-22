@@ -1,0 +1,38 @@
+"""The API (spec 6): POST /ask and GET /health.
+
+    uv run uvicorn contract_graphrag.main:app
+
+The lifespan opens the connections once at start-up (clients.py); each
+endpoint gets what it needs through `Depends`, and tests replace those with
+`app.dependency_overrides`.
+"""
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from contract_graphrag import clients
+from contract_graphrag.chat.router import router as chat_router
+from contract_graphrag.chat.service import BusyThreads
+from contract_graphrag.exceptions import unexpected_error
+from contract_graphrag.health.router import router as health_router
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Open the connections at start-up and close them at shutdown."""
+    with clients.open_clients() as opened:
+        app.state.clients = opened
+        yield
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="contract-graphrag", lifespan=lifespan)
+    app.state.busy = BusyThreads()
+    app.include_router(chat_router)
+    app.include_router(health_router)
+    app.add_exception_handler(Exception, unexpected_error)
+    return app
+
+
+app = create_app()

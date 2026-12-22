@@ -11,11 +11,11 @@
     },
     {
       "kind": "step",
-      "name": "api/app.py · post_ask()",
+      "name": "chat/router.py · post_ask()",
       "what": "checks the question (422) and that the thread is free (409)",
       "uses": [
-        "agent/agent.py",
-        "agent/sources.py"
+        "chat/service.py",
+        "chat/dependencies.py"
       ]
     },
     {
@@ -26,11 +26,11 @@
     },
     {
       "kind": "step",
-      "name": "agent/agent.py · LLM, step 1",
+      "name": "chat/agent/agent.py · LLM, step 1",
       "what": "system prompt + the saved conversation + the new question",
       "uses": [
-        "agent/prompt.py",
-        "agent/tools.py"
+        "chat/agent/prompt.py",
+        "chat/config.py"
       ],
       "api": "OpenAI · 1,582 tokens in, 1.3 s",
       "side": [
@@ -48,10 +48,11 @@
     },
     {
       "kind": "step",
-      "name": "tools/graph_tools.py · filter_contracts()",
+      "name": "chat/tools/graph_tools.py · filter_contracts()",
       "what": "a fixed Cypher query with the LLM's filters",
       "uses": [
-        "tools/inputs.py"
+        "chat/tools/inputs.py",
+        "neo4j_db/client.py"
       ],
       "api": "Neo4j (Cypher)"
     },
@@ -63,7 +64,7 @@
     },
     {
       "kind": "step",
-      "name": "agent/agent.py · LLM, step 2",
+      "name": "chat/agent/agent.py · LLM, step 2",
       "what": "the named contract is found: search inside it",
       "api": "OpenAI · 1,834 tokens in, 0.9 s"
     },
@@ -75,11 +76,11 @@
     },
     {
       "kind": "step",
-      "name": "tools/text_tools.py · search_chunks()",
+      "name": "chat/tools/text_tools.py · search_chunks()",
       "what": "hybrid search (text + vectors) in one contract",
       "uses": [
-        "retrieval/search.py",
-        "openarch.py"
+        "chat/tools/search.py",
+        "openarch/client.py"
       ],
       "api": "OpenArch + OpenAI embeddings"
     },
@@ -91,7 +92,7 @@
     },
     {
       "kind": "step",
-      "name": "agent/agent.py · LLM, step 3",
+      "name": "chat/agent/agent.py · LLM, step 3",
       "what": "no more tools: the answer, in the FinalAnswer shape",
       "api": "OpenAI · 4,231 tokens in, 1.3 s"
     },
@@ -103,10 +104,10 @@
     },
     {
       "kind": "step",
-      "name": "agent/sources.py · check_sources()",
+      "name": "chat/agent/sources.py · check_sources()",
       "what": "is each quote, word for word, in a tool result of the conversation?",
       "uses": [
-        "extraction/verify.py"
+        "graph_model/quotes.py"
       ],
       "note": "a quote not found, or under 3 words, is dropped and logged"
     },
@@ -118,7 +119,7 @@
     },
     {
       "kind": "step",
-      "name": "api/app.py · post_ask()",
+      "name": "chat/service.py · answer_question()",
       "what": "answers; the thread is free again"
     },
     {
@@ -129,5 +130,5 @@
     }
   ],
   "footer": "LangGraph saves the conversation in Postgres after every step; LangSmith records the trace. Limits: 12 steps, 60 s (504). A service down: 503.",
-  "run": "Run: uv run uvicorn contract_graphrag.api.app:app --env-file .env  ·  this question: 3 LLM calls, 7,855 tokens, 4.8 s"
+  "run": "Run: uv run uvicorn contract_graphrag.main:app --env-file .env  ·  this question: 3 LLM calls, 7,855 tokens, 4.8 s"
 }
