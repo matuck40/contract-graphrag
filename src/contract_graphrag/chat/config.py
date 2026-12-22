@@ -17,8 +17,8 @@ class ChatSettings(BaseSettings):
     agent_timeout_s: float = 60
 
 
-# The spec defaults, built without reading the environment: what tests and
-# scripts get when they give no limits.
+# The spec defaults, built without reading the environment: the limits tests
+# pass, so a developer's .env cannot change them.
 DEFAULT_LIMITS = ChatSettings.model_construct()
 
 

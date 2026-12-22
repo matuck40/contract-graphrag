@@ -14,6 +14,7 @@ from contract_graphrag.chat.agent.agent import ask, build_agent
 from contract_graphrag.chat.agent.prompt import SYSTEM_PROMPT
 from contract_graphrag.chat.agent.sources import check_sources
 from contract_graphrag.chat.agent.tools import as_json, build_tools
+from contract_graphrag.chat.config import DEFAULT_LIMITS
 from contract_graphrag.config import Settings
 
 SETTINGS = Settings(_env_file=None, openai_api_key="k")
@@ -32,14 +33,16 @@ def filter_contracts(party: str) -> str:
 
 def make(script, checkpointer=None, tools=None):
     llm = ScriptedLLM(script=script)
-    return llm, build_agent(tools or [filter_contracts], SETTINGS, model=llm, checkpointer=checkpointer)
+    return llm, build_agent(
+        tools or [filter_contracts], SETTINGS, limits=DEFAULT_LIMITS, model=llm, checkpointer=checkpointer
+    )
 
 
 def test_one_tool_round_then_the_answer():
     _llm, agent = make(
         [call("filter_contracts", party="Excite"), final("Three contracts.", ("c1", "Neither party may assign"))]
     )
-    result = ask(agent, "How many contracts bind Excite?", thread_id="t1")
+    result = ask(agent, "How many contracts bind Excite?", thread_id="t1", limits=DEFAULT_LIMITS)
 
     assert result.answer == "Three contracts."
     assert [(s.chunk_id, s.quote) for s in result.sources] == [("c1", "Neither party may assign")]
@@ -51,8 +54,8 @@ def test_one_tool_round_then_the_answer():
 def test_the_llm_sees_our_prompt_and_only_our_tools():
     clients = unused_clients(SETTINGS)
     llm = ScriptedLLM(script=[final("Not found in the contracts.")])
-    agent = build_agent(build_tools(clients), SETTINGS, model=llm)
-    ask(agent, "What is the capital of France?", thread_id="t1")
+    agent = build_agent(build_tools(clients), SETTINGS, limits=DEFAULT_LIMITS, model=llm)
+    ask(agent, "What is the capital of France?", thread_id="t1", limits=DEFAULT_LIMITS)
 
     first = llm.sent[0][0]
     assert isinstance(first, SystemMessage) and first.content == SYSTEM_PROMPT
@@ -67,8 +70,8 @@ def test_tool_calls_are_this_questions_and_tool_results_the_threads():
         [call("filter_contracts", party="Excite"), final("Three contracts."), final("Two of them.")],
         checkpointer=InMemorySaver(),
     )
-    ask(agent, "How many contracts bind Excite?", thread_id="t1")
-    second = ask(agent, "And under New York law?", thread_id="t1")
+    ask(agent, "How many contracts bind Excite?", thread_id="t1", limits=DEFAULT_LIMITS)
+    second = ask(agent, "And under New York law?", thread_id="t1", limits=DEFAULT_LIMITS)
 
     assert second.answer == "Two of them."
     # The path is this question's; the results to check sources against are
@@ -103,8 +106,8 @@ def test_a_follow_up_may_cite_a_tool_result_of_an_earlier_question():
         checkpointer=InMemorySaver(),
         tools=[read_clause],
     )
-    ask(agent, "What does the assignment clause say?", thread_id="t1")
-    second = ask(agent, "Is that a restriction?", thread_id="t1")
+    ask(agent, "What does the assignment clause say?", thread_id="t1", limits=DEFAULT_LIMITS)
+    second = ask(agent, "Is that a restriction?", thread_id="t1", limits=DEFAULT_LIMITS)
 
     assert second.tool_calls == []  # nothing called in this question
     kept, dropped = check_sources(second.sources, second.tool_results)

@@ -11,6 +11,7 @@ from langgraph.checkpoint.serde import jsonplus
 from psycopg_pool import ConnectionPool
 
 from contract_graphrag.chat.agent.agent import ask, build_agent
+from contract_graphrag.chat.config import DEFAULT_LIMITS
 from contract_graphrag.config import get_settings
 from contract_graphrag.database import get_postgres_settings, open_checkpointer, ping_postgres
 
@@ -33,9 +34,9 @@ def test_the_second_question_sees_the_first(thread):
     settings = get_settings()
     llm = ScriptedLLM(script=[final("Three contracts."), final("Two of them.")])
     with open_checkpointer(get_postgres_settings()) as saver:
-        agent = build_agent([], settings, model=llm, checkpointer=saver)
-        ask(agent, "How many contracts bind Excite?", thread_id=thread)
-        ask(agent, "And which are under New York law?", thread_id=thread)
+        agent = build_agent([], settings, limits=DEFAULT_LIMITS, model=llm, checkpointer=saver)
+        ask(agent, "How many contracts bind Excite?", thread_id=thread, limits=DEFAULT_LIMITS)
+        ask(agent, "And which are under New York law?", thread_id=thread, limits=DEFAULT_LIMITS)
     second = contents(llm.sent[1])
     assert "How many contracts bind Excite?" in second
     assert any("Three contracts." in c for c in second)  # its own earlier answer
@@ -47,12 +48,18 @@ def test_memory_survives_a_restart(thread):
     llm = ScriptedLLM(script=[final("Three contracts."), final("Two of them.")])
     with open_checkpointer(get_postgres_settings()) as saver:
         ask(
-            build_agent([], settings, model=llm, checkpointer=saver),
+            build_agent([], settings, limits=DEFAULT_LIMITS, model=llm, checkpointer=saver),
             "How many contracts bind Excite?",
             thread_id=thread,
+            limits=DEFAULT_LIMITS,
         )
     with open_checkpointer(get_postgres_settings()) as saver:  # a new connection, a new agent
-        ask(build_agent([], settings, model=llm, checkpointer=saver), "And under New York law?", thread_id=thread)
+        ask(
+            build_agent([], settings, limits=DEFAULT_LIMITS, model=llm, checkpointer=saver),
+            "And under New York law?",
+            thread_id=thread,
+            limits=DEFAULT_LIMITS,
+        )
     assert "How many contracts bind Excite?" in contents(llm.sent[1])
 
 
@@ -62,9 +69,9 @@ def test_another_thread_starts_empty(thread):
     llm = ScriptedLLM(script=[final("Three contracts."), final("Not found in the contracts.")])
     try:
         with open_checkpointer(get_postgres_settings()) as saver:
-            agent = build_agent([], settings, model=llm, checkpointer=saver)
-            ask(agent, "How many contracts bind Excite?", thread_id=thread)
-            ask(agent, "And under New York law?", thread_id=other)
+            agent = build_agent([], settings, limits=DEFAULT_LIMITS, model=llm, checkpointer=saver)
+            ask(agent, "How many contracts bind Excite?", thread_id=thread, limits=DEFAULT_LIMITS)
+            ask(agent, "And under New York law?", thread_id=other, limits=DEFAULT_LIMITS)
         assert "How many contracts bind Excite?" not in contents(llm.sent[1])
     finally:
         with open_checkpointer(get_postgres_settings()) as saver:
@@ -79,9 +86,9 @@ def test_our_answer_type_is_allowed_in_the_checkpoint(thread, caplog, recwarn, m
     settings = get_settings()
     llm = ScriptedLLM(script=[final("Three contracts."), final("Two of them.")])
     with open_checkpointer(get_postgres_settings()) as saver:
-        agent = build_agent([], settings, model=llm, checkpointer=saver)
-        ask(agent, "How many contracts bind Excite?", thread_id=thread)
-        ask(agent, "And under New York law?", thread_id=thread)  # loads the saved FinalAnswer
+        agent = build_agent([], settings, limits=DEFAULT_LIMITS, model=llm, checkpointer=saver)
+        ask(agent, "How many contracts bind Excite?", thread_id=thread, limits=DEFAULT_LIMITS)
+        ask(agent, "And under New York law?", thread_id=thread, limits=DEFAULT_LIMITS)  # loads the saved FinalAnswer
     said = caplog.text + " ".join(str(w.message) for w in recwarn)
     assert "unregistered type" not in said
 

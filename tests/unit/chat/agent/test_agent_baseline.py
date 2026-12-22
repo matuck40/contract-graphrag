@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from contract_graphrag.chat.agent.agent import ask, build_agent
 from contract_graphrag.chat.agent.prompt import BASELINE_PROMPT, SYSTEM_PROMPT
 from contract_graphrag.chat.agent.tools import build_baseline_tools, build_tools
+from contract_graphrag.chat.config import DEFAULT_LIMITS
 from contract_graphrag.chat.tools import TOOLS
 from contract_graphrag.config import Settings
 
@@ -65,8 +66,10 @@ def test_its_prompt_keeps_the_rules_for_answering():
 
 def test_the_llm_sees_the_baseline_prompt_and_one_tool():
     llm = ScriptedLLM(script=[final("Not found in the contracts.")])
-    agent = build_agent(build_baseline_tools(DEPS), SETTINGS, model=llm, system_prompt=BASELINE_PROMPT)
-    result = ask(agent, "What is the capital of France?", thread_id="t1")
+    agent = build_agent(
+        build_baseline_tools(DEPS), SETTINGS, limits=DEFAULT_LIMITS, model=llm, system_prompt=BASELINE_PROMPT
+    )
+    result = ask(agent, "What is the capital of France?", thread_id="t1", limits=DEFAULT_LIMITS)
 
     first = llm.sent[0][0]
     assert isinstance(first, SystemMessage) and first.content == BASELINE_PROMPT

@@ -10,7 +10,7 @@ from neo4j import Driver, GraphDatabase
 
 from contract_graphrag.chat.agent.agent import build_agent
 from contract_graphrag.chat.agent.tools import ToolClients, build_tools
-from contract_graphrag.chat.config import DEFAULT_LIMITS, ChatSettings, get_chat_settings
+from contract_graphrag.chat.config import ChatSettings, get_chat_settings
 from contract_graphrag.config import Settings, get_settings
 from contract_graphrag.database import LazyPostgresSaver, get_postgres_settings, open_checkpointer
 from contract_graphrag.neo4j_db.client import TimedDriver
@@ -40,7 +40,7 @@ def tool_clients(
     oa: OpenArchClient,
     settings: Settings,
     query_timeout_s: float,
-    limits: ChatSettings = DEFAULT_LIMITS,
+    limits: ChatSettings,
 ) -> ToolClients:
     """What the tools need. The driver gets a time limit on each query, so a
     stuck graph query ends as GraphQueryTimeout (504) instead of hanging."""

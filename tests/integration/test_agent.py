@@ -10,6 +10,7 @@ from openai import OpenAI
 
 from contract_graphrag.chat.agent.agent import ask, build_agent
 from contract_graphrag.chat.agent.tools import ToolClients, build_tools
+from contract_graphrag.chat.config import DEFAULT_LIMITS
 from contract_graphrag.config import get_settings
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.config import get_openarch_settings
@@ -26,12 +27,17 @@ def agent(driver):
         openai_client=OpenAI(api_key=settings.openai_api_key.get_secret_value()),
         settings=settings,
     )
-    return build_agent(build_tools(clients), settings)
+    return build_agent(build_tools(clients), settings, limits=DEFAULT_LIMITS)
 
 
 def test_a_counting_question_goes_to_filter_contracts(agent):
     # Spec 5.2: "How many contracts bind Excite to an anti-assignment clause?" → 3 → answer.
-    result = ask(agent, "How many contracts bind Excite to an anti-assignment clause?", thread_id="test-count")
+    result = ask(
+        agent,
+        "How many contracts bind Excite to an anti-assignment clause?",
+        thread_id="test-count",
+        limits=DEFAULT_LIMITS,
+    )
     assert result.tool_calls[0] == "filter_contracts"
     assert "search_chunks" not in result.tool_calls  # counting is not a search
     assert result.answer

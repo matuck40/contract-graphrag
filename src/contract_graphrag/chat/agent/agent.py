@@ -19,7 +19,7 @@ from langgraph.errors import GraphRecursionError
 from pydantic import BaseModel, Field
 
 from contract_graphrag.chat.agent.prompt import SYSTEM_PROMPT
-from contract_graphrag.chat.config import DEFAULT_LIMITS, ChatSettings
+from contract_graphrag.chat.config import ChatSettings
 from contract_graphrag.config import Settings
 
 # Deep Agents' own tools (files, shell, sub-agents). None of them helps with
@@ -75,7 +75,7 @@ def build_agent(
     tools: list[BaseTool],
     settings: Settings,
     *,
-    limits: ChatSettings = DEFAULT_LIMITS,
+    limits: ChatSettings,
     model: BaseChatModel | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
     system_prompt: str = SYSTEM_PROMPT,
@@ -106,10 +106,9 @@ def _answered(state: dict) -> bool:
     return isinstance(last, AIMessage) and not last.tool_calls and "structured_response" in state
 
 
-def ask(agent, question: str, thread_id: str, limits: ChatSettings = DEFAULT_LIMITS) -> AgentAnswer:
+def ask(agent, question: str, thread_id: str, limits: ChatSettings) -> AgentAnswer:
     """Run the graph once (one question) in the conversation `thread_id`,
-    within the step and time limits (spec 9.1; the spec defaults when no
-    limits are given)."""
+    within the step and time limits (spec 9.1)."""
     steps = limits.agent_recursion_limit
     seconds = limits.agent_timeout_s
     deadline = time.monotonic() + seconds

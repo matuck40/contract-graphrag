@@ -11,6 +11,7 @@ from neo4j import Driver
 from neo4j.exceptions import ServiceUnavailable
 
 from contract_graphrag import clients
+from contract_graphrag.chat.config import DEFAULT_LIMITS
 from contract_graphrag.clients import embeddings_client, tool_clients
 from contract_graphrag.config import Settings
 from contract_graphrag.main import create_app
@@ -38,7 +39,7 @@ def test_the_tools_get_the_driver_with_the_query_time_limit():
     settings = Settings(_env_file=None, openai_api_key="k")
     plain_driver = cast(Driver, object())  # stand-ins: never called here
     oa = cast(OpenArchClient, "oa")
-    clients = tool_clients(plain_driver, oa=oa, settings=settings, query_timeout_s=3)
+    clients = tool_clients(plain_driver, oa=oa, settings=settings, query_timeout_s=3, limits=DEFAULT_LIMITS)
     assert isinstance(clients.driver, TimedDriver)
     assert clients.driver.timeout_s == 3
     assert clients.oa == "oa" and clients.settings is settings and clients.openai_client.max_retries == 0
