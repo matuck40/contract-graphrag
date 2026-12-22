@@ -5,7 +5,7 @@ tool returned for that chunk_id. Built from the real runs of Task 4."""
 import json
 
 from contract_graphrag.chat.agent.agent import Source, ToolResult
-from contract_graphrag.chat.agent.sources import check_sources
+from contract_graphrag.chat.agent.sources import UNVERIFIED, check_sources, shown_answer
 
 N2K = "f99b62c4-89cd-5d1f-84b7-a01b8dd1b1e7"
 VITAMIN = "60e0caa2-6f15-5582-9d8d-ce4573ca80ce"
@@ -134,3 +134,23 @@ def test_a_quote_of_one_or_two_words_is_dropped():
         [Source(chunk_id=N2K, quote="Neither"), Source(chunk_id=N2K, quote="may assign")], [FILTER]
     )
     assert kept == [] and all("too short" in reason for reason in dropped)
+
+
+# The answer the client reads: /ask and GET /conversations both build it here.
+REAL = Source(chunk_id=N2K, quote="Neither party may assign this Agreement")
+INVENTED = Source(chunk_id=N2K, quote="Neither party may ever sell this Agreement")
+
+
+def test_an_answer_with_a_source_that_holds_is_shown_as_written():
+    kept, _ = check_sources([REAL, INVENTED], [FILTER])
+    assert shown_answer("One contract.", [REAL, INVENTED], kept) == "One contract."
+
+
+def test_an_answer_whose_sources_all_fail_says_so():
+    kept, _ = check_sources([INVENTED], [FILTER])
+    assert shown_answer("One contract.", [INVENTED], kept) == "One contract." + UNVERIFIED
+
+
+def test_an_answer_that_gave_no_source_is_shown_as_written():
+    # "Not found in the contracts." cites nothing, and nothing failed.
+    assert shown_answer("Not found in the contracts.", [], []) == "Not found in the contracts."

@@ -73,3 +73,13 @@ def check_sources(sources: list[Source], tool_results: list[ToolResult]) -> tupl
         if checked not in kept:  # the same source twice is listed once
             kept.append(checked)
     return kept, dropped
+
+
+UNVERIFIED = "\n\n(The sources given for this answer could not be verified, so none is shown.)"
+
+
+def shown_answer(answer: str, sources: list[Source], kept: list[CheckedSource]) -> str:
+    """The answer as the client reads it: when the LLM gave sources and none
+    of them holds, the answer says so (spec 6.2). /ask and GET /conversations
+    both build it here, so a turn read back is the one the client was sent."""
+    return answer + (UNVERIFIED if sources and not kept else "")

@@ -53,8 +53,8 @@ GET /conversations/abc ─► router ─► dependencies: repository.messages("a
 
 ### Task 2: One source check for `/ask` and the read-back
 
-- [ ] The last lines of `answer_question` (check the sources, add `UNVERIFIED` when none holds) move into a function that takes an answer, its sources and the tool results and returns the text and the kept sources. `answer_question` calls it.
-- [ ] Refactor only: the `/ask` tests pass unchanged; a test of the function on its own (sources kept, all dropped, none given).
+- [x] The last lines of `answer_question` (check the sources, add `UNVERIFIED` when none holds) move into a function that takes an answer, its sources and the tool results and returns the text and the kept sources. `answer_question` calls it.
+- [x] Refactor only: the `/ask` tests pass unchanged; a test of the function on its own (sources kept, all dropped, none given). **Changed from the plan:** `check_sources` already lived apart in `chat/agent/sources.py`, so only the warning rule moved, as `shown_answer` next to it; each caller runs `check_sources` itself, and `/ask` keeps logging the dropped sources.
 - [ ] **Review:** why the read-back must call the same code (D2).
 
 ### Task 3: `conversations/repository.py`
