@@ -55,7 +55,12 @@ def _search_tool(clients: ToolClients, text: str) -> BaseTool:
     def search_chunks(query: str, k: int = 5, doc_id: str | None = None) -> str:
         return as_json(
             lambda: text_tools.search_chunks(
-                query, k, doc_id, oa=clients.oa, openai_client=clients.openai_client, settings=clients.settings
+                query=query,
+                k=k,
+                doc_id=doc_id,
+                oa=clients.oa,
+                openai_client=clients.openai_client,
+                settings=clients.settings,
             )
         )
 
@@ -68,7 +73,7 @@ def build_tools(clients: ToolClients) -> list[BaseTool]:
 
     @tool(description=description(graph_tools.get_graph_context))
     def get_graph_context(chunk_ids: list[str], hops: int = 2) -> str:
-        return as_json(lambda: graph_tools.get_graph_context(chunk_ids, hops, driver=driver))
+        return as_json(lambda: graph_tools.get_graph_context(chunk_ids=chunk_ids, hops=hops, driver=driver))
 
     @tool(description=description(graph_tools.filter_contracts))
     def filter_contracts(
@@ -82,13 +87,20 @@ def build_tools(clients: ToolClients) -> list[BaseTool]:
     ) -> str:
         return as_json(
             lambda: graph_tools.filter_contracts(
-                party, clause_category, side, jurisdiction, expires_before, expires_after, limit, driver=driver
+                party=party,
+                clause_category=clause_category,
+                side=side,
+                jurisdiction=jurisdiction,
+                expires_before=expires_before,
+                expires_after=expires_after,
+                limit=limit,
+                driver=driver,
             )
         )
 
     @tool(description=description(graph_tools.get_contract_details))
     def get_contract_details(doc_id: str) -> str:
-        return as_json(lambda: graph_tools.get_contract_details(doc_id, driver=driver))
+        return as_json(lambda: graph_tools.get_contract_details(doc_id=doc_id, driver=driver))
 
     search_chunks = _search_tool(clients, description(text_tools.search_chunks))
     return [search_chunks, get_graph_context, filter_contracts, get_contract_details]

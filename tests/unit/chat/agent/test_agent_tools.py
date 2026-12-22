@@ -10,7 +10,7 @@ from fake_clients import unused_clients
 from pydantic import BaseModel
 
 from contract_graphrag.chat.agent.tools import as_json, build_tools
-from contract_graphrag.chat.tools import TOOLS, graph_tools
+from contract_graphrag.chat.tools import TOOLS, graph_tools, text_tools
 from contract_graphrag.chat.tools.inputs import ToolInputError
 
 DEPS = unused_clients()
@@ -84,3 +84,42 @@ def test_the_bound_client_reaches_the_function(monkeypatch):
     tools = {t.name: t for t in build_tools(DEPS)}
     tools["get_contract_details"].invoke({"doc_id": "d1"})
     assert seen["driver"] is DEPS.driver
+
+
+# One call per tool, each argument with its own value (none of them the
+# default), so a value handed to the wrong parameter shows up.
+CALLS = {
+    "get_graph_context": (graph_tools, {"chunk_ids": ["c1", "c2"], "hops": 1}),
+    "filter_contracts": (
+        graph_tools,
+        {
+            "party": "Excite, Inc.",
+            "clause_category": "Exclusivity",
+            "side": "binds",
+            "jurisdiction": "Delaware",
+            "expires_before": "2030-01-01",
+            "expires_after": "2020-01-01",
+            "limit": 7,
+        },
+    ),
+    "get_contract_details": (graph_tools, {"doc_id": "d1"}),
+    "search_chunks": (text_tools, {"query": "termination notice", "k": 3, "doc_id": "d1"}),
+}
+
+
+@pytest.mark.parametrize("name", list(CALLS))
+def test_each_argument_reaches_the_parameter_of_its_name(monkeypatch, name):
+    module, arguments = CALLS[name]
+    real = getattr(module, name)
+    seen = {}
+
+    def record(*args, **kwargs):
+        # bind() names each value as the real function would receive it,
+        # whether the tool passed it by position or by name.
+        seen.update(inspect.signature(real).bind(*args, **kwargs).arguments)
+        return Answer(party="x", count=1)
+
+    monkeypatch.setattr(module, name, record)
+    tool = {t.name: t for t in build_tools(DEPS)}[name]
+    tool.invoke(arguments)
+    assert {key: seen[key] for key in arguments} == arguments
