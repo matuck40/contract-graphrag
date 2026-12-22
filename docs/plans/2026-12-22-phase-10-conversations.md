@@ -12,17 +12,17 @@ src/contract_graphrag/conversations/
 ├── schemas.py       # Conversation, Turn
 ├── dependencies.py  # the checkpointer from the lifespan's clients; 404 when the thread does not exist
 ├── service.py       # the saved messages → turns, with the same source check as /ask
-└── repository.py    # read one thread's messages from the checkpointer (no SQL of our own)
+└── repository.py    # read one thread's messages (agent.get_state; no SQL of our own)
 ```
 
 ```
-GET /conversations/abc ─► router ─► dependencies: repository.messages("abc") ── none ─► 404
+GET /conversations/abc ─► router ─► dependencies: repository.messages(agent, "abc") ── none ─► 404
                                          │ messages
                                          ▼
                                     service.turns(messages) ─► Conversation (JSON)
 ```
 
-- **The repository reads LangGraph's checkpointer** (`saver.get_tuple`), not the tables: their layout belongs to LangGraph and may change. Offline tests use LangGraph's `InMemorySaver`, which answers the same call.
+- **The repository reads the conversation through the compiled agent** (`agent.get_state`), not the tables: their layout belongs to LangGraph and may change. Offline tests use an agent on LangGraph's `InMemorySaver`. **Changed in Task 3:** the plan said `saver.get_tuple`, but in LangGraph 1.2 a checkpoint holds only the channels that step changed (the last one had no `messages`); `get_state` puts the thread back together. It reads Postgres only: no LLM or tool call.
 - **The service does not know where the messages come from;** its tests give it a list of messages.
 - **`chat/` and `conversations/` share one source check:** the code that turns an answer and its sources into what the client sees moves out of `chat/service.py` into a function both call, so a read-back turn is the same as the `/ask` reply.
 
@@ -59,9 +59,9 @@ GET /conversations/abc ─► router ─► dependencies: repository.messages("a
 
 ### Task 3: `conversations/repository.py`
 
-- [ ] Test first, with `InMemorySaver`: a thread saved by the scripted agent is read back as its messages; an unknown thread gives `None`.
-- [ ] `messages(saver, thread_id)` with `saver.get_tuple`.
-- [ ] **Review:** what a checkpoint holds, shown on a real one.
+- [x] Test first, with `InMemorySaver`: a thread saved by the scripted agent is read back as its messages; an unknown thread gives `None`.
+- [x] `messages(agent, thread_id)` with `agent.get_state`.
+- [x] **Review:** what a checkpoint holds, shown on a real one: the last checkpoint had only `structured_response` and `__pregel_tasks`; `get_state` gave the four messages (question, tool call, tool answer, final answer). An unknown thread gives `{}`. 401 tests pass.
 
 ### Task 4: `conversations/service.py`: messages → turns
 
