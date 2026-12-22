@@ -48,7 +48,7 @@ GET /conversations/abc ─► router ─► dependencies: repository.messages("a
 
 ### Task 1: The contract in the spec
 
-- [ ] Spec 6.1 gains `GET /conversations/{thread_id}`; a new 6.4 shows the response (D1, D3); the errors table gains `404`.
+- [x] Spec 6.1 gains `GET /conversations/{thread_id}`; a new 6.4 shows the response (D1, D3); the errors table gains `404`. Errors and Configuration become 6.5 and 6.6; the two code comments that cite "spec 6.4" (the errors) now cite 6.5.
 - [ ] **Review:** the response shape, read before any code.
 
 ### Task 2: One source check for `/ask` and the read-back

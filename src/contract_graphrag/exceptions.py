@@ -31,6 +31,6 @@ class ServiceDown(HTTPException):
 
 
 async def unexpected_error(request: Request, error: Exception) -> JSONResponse:
-    # Details go to the logs (and LangSmith), never to the client (spec 6.4).
+    # Details go to the logs (and LangSmith), never to the client (spec 6.5).
     log.exception("unexpected error on %s", request.url.path, exc_info=error)
     return JSONResponse({"detail": "Internal error."}, status_code=500)

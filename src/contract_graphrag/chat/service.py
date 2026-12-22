@@ -57,7 +57,7 @@ def answer_question(ask: Ask, busy: BusyThreads, question: str, thread_id: str) 
             raise AgentStopped(str(error)) from error
         except openai.APITimeoutError as error:
             # Checked before SERVICE_ERRORS: openai counts a timeout as a
-            # connection error, but it is the time limit (spec 6.4).
+            # connection error, but it is the time limit (spec 6.5).
             raise AgentStopped("the language model did not answer in time") from error
         except SERVICE_ERRORS as error:
             log.exception("a service is down")
