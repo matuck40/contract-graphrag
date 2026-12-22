@@ -1,6 +1,6 @@
 # Phase 4: the tools on the full graph
 
-Written by `uv run python -m contract_graphrag.tools.check`: the questions of spec 5.2, each through its tool path, on the 30 contracts in Neo4j and OpenArch. Size is the JSON the LLM would read (about 4 characters per token).
+Written by `uv run python -m contract_graphrag.chat.tools.check`: the questions of spec 5.2, each through its tool path, on the 30 contracts in Neo4j and OpenArch. Size is the JSON the LLM would read (about 4 characters per token).
 
 | # | Tool | Arguments | Shape (spec 5) | Size (chars) |
 |---|---|---|---|---|
