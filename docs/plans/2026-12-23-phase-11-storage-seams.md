@@ -70,9 +70,9 @@ question ─► search.py: embed (OpenAI) ─► VectorStore.search(vector, ...)
 
 ### Task 5: Docs and checks
 
-- [ ] Free integration tests (OpenArch and Postgres on Docker Compose); the API image on Compose answers `/health`.
-- [ ] README: status table, "How phase 11 works" with a figure, layout tree.
-- [ ] **Review:** `make check`, the README read.
+- [x] Free integration tests (35 pass); the API image on the Compose network answers `/health` 200 (all "ok"), `/conversations/never-asked` 404, and reads a real saved thread back (1 turn, 2 sources).
+- [x] README: status table, "How phase 11 works" with a figure (`docs/storage-seams-pipeline.json` → `.svg`, rendered and checked), layout tree.
+- [x] **Review:** `make check` (420 tests), the README read.
 
 ### Task 6: Before the PR
 
