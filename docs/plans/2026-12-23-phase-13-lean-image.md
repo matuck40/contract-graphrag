@@ -28,21 +28,21 @@ Dockerfile:      target ingestion ──► uv sync --group ingestion ──► 
 
 ### Task 1: The ingestion group
 
-- [ ] Test first: a fresh interpreter with `pyarrow` and `liteparse` blocked imports `contract_graphrag.main` (the API needs neither).
-- [ ] `pyproject.toml`: `pyarrow` and `liteparse` move to the `ingestion` group; `default-groups` keeps it on a laptop; `uv.lock` updated.
-- [ ] **Review:** `make check`; `uv sync` still installs both.
+- [x] Test first: a fresh interpreter with `pyarrow` and `liteparse` blocked imports `contract_graphrag.main` (the API needs neither). The test reads the package list from the group itself, so it failed first (no group yet) and keeps guarding the list; a mutation (`import pyarrow` in `main.py`) turned it red.
+- [x] `pyproject.toml`: `pyarrow` and `liteparse` move to the `ingestion` group; `default-groups` keeps it on a laptop; `uv.lock` updated.
+- [x] **Review:** `make check` 440 passed; `uv sync` still installs both.
 
 ### Task 2: Two image targets
 
-- [ ] `Dockerfile`: a shared build stage for the dependencies of both; `ingestion` adds the group; `api`, last, does not.
-- [ ] CI: builds both targets; checks the API image holds neither package.
-- [ ] `k8s/ingest-job.yaml`, `scripts/kind-up.sh`: the ingestion image.
-- [ ] **Review:** sizes before and after; the API image on Compose answers `/health`; the ingestion image imports `contract_graphrag.ingestion.pipeline`.
+- [x] `Dockerfile`: a shared build stage for the dependencies of both; `ingestion` adds the group; `api`, last, does not.
+- [x] CI: builds both targets; checks the API image holds neither package. The list is read from `pyproject.toml` on the runner; the step, run locally from the YAML, passed on the API image and failed on the ingestion image.
+- [x] `k8s/ingest-job.yaml`, `scripts/kind-up.sh`: the ingestion image. Checked with `bash -n`; the kind cluster was not brought up again in this phase (no cluster running, and the Job's code did not change).
+- [x] **Review:** API image 495 MB (phase 12: 760 MB; `.venv` 231 MB instead of 418 MB); ingestion image 760 MB. No `pyarrow`, `liteparse`, `pytest` or `ruff` in the API image; on Compose `/health` 200 with every service ok, `/conversations/never-asked` 404; the ingestion image imports the pipeline. Asked for: the API image on Compose answers `/health`; the ingestion image imports `contract_graphrag.ingestion.pipeline`.
 
 ### Task 3: Docs
 
-- [ ] README: status table, "How phase 13 works" with the sizes and a figure; the build commands.
-- [ ] **Review:** the README read.
+- [x] README: status table, "How phase 13 works" with the sizes and a figure; the build commands.
+- [x] **Review:** the README read; the figure rendered and checked.
 
 ### Task 4: Before the PR
 

@@ -31,7 +31,7 @@ The full design is in [docs/spec.md](docs/spec.md).
 | 10. Conversations | `GET /conversations/{thread_id}`: a conversation read back | **Done** |
 | 11. Storage seams | Vector store interface, one shared HTTP client | **Done** |
 | 12. Logs | Structured JSON logs with a request id and the thread id | **Done** |
-| 13. Lean image | API-only Docker image, CI updated | Planned |
+| 13. Lean image | API-only Docker image, CI updated | **Done** |
 | 14. UI | A small web page to ask questions | Planned |
 | 15. Presentation | Results table, final README | Planned |
 
@@ -443,6 +443,41 @@ back from the real output: four events, one `request_id`, the `thread_id` on
 the question's lines, and the question's text nowhere. The API image on
 Docker Compose writes every line, uvicorn's included, as JSON. `make check`
 passes with 433 offline tests.
+
+## How phase 13 works
+
+The API image no longer carries what only the ingestion uses. Two images
+come from one `Dockerfile`: the API's, and the ingestion Job's.
+
+![Phase 13: the API image built without the ingestion packages](docs/lean-image-pipeline.svg)
+
+- **A dependency group for the ingestion side.** `pyarrow` (Parquet files,
+  155 MB) and `liteparse` (PDF parsing, 32 MB) are imported only under
+  `ingestion/`, so they moved from the project's dependencies to an
+  `ingestion` group in `pyproject.toml`. `default-groups` keeps it installed
+  by a plain `uv sync` or `uv run`, so nothing changes on a laptop.
+- **Two targets, one file.** The build stage installs the locked packages
+  without any group; the `ingestion` target adds the group, and the `api`
+  target, the last one, leaves it out. A plain `docker build .` still gives
+  the API.
+- **Checked twice.** A test imports the API in a fresh interpreter where
+  both packages are blocked, so an import added by mistake fails `make
+  check`. CI builds both images and fails if the API image holds a package
+  of the group; the list is read from `pyproject.toml`, so it lives in one
+  place.
+- **The Job gets its own image.** `k8s/ingest-job.yaml` runs
+  `contract-graphrag-ingestion`; `scripts/kind-up.sh` builds and loads both.
+
+```bash
+docker build -t contract-graphrag .                                 # the API
+docker build --target ingestion -t contract-graphrag-ingestion .    # the ingestion Job
+```
+
+**Result.** The API image is 495 MB, down from 760 MB in phase 12 (758 MB
+in phase 7): its packages take 231 MB instead of 418 MB, and neither
+`pyarrow`, `liteparse` nor the dev tools are in it. On Docker Compose it
+answers `GET /health` with 200 and every service "ok". The ingestion image
+imports the pipeline. `make check` passes with 440 offline tests.
 
 ## Running it
 
