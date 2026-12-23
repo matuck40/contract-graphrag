@@ -58,10 +58,15 @@ README.md (front page)                         docs/how-it-works.md (the build, 
 
 ### Task 5: On GitHub
 
-- [x] Push the branch; open its README on GitHub in the light and the dark theme (headless Chrome, `--color-scheme`): the logo, the five badges, the screenshot and the architecture load in both; the five section links have their anchors; `docs/how-it-works.md` (16 images) and `docs/running.md` (3) have none broken; the spec link reaches section 9. Two fixes came out of it: the screenshot, 1500 px tall, pushed the results far down, so the README shows its top 640 px (`docs/ui-screenshot-top.png`; the full one stays in `docs/how-it-works.md`); and the repository's About text still said "In progress: phases 1-2 of 8 done", now replaced by the cross-document result (`gh repo edit --description`).
+- [x] Push the branch; open its README on GitHub in the light and the dark theme (headless Chrome, `--color-scheme`): the logo, the five badges, the screenshot and the architecture load in both; the five section links have their anchors; `docs/how-it-works.md` (16 images) and `docs/running.md` (3) have none broken; the spec link reaches section 9. Two fixes came out of it: the screenshot, 1500 px tall, pushed the results far down, so the README shows its top 640 px (`docs/ui-screenshot-top.png`; the full one stays in `docs/how-it-works.md`); and the repository's About text still said "In progress: phases 1-2 of 8 done", now replaced by the cross-document result (`gh repo edit --description`; after review finding 1, run 1's).
 - [x] **Review:** screenshots read.
 
 ### Task 6: Before the PR
 
-- [ ] `dev-com-lucca:revisor`; findings fixed and written here.
+- [x] `dev-com-lucca:revisor`: 2 important and 3 minor findings, all fixed:
+  1. **Important.** The headline, the first highlight and the GitHub About text quoted run 2 (12 of 20 against 5), which the same README calls a dev set; run 1 is the honest score. They now lead with run 1 (9 of 20 against 4), and give run 2 as "after two fixes"; the cost and sources highlights moved to run 1 too (US$ 0.09 against 0.33; 83%).
+  2. **Important.** The architecture still drew two arrows the code does not have: Evaluation calls the agent in process (`scripts/evaluate.py` imports `ask`), not the API by REST; the extraction reads the chunks saved as JSON, not OpenArch, and the Neo4j load fetches the OpenArch ids. Arrows and labels fixed in the SVG and the `.drawio` source.
+  3. `docs/running.md` said a question costs about one cent; the README and the measure (US$ 0.09 for 40) say a fraction of a cent. Fixed.
+  4. The link test ignored `href=` and `#anchors`. It now reads both and checks an anchor against the target's headings, slugged as GitHub does, outside code blocks; tested on a fake page, and a broken README shortcut (`#get-startd`) turned it red.
+  5. The CI badge was GitHub's own style, and two badges had no link: the CI badge now comes from shields.io in `flat-square`, Python links to `.python-version`, FastAPI to its site.
 - [ ] PR, CI, merge.
