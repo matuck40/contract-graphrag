@@ -12,8 +12,14 @@ from contextlib import contextmanager
 
 import httpx2
 
-# At most 20 connections open at once, 10 of them kept alive between requests.
-LIMITS = httpx2.Limits(max_connections=20, max_keepalive_connections=10)
+# How many connections may be open at once. FastAPI runs each sync route in
+# one of anyio's worker threads (40 by default, one uvicorn worker), and one
+# question makes at most a few outgoing calls at the same time: the LLM may
+# ask for several tools in one step, and they run in parallel. Below that, a
+# call would wait in the queue for a free connection.
+SERVER_THREADS = 40
+CALLS_PER_QUESTION = 4
+LIMITS = httpx2.Limits(max_connections=SERVER_THREADS * CALLS_PER_QUESTION, max_keepalive_connections=SERVER_THREADS)
 TIMEOUT_S = 60.0  # for a request that sets none; OpenArch and OpenAI set their own
 
 

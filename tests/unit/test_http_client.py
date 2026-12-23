@@ -2,6 +2,8 @@
 
 from contextlib import contextmanager, nullcontext
 
+import anyio
+import anyio.to_thread
 import httpx2
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import SecretStr
@@ -12,7 +14,7 @@ from contract_graphrag.chat.config import DEFAULT_LIMITS
 from contract_graphrag.clients import embeddings_client
 from contract_graphrag.config import Settings
 from contract_graphrag.database import PostgresSettings
-from contract_graphrag.http_client import open_http_client
+from contract_graphrag.http_client import CALLS_PER_QUESTION, LIMITS, open_http_client
 from contract_graphrag.neo4j_db.config import Neo4jSettings
 from contract_graphrag.openarch.config import OpenArchSettings
 
@@ -63,8 +65,33 @@ def test_the_api_opens_one_http_client_and_closes_it_at_shutdown(monkeypatch):
             yield saver
 
     monkeypatch.setattr(clients, "open_checkpointer", no_postgres)
+    # Record the http client the chat model and the embeddings client get
+    # (phase 11 review finding 2: checking OpenArch alone proved too little).
+    given = {}
+
+    def record(name, real):
+        def build(settings, timeout_s, http):
+            given[name] = http
+            return real(settings, timeout_s, http)
+
+        return build
+
+    monkeypatch.setattr(clients, "chat_model", record("chat", clients.chat_model))
+    monkeypatch.setattr(clients, "embeddings_client", record("embeddings", clients.embeddings_client))
 
     with clients.open_clients() as opened:
         assert opened.openarch._http is opened.http  # OpenArch uses the shared client
+        assert given == {"chat": opened.http, "embeddings": opened.http}  # and both OpenAI clients
         assert not opened.http.is_closed
     assert opened.http.is_closed  # closed when the lifespan ends
+
+
+def test_the_connection_cap_is_not_below_the_server_threads():
+    # Phase 11 review finding 1: a sync route runs in one of anyio's worker
+    # threads (40 by default), and one question can make a few outgoing calls
+    # at once (tools run in parallel). A cap below that made calls queue.
+    async def threads() -> int:
+        return int(anyio.to_thread.current_default_thread_limiter().total_tokens)
+
+    assert LIMITS.max_connections is not None
+    assert LIMITS.max_connections >= CALLS_PER_QUESTION * anyio.run(threads)
