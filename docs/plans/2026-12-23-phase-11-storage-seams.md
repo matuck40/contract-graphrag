@@ -11,7 +11,7 @@
 ```
 src/contract_graphrag/
 ├── vector_store.py        # NEW: ChunkHit + VectorStore (a Protocol): search(vector, limit, doc_id, text)
-├── http_client.py         # NEW: open_http_client(): the one httpx2.Client (limits, timeout, User-Agent)
+├── http_client.py         # NEW: open_http_client(): the one httpx2.Client (connection limits, timeout)
 ├── openarch/
 │   ├── client.py          # takes the shared http client instead of building its own
 │   └── vector_store.py    # NEW: OpenArchVectorStore: VectorStore over OpenArchClient.vector_search
@@ -76,5 +76,10 @@ question ─► search.py: embed (OpenAI) ─► VectorStore.search(vector, ...)
 
 ### Task 6: Before the PR
 
-- [ ] `dev-com-lucca:revisor`; findings fixed with a test and written here.
+- [x] `dev-com-lucca:revisor` (2026-12-23): `make check` green, 29 free integration tests, the API up with the real `.env` (`/health` 200, the shared client closed after shutdown, each call's own timeout reaching its request). Five findings, all fixed:
+  - **1 (important).** The cap of 20 connections, shared by OpenArch and OpenAI, made calls queue under load (the OpenAI client alone allowed 1,000; reproduced: 40 calls at once, half waited). Now 40 worker threads × 4 calls per question = 160, and a test keeps it above that (b3c92ad).
+  - **2 (important).** The `open_clients` test checked OpenArch only; it now records the client the chat model and the embeddings client get. A separate client for the chat model fails it (b3c92ad).
+  - **3 (minor).** `chat/tools/check.py` opened a loose `httpx2.Client()` and closed it only on success; it now uses `open_http_client()` in a `with`, and its OpenAI client shares it.
+  - **4 (minor).** This plan promised a User-Agent `open_http_client()` does not set: text fixed.
+  - **5 (minor).** `search.py`'s docstring still described OpenArch's ranking: it now describes the hybrid search as the `VectorStore` contract.
 - [ ] PR, CI, merge.

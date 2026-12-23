@@ -1,10 +1,10 @@
 """Find the chunks closest in meaning to a question.
 
 The question is embedded with the same model and size as the chunks (their
-vectors are only comparable then). OpenArch ranks the chunks twice, by that
-vector and by the question's words, and returns the best of both (hybrid).
-The store is any VectorStore (vector_store.py): OpenArch in the API, a fake
-in the unit tests.
+vectors are only comparable then), and the store is asked with both the
+vector and the question's words: a hybrid search, ranked by meaning and by
+wording. The store is any VectorStore (vector_store.py): OpenArch in the API,
+a fake in the unit tests.
 The agent of phase 5 uses this as its vector search tool.
 """
 

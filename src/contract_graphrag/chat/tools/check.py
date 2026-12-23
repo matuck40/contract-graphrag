@@ -17,12 +17,12 @@ import json
 import sys
 from pathlib import Path
 
-import httpx2
 from neo4j import GraphDatabase
 from openai import OpenAI
 
 from contract_graphrag.chat.tools import filter_contracts, get_contract_details, get_graph_context, search_chunks
 from contract_graphrag.config import get_settings
+from contract_graphrag.http_client import open_http_client
 from contract_graphrag.neo4j_db.config import get_neo4j_settings
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.config import get_openarch_settings
@@ -96,72 +96,73 @@ def _short(data: dict) -> str:
 def main() -> int:
     settings = get_settings()
     neo4j = get_neo4j_settings()
-    driver = GraphDatabase.driver(neo4j.neo4j_uri, auth=(neo4j.neo4j_user, neo4j.neo4j_password.get_secret_value()))
-    http = httpx2.Client()  # closed with the driver, below
-    text = {
-        "store": OpenArchVectorStore(OpenArchClient.from_settings(get_openarch_settings(), http)),
-        "openai_client": OpenAI(api_key=settings.openai_api_key.get_secret_value()),
-        "settings": settings,
-    }
-    calls: list[tuple[str, str, dict, dict]] = []  # (question, tool, args, answer)
+    auth = (neo4j.neo4j_user, neo4j.neo4j_password.get_secret_value())
+    # Both close when the block ends, also if a call fails on the way.
+    with open_http_client() as http, GraphDatabase.driver(neo4j.neo4j_uri, auth=auth) as driver:
+        text = {
+            "store": OpenArchVectorStore(OpenArchClient.from_settings(get_openarch_settings(), http)),
+            "openai_client": OpenAI(api_key=settings.openai_api_key.get_secret_value(), http_client=http),
+            "settings": settings,
+        }
+        calls: list[tuple[str, str, dict, dict]] = []  # (question, tool, args, answer)
 
-    def call(question, tool, deps, **args):
-        answer = tool(**args, **deps).model_dump(mode="json")
-        calls.append((question, tool.__name__, args, answer))
-        return answer
+        def call(question, tool, deps, **args):
+            answer = tool(**args, **deps).model_dump(mode="json")
+            calls.append((question, tool.__name__, args, answer))
+            return answer
 
-    # Spec 5.2, path "1 → answer" (with 2 to show the graph context).
-    q = "Who owns the user data in the Vitamin Shoppe agreement?"
-    found = call(q, search_chunks, text, query=q, k=5)
-    call(q, get_graph_context, {"driver": driver}, chunk_ids=[c["chunk_id"] for c in found["chunks"]], hops=2)
+        # Spec 5.2, path "1 → answer" (with 2 to show the graph context).
+        q = "Who owns the user data in the Vitamin Shoppe agreement?"
+        found = call(q, search_chunks, text, query=q, k=5)
+        call(q, get_graph_context, {"driver": driver}, chunk_ids=[c["chunk_id"] for c in found["chunks"]], hops=2)
 
-    # Path "3 → answer".
-    q = "How many contracts bind Excite to an anti-assignment clause?"
-    call(q, filter_contracts, {"driver": driver}, party="Excite", clause_category="Anti-Assignment", side="BINDS")
+        # Path "3 → answer".
+        q = "How many contracts bind Excite to an anti-assignment clause?"
+        call(q, filter_contracts, {"driver": driver}, party="Excite", clause_category="Anti-Assignment", side="BINDS")
 
-    # Path "3 → 4 for each".
-    q = "What obligations does Excite have in contracts governed by California law?"
-    listed = call(q, filter_contracts, {"driver": driver}, party="Excite", jurisdiction="California")
-    for contract in listed["contracts"]:
-        call(q, get_contract_details, {"driver": driver}, doc_id=contract["doc_id"])
+        # Path "3 → 4 for each".
+        q = "What obligations does Excite have in contracts governed by California law?"
+        listed = call(q, filter_contracts, {"driver": driver}, party="Excite", jurisdiction="California")
+        for contract in listed["contracts"]:
+            call(q, get_contract_details, {"driver": driver}, doc_id=contract["doc_id"])
 
-    # Path "1 → 2 → 4 if one contract dominates" (a vague question).
-    q = "Which agreement caps liability for damages?"
-    found = call(q, search_chunks, text, query=q, k=5)
-    call(q, get_graph_context, {"driver": driver}, chunk_ids=[c["chunk_id"] for c in found["chunks"]], hops=1)
-    call(q, get_contract_details, {"driver": driver}, doc_id=found["chunks"][0]["doc_id"])
-    driver.close()
-    http.close()
+        # Path "1 → 2 → 4 if one contract dominates" (a vague question).
+        q = "Which agreement caps liability for damages?"
+        found = call(q, search_chunks, text, query=q, k=5)
+        call(q, get_graph_context, {"driver": driver}, chunk_ids=[c["chunk_id"] for c in found["chunks"]], hops=1)
+        call(q, get_contract_details, {"driver": driver}, doc_id=found["chunks"][0]["doc_id"])
 
-    lines = [
-        "# Phase 4: the tools on the full graph",
-        "",
-        "Written by `uv run python -m contract_graphrag.chat.tools.check`: the questions of spec 5.2, each "
-        "through its tool path, on the 30 contracts in Neo4j and OpenArch. Size is the JSON the LLM "
-        "would read (about 4 characters per token).",
-        "",
-        "| # | Tool | Arguments | Shape (spec 5) | Size (chars) |",
-        "|---|---|---|---|---|",
-    ]
-    failed = 0
-    for i, (_, tool, args, answer) in enumerate(calls, 1):
-        problems = shape_problems(tool, answer)
-        failed += bool(problems)
-        shown = ", ".join(f"{k}={v!r}" if k != "chunk_ids" else f"chunk_ids=[{len(v)} ids]" for k, v in args.items())
-        lines.append(
-            f"| {i} | `{tool}` | {shown} | {'ok' if not problems else '; '.join(problems)} "
-            f"| {len(json.dumps(answer)):,} |"
-        )
-    question = None
-    for i, (q, tool, _, answer) in enumerate(calls, 1):
-        if q != question:
-            lines += ["", f"## {q}"]
-            question = q
-        lines += ["", f"**{i}. `{tool}`**", "", "```json", _short(answer), "```"]
-    REPORT.write_text("\n".join(lines) + "\n")
+        lines = [
+            "# Phase 4: the tools on the full graph",
+            "",
+            "Written by `uv run python -m contract_graphrag.chat.tools.check`: the questions of spec 5.2, each "
+            "through its tool path, on the 30 contracts in Neo4j and OpenArch. Size is the JSON the LLM "
+            "would read (about 4 characters per token).",
+            "",
+            "| # | Tool | Arguments | Shape (spec 5) | Size (chars) |",
+            "|---|---|---|---|---|",
+        ]
+        failed = 0
+        for i, (_, tool, args, answer) in enumerate(calls, 1):
+            problems = shape_problems(tool, answer)
+            failed += bool(problems)
+            shown = ", ".join(
+                f"{k}={v!r}" if k != "chunk_ids" else f"chunk_ids=[{len(v)} ids]" for k, v in args.items()
+            )
+            lines.append(
+                f"| {i} | `{tool}` | {shown} | {'ok' if not problems else '; '.join(problems)} "
+                f"| {len(json.dumps(answer)):,} |"
+            )
+        question = None
+        for i, (q, tool, _, answer) in enumerate(calls, 1):
+            if q != question:
+                lines += ["", f"## {q}"]
+                question = q
+            lines += ["", f"**{i}. `{tool}`**", "", "```json", _short(answer), "```"]
+        REPORT.write_text("\n".join(lines) + "\n")
 
-    print(f"{len(calls)} calls, {failed} with shape problems; report: {REPORT}")
-    return 1 if failed else 0
+        print(f"{len(calls)} calls, {failed} with shape problems; report: {REPORT}")
+        return 1 if failed else 0
 
 
 if __name__ == "__main__":
