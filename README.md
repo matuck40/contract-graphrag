@@ -6,13 +6,13 @@
 
 <p align="center">
   <b>Ask questions across 30 commercial contracts and get answers that quote the contract text.</b><br>
-  A knowledge graph built from the contracts answers 12 of 20 cross-document questions; plain RAG answers 5.
+  On questions that span several contracts, a knowledge graph built from them answers 9 of 20 where plain RAG answers 4.
 </p>
 
 <p align="center">
-  <a href="https://github.com/matuck40/contract-graphrag/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/matuck40/contract-graphrag/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-3776ab?style=flat-square&logo=python&logoColor=white">
-  <img alt="FastAPI" src="https://img.shields.io/badge/API-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white">
+  <a href="https://github.com/matuck40/contract-graphrag/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/matuck40/contract-graphrag/ci.yml?branch=main&style=flat-square&label=CI"></a>
+  <a href=".python-version"><img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-3776ab?style=flat-square&logo=python&logoColor=white"></a>
+  <a href="https://fastapi.tiangolo.com"><img alt="FastAPI" src="https://img.shields.io/badge/API-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white"></a>
   <a href="https://github.com/astral-sh/ruff"><img alt="Ruff" src="https://img.shields.io/badge/lint-Ruff-261230?style=flat-square&logo=ruff"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/matuck40/contract-graphrag?style=flat-square"></a>
 </p>
@@ -31,7 +31,7 @@
 
 | Cross-document questions | Cost of the 40 questions | Every quote checked | Delivery |
 |---|---|---|---|
-| **12 of 20** answered, against 5 of 20 for plain RAG | **US$ 0.09**, against US$ 0.29 for plain RAG | a quote not copied word for word from a tool result is dropped; 84% of the kept ones support their claim | CI on every push, 447 offline tests, API image 495 MB, runs on local Kubernetes |
+| **9 of 20** answered, against 4 of 20 for plain RAG (12 against 5 after two fixes) | **US$ 0.09**, against US$ 0.33 for plain RAG | a quote not copied word for word from a tool result is dropped; 83% of the kept ones support their claim | CI on every push, 447 offline tests, API image 495 MB, runs on local Kubernetes |
 
 ## Results
 
@@ -188,7 +188,8 @@ What it does not do, or not yet:
   wrong answers in run 2 are clauses the graph lacks or has in excess.
 - **A checked quote is a real quote, not proof of the claim.** The source
   check proves the text exists in the contract; whether it supports the
-  answer was judged by Claude subagents (84%), not by people.
+  answer was judged by Claude subagents (83% in run 1, 84% in run 2), not by
+  people.
 - **Sources name the contract by its id,** not its title, on the page and in
   the API.
 - **Local only.** One API replica on a local kind cluster; the images are not

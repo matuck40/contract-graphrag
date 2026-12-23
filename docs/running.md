@@ -123,7 +123,7 @@ uv run python -m contract_graphrag.chat.tools.check
 
 **11. Ask the agent.** Starts the API on port 8000: open
 `http://localhost:8000/` to ask from the browser, or
-`http://localhost:8000/docs` for Swagger. Each question costs about one cent:
+`http://localhost:8000/docs` for Swagger. Each question costs a fraction of a cent (US$ 0.09 for the 40 of the evaluation):
 
 ```bash
 uv run uvicorn contract_graphrag.main:app --env-file .env
