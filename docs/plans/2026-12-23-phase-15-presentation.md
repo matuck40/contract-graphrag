@@ -58,8 +58,8 @@ README.md (front page)                         docs/how-it-works.md (the build, 
 
 ### Task 5: On GitHub
 
-- [ ] Push the branch; open its README on GitHub in the light and the dark theme: badges, logo, images, section links.
-- [ ] **Review:** screenshots read.
+- [x] Push the branch; open its README on GitHub in the light and the dark theme (headless Chrome, `--color-scheme`): the logo, the five badges, the screenshot and the architecture load in both; the five section links have their anchors; `docs/how-it-works.md` (16 images) and `docs/running.md` (3) have none broken; the spec link reaches section 9. Two fixes came out of it: the screenshot, 1500 px tall, pushed the results far down, so the README shows its top 640 px (`docs/ui-screenshot-top.png`; the full one stays in `docs/how-it-works.md`); and the repository's About text still said "In progress: phases 1-2 of 8 done", now replaced by the cross-document result (`gh repo edit --description`).
+- [x] **Review:** screenshots read.
 
 ### Task 6: Before the PR
 
