@@ -202,6 +202,7 @@ FastAPI, which validates inputs from type hints and serves interactive docs
 | `POST` | `/ask` | Ask a question; returns the answer and its sources |
 | `GET` | `/health` | Report whether the API and its dependencies are reachable |
 | `GET` | `/conversations/{thread_id}` | Read back a conversation: each question with the answer and sources it got |
+| `GET` | `/` | The web page: asks through `POST /ask` and shows the answer with its sources (phase 14; not in the OpenAPI schema) |
 
 ### 6.2 `POST /ask`
 

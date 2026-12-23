@@ -32,7 +32,7 @@ The full design is in [docs/spec.md](docs/spec.md).
 | 11. Storage seams | Vector store interface, one shared HTTP client | **Done** |
 | 12. Logs | Structured JSON logs with a request id and the thread id | **Done** |
 | 13. Lean image | API-only Docker image, CI updated | **Done** |
-| 14. UI | A small web page to ask questions | Planned |
+| 14. UI | A small web page to ask questions | **Done** |
 | 15. Presentation | Results table, final README | Planned |
 
 ![Development phases](docs/phases.svg)
@@ -479,6 +479,42 @@ in phase 7): its packages take 231 MB instead of 418 MB, and neither
 answers `GET /health` with 200 and every service "ok". The ingestion image
 imports the pipeline. `make check` passes with 440 offline tests.
 
+## How phase 14 works
+
+A small web page, served by the API at `/`, asks through `POST /ask` and
+shows each answer with its sources: the contract (`doc_id`), the chunk, and
+the quote, which the API has already checked against the contract's text.
+
+![The page: a question, a follow-up on the same conversation, and the checked quotes](docs/ui-screenshot.png)
+
+![Phase 14: a question from the browser, answered with its sources](docs/ui-pipeline.svg)
+
+- **One file, no build step.** `ui/index.html` holds the HTML, the CSS and
+  about a hundred lines of plain JavaScript: `fetch` and a few DOM calls are
+  enough for one form and one list. No framework, no new dependency.
+- **Served by the API itself.** `ui/router.py` sends the file from inside the
+  package, so the image carries it; the page and the API share an origin, so
+  there is no CORS to set up and no second container. `/` stays out of the
+  OpenAPI schema: it is not part of the API's contract.
+- **The conversation lives in the page.** The page keeps the `thread_id` of
+  the last answer and sends it with the next question, so a follow-up such
+  as "And which of those are governed by New York law?" continues the
+  conversation; "New conversation" forgets it.
+- **Text, never markup.** Answers come from a model and quotes from
+  contracts, so the page sets them with `textContent` only: a quote holding
+  `<img onerror=...>` is shown, never run. A test checks the page never
+  writes markup.
+- **Errors in place of an answer.** A 409, 503 or 504 shows the API's own
+  message; a 500 says something went wrong, without details (spec 6.5).
+
+**Result.** In headless Chrome, against the app with a fake agent (no cost):
+a question gets its answer and sources, the follow-up carries the same
+`thread_id`, a 504 and a 503 show their messages, and an answer made of HTML
+tags shows as text. The screenshot above replays a real conversation saved
+in phase 5 through the page, the two answers and six quotes as the agent
+gave them. The API image serves the page and still answers `/health` on
+Docker Compose. `make check` passes with 444 offline tests.
+
 ## Running it
 
 Requirements: [uv](https://docs.astral.sh/uv/), Docker, and an OpenAI API key.
@@ -593,8 +629,9 @@ cent) and writes [docs/evaluation/phase-4-tools.md](docs/evaluation/phase-4-tool
 uv run python -m contract_graphrag.chat.tools.check
 ```
 
-**11. Ask the agent.** Starts the API on port 8000 (Swagger at
-`http://localhost:8000/docs`). Each question costs about one cent:
+**11. Ask the agent.** Starts the API on port 8000: open
+`http://localhost:8000/` to ask from the browser, or
+`http://localhost:8000/docs` for Swagger. Each question costs about one cent:
 
 ```bash
 uv run uvicorn contract_graphrag.main:app --env-file .env
@@ -750,6 +787,7 @@ src/contract_graphrag/        one folder per domain; shared pieces at the top
     tools/         the four agent tools, argument checks, chunk search
   conversations/   GET /conversations/{thread_id}: repository, service, router
   health/          GET /health: one check per service
+  ui/              GET /: the web page (one HTML file) that asks through /ask
   graph_model/     graph schema, name normalization, quote check
   neo4j_db/        Neo4j client with a time limit on every query
   openarch/        OpenArch REST client and its VectorStore
