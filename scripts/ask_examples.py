@@ -18,7 +18,7 @@ import uuid
 import warnings
 from pathlib import Path
 
-import httpx
+import httpx2
 from langsmith import Client
 
 warnings.filterwarnings("ignore")  # langsmith's list_runs deprecation notice
@@ -182,7 +182,7 @@ def main() -> None:
         print("rewrote", REPORT)
         return
     threads, rows = {}, []
-    with httpx.Client(base_url=API, timeout=120) as http:
+    with httpx2.Client(base_url=API, timeout=120) as http:
         if http.get("/health").json()["status"] != "ok":
             raise SystemExit("start the API first")
         for held_out, (label, question, key, expected) in [(False, q) for q in QUESTIONS] + [

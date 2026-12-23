@@ -3,7 +3,7 @@ embeddings search. OpenArch's HTTP answer is faked: no network."""
 
 import json
 
-import httpx
+import httpx2
 
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.vector_store import OpenArchVectorStore
@@ -20,15 +20,15 @@ HIT = {
 }
 
 
-def store_answering(hits: list[dict]) -> tuple[OpenArchVectorStore, list[httpx.Request]]:
-    sent: list[httpx.Request] = []
+def store_answering(hits: list[dict]) -> tuple[OpenArchVectorStore, list[httpx2.Request]]:
+    sent: list[httpx2.Request] = []
 
-    def answer(request: httpx.Request) -> httpx.Response:
+    def answer(request: httpx2.Request) -> httpx2.Response:
         sent.append(request)
-        return httpx.Response(200, json={"embeddings": hits})
+        return httpx2.Response(200, json={"embeddings": hits})
 
     oa = OpenArchClient("http://openarch.test", "user", "password")
-    oa._http = httpx.Client(base_url="http://openarch.test", transport=httpx.MockTransport(answer))
+    oa._http = httpx2.Client(base_url="http://openarch.test", transport=httpx2.MockTransport(answer))
     return OpenArchVectorStore(oa), sent
 
 

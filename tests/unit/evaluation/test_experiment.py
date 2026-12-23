@@ -5,7 +5,7 @@ verdicts turned into feedback."""
 import json
 from pathlib import Path
 
-import httpx
+import httpx2
 import openai
 import pytest
 
@@ -94,7 +94,7 @@ def test_a_limit_or_a_service_error_is_an_answer_of_none_not_a_crash():
 def test_an_openai_rate_limit_or_server_error_is_an_answer_of_none(status, error):
     # Review finding 1: these escaped, LangSmith kept outputs=None and the
     # script crashed after the paid run.
-    response = httpx.Response(status, request=httpx.Request("POST", "https://api.openai.com/v1/responses"))
+    response = httpx2.Response(status, request=httpx2.Request("POST", "https://api.openai.com/v1/responses"))
 
     def ask(question):
         raise error("busy", response=response, body=None)

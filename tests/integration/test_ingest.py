@@ -12,7 +12,7 @@ the real one's chunks over. Ingesting again replaces the chunks in place.
 
 from pathlib import Path
 
-import httpx
+import httpx2
 import pytest
 from openai import OpenAI
 from pydantic import ValidationError
@@ -39,8 +39,8 @@ def settings():
     except ValidationError:
         pytest.skip("no .env with the OpenAI and OpenArch settings")
     try:
-        httpx.get(openarch_url, timeout=5)
-    except httpx.TransportError:
+        httpx2.get(openarch_url, timeout=5)
+    except httpx2.TransportError:
         pytest.skip(f"OpenArch is not running at {openarch_url}")
     if not CUAD_DIR.exists():
         pytest.skip("CUAD data not found in data/raw")

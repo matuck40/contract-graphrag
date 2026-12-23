@@ -56,8 +56,8 @@ question ─► search.py: embed (OpenAI) ─► VectorStore.search(vector, ...)
 
 ### Task 3: `httpx` → `httpx2`
 
-- [ ] `openarch/client.py`, `exceptions.py` (`SERVICE_ERRORS`), `scripts/ask_examples.py` and the tests import `httpx2`. `pyproject.toml`: `httpx2` declared, `httpx` removed.
-- [ ] **Review:** `make check`; nothing imports `httpx`.
+- [x] `openarch/client.py`, `exceptions.py` (`SERVICE_ERRORS`), `scripts/ask_examples.py` and the tests import `httpx2`. `pyproject.toml`: `httpx2` declared, `httpx` removed.
+- [x] **Review:** `make check`; nothing imports `httpx` (`grep`). `uv add httpx2>=2.17.0`, `uv remove httpx`. 416 tests pass.
 
 ### Task 4: One shared HTTP client
 

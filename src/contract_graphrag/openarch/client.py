@@ -32,7 +32,7 @@ import uuid
 from pathlib import Path
 from urllib.parse import quote
 
-import httpx
+import httpx2
 
 from contract_graphrag.openarch.config import OpenArchSettings
 from contract_graphrag.openarch.constants import EMBEDDING_TYPE, EMBEDDINGS_DOC_NAME, MAX_NAME_LENGTH
@@ -67,9 +67,9 @@ class OpenArchClient:
         repository: str = "default",
         timeout: float = 60.0,
     ):
-        # One httpx.Client reused for every call: the address, the login
+        # One httpx2.Client reused for every call: the address, the login
         # (Basic auth) and the repository header are set once, here.
-        self._http = httpx.Client(
+        self._http = httpx2.Client(
             base_url=base_url,
             auth=(user, password),
             headers={"HXCS-REPOSITORY": repository},
@@ -85,7 +85,7 @@ class OpenArchClient:
             settings.openarch_password.get_secret_value(),
         )
 
-    def _call(self, method: str, url: str, **kwargs) -> httpx.Response:
+    def _call(self, method: str, url: str, **kwargs) -> httpx2.Response:
         """Send one request; raise with OpenArch's own message on an error."""
         response = self._http.request(method, url, **kwargs)
         if response.status_code >= 400:
