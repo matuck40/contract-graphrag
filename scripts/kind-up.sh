@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Bring up (or update) the local kind cluster with one command.
-#   scripts/kind-up.sh            # cluster, image, Secret, manifests, API
+#   scripts/kind-up.sh            # cluster, images, Secret, manifests, API
 #   scripts/kind-up.sh --reload   # the same, and run the ingestion Job again
 # Safe to rerun: after changing .env or the code, run it again and the
-# cluster gets the new Secret and the new image. A finished Job does not run
+# cluster gets the new Secret and the new images. A finished Job does not run
 # again on its own; --reload is for a change in the ingestion or load code.
 # A finished Job cannot be edited either: after changing k8s/ingest-job.yaml
 # use --reload, and after changing the mongodb-init Job in k8s/mongodb.yaml
@@ -18,7 +18,8 @@ case "${1:-}" in
 esac
 
 CLUSTER=contract-graphrag
-IMAGE=contract-graphrag:latest
+IMAGE=contract-graphrag:latest                      # the API
+INGESTION_IMAGE=contract-graphrag-ingestion:latest  # the ingestion Job
 # Always talk to the kind cluster, never to another one kubectl may point at.
 KUBECTL=(kubectl --context "kind-$CLUSTER")
 
@@ -45,10 +46,11 @@ if ! kind get clusters | grep -qx "$CLUSTER"; then
   kind create cluster --name "$CLUSTER" --config infra/kind-config.yaml
 fi
 
-# 2. Our image: built here (cached layers make a rebuild fast) and copied
-#    into the node, because it is not in any registry.
+# 2. Our two images: built here (cached layers make a rebuild fast) and
+#    copied into the node, because they are not in any registry.
 docker build -t "$IMAGE" .
-kind load docker-image "$IMAGE" --name "$CLUSTER"
+docker build --target ingestion -t "$INGESTION_IMAGE" .
+kind load docker-image "$IMAGE" "$INGESTION_IMAGE" --name "$CLUSTER"
 
 # 3. The Secret, from .env. "create --dry-run | apply" writes it whether it
 #    exists or not, so a changed key replaces the old one.

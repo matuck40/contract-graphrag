@@ -337,8 +337,8 @@ OpenArch does not compute embeddings: the pipeline embeds chunks at ingestion an
 - Probes: the API Deployment uses `GET /health` for readiness. Liveness only
   checks that the port answers (phase 7): `/health` also checks Postgres, and
   a Postgres outage must not restart the API.
-- One command: `scripts/kind-up.sh` creates the cluster, loads the image,
-  writes the Secret from `.env` and applies `k8s/` (added in phase 7).
+- One command: `scripts/kind-up.sh` creates the cluster, loads the images
+  (one image until phase 13, then the API's and the Job's), writes the Secret from `.env` and applies `k8s/` (added in phase 7).
 
 ### 7.4 Done when
 

@@ -286,7 +286,8 @@ One script, `scripts/kind-up.sh`, does every step.
 - **One image, two commands.** The API pod runs `uvicorn`; the ingestion Job
   runs `python -m contract_graphrag.ingestion.pipeline` and stops. The image holds only
   the virtual environment, runs as a non-root user, and carries no `.env`,
-  data or notes (`.dockerignore`).
+  data or notes (`.dockerignore`). Phase 13 split it in two images: the
+  API's leaves out the ingestion packages.
 - **No secret in the repository.** The manifests name the Secret
   `contract-graphrag-secrets`; its values come from `.env` on your machine,
   written into the cluster by the script. In production a secret store
@@ -585,14 +586,14 @@ give Docker at least 6 GB and stop the Compose services first
 (`docker compose -f infra/docker-compose.yml stop`).
 
 ```bash
-scripts/kind-up.sh            # cluster, image, Secret from .env, k8s/, API (about 6 minutes the first time)
+scripts/kind-up.sh            # cluster, images, Secret from .env, k8s/, API (about 6 minutes the first time)
 kubectl get pods              # six Running, mongodb-init and ingest Completed
 kubectl logs job/ingest       # ends with "pipeline done: 30 contracts in OpenArch and Neo4j"
 kubectl port-forward svc/api 8000:8000
 ```
 
 Then ask as in step 11. Run the script again after changing `.env` or the
-code: it rebuilds the image, rewrites the Secret and restarts the API. A
+code: it rebuilds the images, rewrites the Secret and restarts the API. A
 finished Job does not run again by itself: after changing the ingestion or
 load code, or `k8s/ingest-job.yaml`, use `scripts/kind-up.sh --reload`
 (a finished Job cannot be edited; after changing the `mongodb-init` Job, run
@@ -727,7 +728,7 @@ tests/             unit/ mirrors the source folders; integration/;
                    fixtures/ (the hand-written ground truth); shared fakes
 infra/             docker-compose.yml, kind-config.yaml
 k8s/               Kubernetes manifests: services, API, ingestion Job
-Dockerfile         the image for the API and the Job
+Dockerfile         two images: the API (the default) and the ingestion Job
 .github/           CI: tests and image build on every push
 docs/              spec, plans, images
 ```
