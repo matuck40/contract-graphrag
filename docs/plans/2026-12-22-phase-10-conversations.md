@@ -71,9 +71,9 @@ GET /conversations/abc ─► router ─► dependencies: repository.messages(ag
 
 ### Task 5: The route
 
-- [ ] `schemas.py` (`Turn`, `Conversation`), `dependencies.py` (the saver from `get_clients`; a dependency that reads the thread and raises 404), `router.py` (`GET /conversations/{thread_id}`, plain `def`, `responses` for 404 and 503), `include_router` in `main.py`.
-- [ ] API tests with `dependency_overrides`: 200 with the turns, 404, 503 with Postgres down.
-- [ ] **Review:** the request path, router → dependency → repository → service.
+- [x] `schemas.py` (`Turn`, `Conversation`), `dependencies.py` (the saver from `get_clients`; a dependency that reads the thread and raises 404), `router.py` (`GET /conversations/{thread_id}`, plain `def`, `responses` for 404 and 503), `include_router` in `main.py`.
+- [x] API tests with `dependency_overrides`: 200 with the turns, 404, 503 with Postgres down. Only `get_clients` is replaced, so `valid_conversation`, the repository and the service run for real on an in-memory agent. Added: `exceptions.py` (`ConversationNotFound`, 404); `valid_conversation` calls `ensure_tables()` first, as `/ask` does, since Postgres may come up after the API.
+- [x] **Review:** the request path, router → dependency → repository → service. 409 tests pass.
 
 ### Task 6: Done-when test, docs
 
