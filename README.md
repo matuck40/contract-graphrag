@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/ui-screenshot.png" alt="The web page: a question about anti-assignment clauses, a follow-up about New York law, and the contract quotes behind each answer" width="100%">
+  <img src="docs/ui-screenshot-top.png" alt="The web page: a question about Excite's anti-assignment clauses, its answer, and the contract quotes behind it" width="100%">
 </p>
 
 | Cross-document questions | Cost of the 40 questions | Every quote checked | Delivery |
