@@ -43,7 +43,7 @@ def test_a_client_reads_back_the_thread_it_wrote():
         ]
     )
     with open_checkpointer(get_postgres_settings()) as saver:
-        agent = build_agent([filter_contracts], get_settings(), limits=DEFAULT_LIMITS, model=llm, checkpointer=saver)
+        agent = build_agent([filter_contracts], get_settings(), model=llm, checkpointer=saver)
         app = create_app()
         clients = cast(Clients, SimpleNamespace(agent=agent, saver=saver, limits=DEFAULT_LIMITS))
         app.dependency_overrides[get_clients] = lambda: clients

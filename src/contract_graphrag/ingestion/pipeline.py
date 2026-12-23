@@ -22,6 +22,7 @@ from collections.abc import Callable
 
 from neo4j import GraphDatabase
 
+from contract_graphrag.http_client import open_http_client
 from contract_graphrag.ingestion.graph.neo4j_load import graph_counts
 from contract_graphrag.neo4j_db.config import get_neo4j_settings
 from contract_graphrag.openarch.client import OpenArchClient
@@ -84,10 +85,10 @@ def pipeline(
 
 
 def main() -> None:
-    oa = OpenArchClient.from_settings(get_openarch_settings())
     neo4j = get_neo4j_settings()
     auth = (neo4j.neo4j_user, neo4j.neo4j_password.get_secret_value())
-    with GraphDatabase.driver(neo4j.neo4j_uri, auth=auth) as driver:
+    with open_http_client() as http, GraphDatabase.driver(neo4j.neo4j_uri, auth=auth) as driver:
+        oa = OpenArchClient.from_settings(get_openarch_settings(), http)
         try:
             pipeline(
                 {"OpenArch": oa.ping, "Neo4j": driver.verify_connectivity}, lambda: graph_counts(driver)["Contract"]

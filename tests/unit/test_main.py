@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from types import SimpleNamespace
 from typing import cast
 
+import httpx2
 from api_fakes import client
 from fastapi.testclient import TestClient
 from neo4j import Driver
@@ -30,7 +31,7 @@ def test_any_other_error_is_500_with_no_detail():
 
 
 def test_the_embeddings_client_has_the_same_limit():
-    client_ = embeddings_client(Settings(_env_file=None, openai_api_key="k"), timeout_s=7)
+    client_ = embeddings_client(Settings(_env_file=None, openai_api_key="k"), timeout_s=7, http=httpx2.Client())
     assert client_.max_retries == 0 and client_.timeout == 7
 
 
@@ -40,7 +41,9 @@ def test_the_tools_get_the_driver_with_the_query_time_limit():
     settings = Settings(_env_file=None, openai_api_key="k")
     plain_driver = cast(Driver, object())  # stand-ins: never called here
     oa = cast(OpenArchClient, "oa")
-    clients = tool_clients(plain_driver, oa=oa, settings=settings, query_timeout_s=3, limits=DEFAULT_LIMITS)
+    clients = tool_clients(
+        plain_driver, oa=oa, settings=settings, query_timeout_s=3, limits=DEFAULT_LIMITS, http=httpx2.Client()
+    )
     assert isinstance(clients.driver, TimedDriver)
     assert clients.driver.timeout_s == 3
     assert (

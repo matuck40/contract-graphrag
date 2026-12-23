@@ -17,6 +17,7 @@ import json
 import sys
 from pathlib import Path
 
+import httpx2
 from neo4j import GraphDatabase
 from openai import OpenAI
 
@@ -96,8 +97,9 @@ def main() -> int:
     settings = get_settings()
     neo4j = get_neo4j_settings()
     driver = GraphDatabase.driver(neo4j.neo4j_uri, auth=(neo4j.neo4j_user, neo4j.neo4j_password.get_secret_value()))
+    http = httpx2.Client()  # closed with the driver, below
     text = {
-        "store": OpenArchVectorStore(OpenArchClient.from_settings(get_openarch_settings())),
+        "store": OpenArchVectorStore(OpenArchClient.from_settings(get_openarch_settings(), http)),
         "openai_client": OpenAI(api_key=settings.openai_api_key.get_secret_value()),
         "settings": settings,
     }
@@ -129,6 +131,7 @@ def main() -> int:
     call(q, get_graph_context, {"driver": driver}, chunk_ids=[c["chunk_id"] for c in found["chunks"]], hops=1)
     call(q, get_contract_details, {"driver": driver}, doc_id=found["chunks"][0]["doc_id"])
     driver.close()
+    http.close()
 
     lines = [
         "# Phase 4: the tools on the full graph",

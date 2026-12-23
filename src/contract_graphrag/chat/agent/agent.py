@@ -8,6 +8,7 @@ graph once for one question and returns what the API needs.
 
 import time
 
+import httpx2
 from deepagents import HarnessProfile, create_deep_agent, register_harness_profile
 from langchain.agents.structured_output import ProviderStrategy
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -58,16 +59,18 @@ class AgentAnswer(BaseModel):
     tool_results: list[ToolResult]
 
 
-def chat_model(settings: Settings, timeout_s: float) -> ChatOpenAI:
-    """The OpenAI chat model of LLM_MODEL. One call may last at most the time
-    limit (`timeout_s`): the client's own retries (two by default) would make a hung call
-    last three times as long, so there are none."""
+def chat_model(settings: Settings, timeout_s: float, http: httpx2.Client) -> ChatOpenAI:
+    """The OpenAI chat model of LLM_MODEL, on the shared HTTP client `http`.
+    One call may last at most the time limit (`timeout_s`): the client's own
+    retries (two by default) would make a hung call last three times as long,
+    so there are none."""
     return ChatOpenAI(
         model=settings.llm_model,
         temperature=0,
         timeout=timeout_s,
         max_retries=0,
         api_key=settings.openai_api_key.get_secret_value(),
+        http_client=http,
     )
 
 
@@ -75,17 +78,13 @@ def build_agent(
     tools: list[BaseTool],
     settings: Settings,
     *,
-    limits: ChatSettings,
-    model: BaseChatModel | None = None,
+    model: BaseChatModel,
     checkpointer: BaseCheckpointSaver | None = None,
     system_prompt: str = SYSTEM_PROMPT,
 ):
-    """The compiled graph. `model` is for tests (a scripted LLM); by default
-    the OpenAI model of LLM_MODEL. Without a checkpointer there is no memory.
-    `system_prompt` changes only for the plain RAG baseline (phase 6).
-    `limits` gives the time limit of each LLM call."""
-    if model is None:
-        model = chat_model(settings, limits.agent_timeout_s)
+    """The compiled graph. `model` is chat_model(...) in the API, a scripted
+    LLM in tests. Without a checkpointer there is no memory. `system_prompt`
+    changes only for the plain RAG baseline (phase 6)."""
     # Deep Agents looks the profile up by provider:model when the graph is built.
     register_harness_profile(f"openai:{settings.llm_model}", HarnessProfile(excluded_tools=BUILT_IN_TOOLS))
     return create_deep_agent(

@@ -22,7 +22,7 @@ def filter_contracts(party: str) -> str:
 
 def test_a_saved_thread_is_read_back_as_its_messages():
     llm = ScriptedLLM(script=[call("filter_contracts", party="Excite"), final("Three contracts.")])
-    agent = build_agent([filter_contracts], SETTINGS, limits=DEFAULT_LIMITS, model=llm, checkpointer=InMemorySaver())
+    agent = build_agent([filter_contracts], SETTINGS, model=llm, checkpointer=InMemorySaver())
     ask(agent, "How many contracts bind Excite?", thread_id="t1", limits=DEFAULT_LIMITS)
 
     saved = messages(agent, "t1")
@@ -35,5 +35,5 @@ def test_a_saved_thread_is_read_back_as_its_messages():
 
 
 def test_a_thread_with_nothing_saved_is_none():
-    agent = build_agent([], SETTINGS, limits=DEFAULT_LIMITS, model=ScriptedLLM(script=[]), checkpointer=InMemorySaver())
+    agent = build_agent([], SETTINGS, model=ScriptedLLM(script=[]), checkpointer=InMemorySaver())
     assert messages(agent, "never-asked") is None

@@ -54,7 +54,7 @@ def _all_hits(oa, doc_id: str, settings) -> list[dict]:
 
 
 def test_vitamin_shoppe_end_to_end(settings):
-    oa = OpenArchClient.from_settings(get_openarch_settings())
+    oa = OpenArchClient.from_settings(get_openarch_settings(), httpx2.Client())
     openai_client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
     folder_id = oa.get_or_create(ROOT_ID, "SysFolder", "contracts")
     pdf = next(p for p in select_subset(CUAD_DIR) if "VITAMINSHOPPE" in p.name.upper())
@@ -94,7 +94,7 @@ def _pdf(name_part: str) -> Path:
 def test_rerun_is_idempotent(settings, name_part):
     # Ingesting the same contract twice must update it in place: same
     # document, one document with that name, same number of chunks.
-    oa = OpenArchClient.from_settings(get_openarch_settings())
+    oa = OpenArchClient.from_settings(get_openarch_settings(), httpx2.Client())
     openai_client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
     folder_id = oa.get_or_create(ROOT_ID, "SysFolder", "contracts")
     pdf = _pdf(name_part)
@@ -122,7 +122,7 @@ def test_rerun_is_idempotent(settings, name_part):
 def test_doc_filter_isolates_contracts(settings):
     # With two contracts in the index, a search filtered by one contract
     # returns only that contract's chunks (Review Focus 4).
-    oa = OpenArchClient.from_settings(get_openarch_settings())
+    oa = OpenArchClient.from_settings(get_openarch_settings(), httpx2.Client())
     openai_client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
     folder_id = oa.get_or_create(ROOT_ID, "SysFolder", "contracts")
 

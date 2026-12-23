@@ -21,8 +21,8 @@ def client_with(handler) -> tuple[OpenArchClient, list[httpx2.Request]]:
         sent.append(request)
         return handler(request)
 
-    oa = OpenArchClient("http://openarch.test", "user", "password")
-    oa._http = httpx2.Client(base_url="http://openarch.test", transport=httpx2.MockTransport(record))
+    http = httpx2.Client(transport=httpx2.MockTransport(record))
+    oa = OpenArchClient("http://openarch.test", "user", "password", http=http)
     return oa, sent
 
 

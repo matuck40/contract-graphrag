@@ -5,10 +5,11 @@ answers vary a little between runs, so the tests check the path and the
 shape, not the wording.
 """
 
+import httpx2
 import pytest
 from openai import OpenAI
 
-from contract_graphrag.chat.agent.agent import ask, build_agent
+from contract_graphrag.chat.agent.agent import ask, build_agent, chat_model
 from contract_graphrag.chat.agent.tools import ToolClients, build_tools
 from contract_graphrag.chat.config import DEFAULT_LIMITS
 from contract_graphrag.config import get_settings
@@ -24,11 +25,12 @@ def agent(driver):
     settings = get_settings()
     clients = ToolClients(
         driver=driver,
-        store=OpenArchVectorStore(OpenArchClient.from_settings(get_openarch_settings())),
+        store=OpenArchVectorStore(OpenArchClient.from_settings(get_openarch_settings(), httpx2.Client())),
         openai_client=OpenAI(api_key=settings.openai_api_key.get_secret_value()),
         settings=settings,
     )
-    return build_agent(build_tools(clients), settings, limits=DEFAULT_LIMITS)
+    model = chat_model(settings, DEFAULT_LIMITS.agent_timeout_s, httpx2.Client())
+    return build_agent(build_tools(clients), settings, model=model)
 
 
 def test_a_counting_question_goes_to_filter_contracts(agent):

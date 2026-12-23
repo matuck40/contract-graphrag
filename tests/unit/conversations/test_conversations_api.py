@@ -39,7 +39,7 @@ def client_for(agent, saver=None) -> TestClient:
 
 def agent_with_one_thread():
     llm = ScriptedLLM(script=[final("Not found in the contracts.")])
-    agent = build_agent([], SETTINGS, limits=DEFAULT_LIMITS, model=llm, checkpointer=InMemorySaver())
+    agent = build_agent([], SETTINGS, model=llm, checkpointer=InMemorySaver())
     ask(agent, "What is the capital of France?", thread_id="t1", limits=DEFAULT_LIMITS)
     return agent
 
@@ -61,7 +61,7 @@ def test_a_thread_id_with_a_slash_is_read_back():
     # Phase 10 review finding 2: POST /ask takes any thread_id, so a client
     # may write "user/42" and must be able to read it back.
     llm = ScriptedLLM(script=[final("Not found in the contracts.")])
-    agent = build_agent([], SETTINGS, limits=DEFAULT_LIMITS, model=llm, checkpointer=InMemorySaver())
+    agent = build_agent([], SETTINGS, model=llm, checkpointer=InMemorySaver())
     ask(agent, "What is the capital of France?", thread_id="user/42", limits=DEFAULT_LIMITS)
     response = client_for(agent).get("/conversations/user/42")
     assert response.status_code == 200
@@ -77,7 +77,7 @@ class DownLLM(ScriptedLLM):
 
 def test_a_question_that_got_a_503_comes_back_with_no_answer():
     # Phase 10 review finding 3: the question is saved before the LLM runs.
-    agent = build_agent([], SETTINGS, limits=DEFAULT_LIMITS, model=DownLLM(script=[]), checkpointer=InMemorySaver())
+    agent = build_agent([], SETTINGS, model=DownLLM(script=[]), checkpointer=InMemorySaver())
     api = client_for(agent)
     assert api.post("/ask", json={"question": "How many?", "thread_id": "t1"}).status_code == 503
     assert api.get("/conversations/t1").json()["turns"] == [{"question": "How many?", "answer": None, "sources": []}]

@@ -66,9 +66,7 @@ def test_its_prompt_keeps_the_rules_for_answering():
 
 def test_the_llm_sees_the_baseline_prompt_and_one_tool():
     llm = ScriptedLLM(script=[final("Not found in the contracts.")])
-    agent = build_agent(
-        build_baseline_tools(DEPS), SETTINGS, limits=DEFAULT_LIMITS, model=llm, system_prompt=BASELINE_PROMPT
-    )
+    agent = build_agent(build_baseline_tools(DEPS), SETTINGS, model=llm, system_prompt=BASELINE_PROMPT)
     result = ask(agent, "What is the capital of France?", thread_id="t1", limits=DEFAULT_LIMITS)
 
     first = llm.sent[0][0]

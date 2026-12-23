@@ -21,6 +21,7 @@ from neo4j import GraphDatabase
 
 from contract_graphrag.graph_model.normalize import normalize_graphs
 from contract_graphrag.graph_model.schema import ContractGraph, Relationship
+from contract_graphrag.http_client import open_http_client
 from contract_graphrag.ingestion.extraction.clause_check import CHECKED_DIR, stale_checks
 from contract_graphrag.ingestion.extraction.extract import CHUNKS_DIR, load_chunks
 from contract_graphrag.ingestion.graph.amends import amendment_links
@@ -141,7 +142,8 @@ def main() -> None:
     pdf_names = {p.stem: p.name for p in select_subset(CUAD_DIR) if p.stem in graphs}
     first_chunks = {key: load_chunks(CHUNKS_DIR / f"{key}.json")[0]["id"] for key in graphs}
     try:
-        doc_ids = resolve_doc_ids(OpenArchClient.from_settings(get_openarch_settings()), pdf_names)
+        with open_http_client() as http:
+            doc_ids = resolve_doc_ids(OpenArchClient.from_settings(get_openarch_settings(), http), pdf_names)
         # 3. Names normalized and ids swapped; the contracts and AMENDS edges to write.
         prepared, amends = load_plan(graphs, doc_ids, first_chunks, only=opts.only)
     except LoadError as error:

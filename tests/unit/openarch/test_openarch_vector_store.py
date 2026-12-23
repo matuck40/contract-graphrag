@@ -27,8 +27,8 @@ def store_answering(hits: list[dict]) -> tuple[OpenArchVectorStore, list[httpx2.
         sent.append(request)
         return httpx2.Response(200, json={"embeddings": hits})
 
-    oa = OpenArchClient("http://openarch.test", "user", "password")
-    oa._http = httpx2.Client(base_url="http://openarch.test", transport=httpx2.MockTransport(answer))
+    http = httpx2.Client(transport=httpx2.MockTransport(answer))
+    oa = OpenArchClient("http://openarch.test", "user", "password", http=http)
     return OpenArchVectorStore(oa), sent
 
 

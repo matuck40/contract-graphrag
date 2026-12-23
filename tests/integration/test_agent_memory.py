@@ -34,7 +34,7 @@ def test_the_second_question_sees_the_first(thread):
     settings = get_settings()
     llm = ScriptedLLM(script=[final("Three contracts."), final("Two of them.")])
     with open_checkpointer(get_postgres_settings()) as saver:
-        agent = build_agent([], settings, limits=DEFAULT_LIMITS, model=llm, checkpointer=saver)
+        agent = build_agent([], settings, model=llm, checkpointer=saver)
         ask(agent, "How many contracts bind Excite?", thread_id=thread, limits=DEFAULT_LIMITS)
         ask(agent, "And which are under New York law?", thread_id=thread, limits=DEFAULT_LIMITS)
     second = contents(llm.sent[1])
@@ -48,14 +48,14 @@ def test_memory_survives_a_restart(thread):
     llm = ScriptedLLM(script=[final("Three contracts."), final("Two of them.")])
     with open_checkpointer(get_postgres_settings()) as saver:
         ask(
-            build_agent([], settings, limits=DEFAULT_LIMITS, model=llm, checkpointer=saver),
+            build_agent([], settings, model=llm, checkpointer=saver),
             "How many contracts bind Excite?",
             thread_id=thread,
             limits=DEFAULT_LIMITS,
         )
     with open_checkpointer(get_postgres_settings()) as saver:  # a new connection, a new agent
         ask(
-            build_agent([], settings, limits=DEFAULT_LIMITS, model=llm, checkpointer=saver),
+            build_agent([], settings, model=llm, checkpointer=saver),
             "And under New York law?",
             thread_id=thread,
             limits=DEFAULT_LIMITS,
@@ -69,7 +69,7 @@ def test_another_thread_starts_empty(thread):
     llm = ScriptedLLM(script=[final("Three contracts."), final("Not found in the contracts.")])
     try:
         with open_checkpointer(get_postgres_settings()) as saver:
-            agent = build_agent([], settings, limits=DEFAULT_LIMITS, model=llm, checkpointer=saver)
+            agent = build_agent([], settings, model=llm, checkpointer=saver)
             ask(agent, "How many contracts bind Excite?", thread_id=thread, limits=DEFAULT_LIMITS)
             ask(agent, "And under New York law?", thread_id=other, limits=DEFAULT_LIMITS)
         assert "How many contracts bind Excite?" not in contents(llm.sent[1])
@@ -86,7 +86,7 @@ def test_our_answer_type_is_allowed_in_the_checkpoint(thread, caplog, recwarn, m
     settings = get_settings()
     llm = ScriptedLLM(script=[final("Three contracts."), final("Two of them.")])
     with open_checkpointer(get_postgres_settings()) as saver:
-        agent = build_agent([], settings, limits=DEFAULT_LIMITS, model=llm, checkpointer=saver)
+        agent = build_agent([], settings, model=llm, checkpointer=saver)
         ask(agent, "How many contracts bind Excite?", thread_id=thread, limits=DEFAULT_LIMITS)
         ask(agent, "And under New York law?", thread_id=thread, limits=DEFAULT_LIMITS)  # loads the saved FinalAnswer
     said = caplog.text + " ".join(str(w.message) for w in recwarn)

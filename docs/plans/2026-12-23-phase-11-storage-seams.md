@@ -61,12 +61,12 @@ question ─► search.py: embed (OpenAI) ─► VectorStore.search(vector, ...)
 
 ### Task 4: One shared HTTP client
 
-- [ ] `http_client.py`: `open_http_client()`, a context manager.
-- [ ] `OpenArchClient(base_url, user, password, http=...)`: base URL, login and repository header go with each request. `from_settings(settings, http)`.
-- [ ] `chat_model(settings, timeout_s, http)` and `embeddings_client(settings, timeout_s, http)` pass it to OpenAI (`http_client=`).
-- [ ] `open_clients()` opens it in its `with`, so it closes at shutdown; scripts and the ingestion entry points open their own.
-- [ ] Tests first: the three clients the API builds hold the same `httpx2.Client`; the client is closed when `open_clients()` exits; OpenArch requests still carry the base URL, login and repository header.
-- [ ] **Review:** the lifespan before and after.
+- [x] `http_client.py`: `open_http_client()`, a context manager.
+- [x] `OpenArchClient(base_url, user, password, http=...)`: base URL, login and repository header go with each request. `from_settings(settings, http)`.
+- [x] `chat_model(settings, timeout_s, http)` and `embeddings_client(settings, timeout_s, http)` pass it to OpenAI (`http_client=`).
+- [x] `open_clients()` opens it in its `with`, so it closes at shutdown; scripts and the ingestion entry points open their own.
+- [x] Tests first: the three clients the API builds hold the same `httpx2.Client`; the client is closed when `open_clients()` exits; OpenArch requests still carry the base URL, login and repository header.
+- [x] **Review:** the lifespan before and after. **Changed from the plan:** `build_agent` no longer builds the chat model when none is given; the caller passes `model=chat_model(..., http)`, so `model` is required and `limits` (used only for that model) left `build_agent`. A default would have hidden a model built without the shared client. `Clients` gained `http`. 420 tests and the 35 free integration tests pass.
 
 ### Task 5: Docs and checks
 

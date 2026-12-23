@@ -5,6 +5,7 @@ Costs one embedding of the question per run (well under US$ 0.001). The
 contract's doc_id is read from Neo4j, where phase 3 stored the OpenArch id.
 """
 
+import httpx2
 import pytest
 from openai import OpenAI
 
@@ -33,7 +34,7 @@ def test_hybrid_search_inside_one_contract(vitamin_doc_id):
         "Who owns the user data?",
         k=3,
         doc_id=vitamin_doc_id,
-        store=OpenArchVectorStore(OpenArchClient.from_settings(get_openarch_settings())),
+        store=OpenArchVectorStore(OpenArchClient.from_settings(get_openarch_settings(), httpx2.Client())),
         openai_client=OpenAI(api_key=settings.openai_api_key.get_secret_value()),
         settings=settings,
     )
