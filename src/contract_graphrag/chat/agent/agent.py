@@ -112,6 +112,7 @@ def ask(agent, question: str, thread_id: str, limits: ChatSettings) -> AgentAnsw
     steps = limits.agent_recursion_limit
     seconds = limits.agent_timeout_s
     deadline = time.monotonic() + seconds
+    state: dict = {}
     try:
         # stream() hands over the state after every graph step, so the clock is
         # checked between steps; a step itself is bounded by the LLM's timeout.
@@ -127,7 +128,10 @@ def ask(agent, question: str, thread_id: str, limits: ChatSettings) -> AgentAnsw
             if time.monotonic() > deadline and not _answered(state):
                 raise AgentLimitError(f"no answer within {seconds:g} seconds")
     except GraphRecursionError as error:
-        raise AgentLimitError(f"no answer within {steps} steps") from error
+        # The step limit can fire on a middleware's step after the final
+        # answer: that answer is kept too, for the same reason.
+        if not (state and _answered(state)):
+            raise AgentLimitError(f"no answer within {steps} steps") from error
     # A stop can leave a tool call without its answer in the saved state; the
     # next question of the thread repairs it (Deep Agents' PatchToolCalls).
     # The state holds the whole conversation; this question's part starts at
