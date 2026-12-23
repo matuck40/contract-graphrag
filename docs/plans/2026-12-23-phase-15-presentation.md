@@ -46,9 +46,9 @@ README.md (front page)                         docs/how-it-works.md (the build, 
 
 ### Task 3: The story moves to `docs/`
 
-- [ ] `docs/how-it-works.md`: the phase table, the figure, "How phase N works" 1 to 14, the design notes; image paths fixed for the new folder.
-- [ ] `docs/running.md`: the 11 steps, kind, reproducing the numbers, looking at the results.
-- [ ] **Review:** every image and link of both files resolves (a script checks the relative paths).
+- [x] `docs/how-it-works.md`: the phase table, the figure, "How phase N works" 1 to 14, the design notes; image paths fixed for the new folder.
+- [x] `docs/running.md`: the 11 steps, kind, reproducing the numbers, looking at the results.
+- [x] **Review:** every image and link of both files resolves: a test now checks every relative link and image of `README.md` and `docs/*.md`; moving the sections without fixing the paths turned it red (the figures of `how-it-works.md`), the fixed move turned it green.
 
 ### Task 4: The front page
 
