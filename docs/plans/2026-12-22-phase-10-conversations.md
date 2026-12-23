@@ -65,9 +65,9 @@ GET /conversations/abc ─► router ─► dependencies: repository.messages(ag
 
 ### Task 4: `conversations/service.py`: messages → turns
 
-- [ ] Tests on message lists: one turn; two turns; a second turn that cites a tool result of the first (the `/ask` rule, phase 5 review finding 5); a stopped turn (D3); a turn whose sources all fail.
-- [ ] `turns(messages)`: split at each human message; the final answer is the last AI message with no tool call; the check of Task 2 with the tool results so far.
-- [ ] **Review:** the split walked through on the two-turn test.
+- [x] Tests on message lists: one turn; two turns; a second turn that cites a tool result of the first (the `/ask` rule, phase 5 review finding 5); a stopped turn (D3); a turn whose sources all fail.
+- [x] `turns(messages)`: split at each human message; the final answer is the last AI message with no tool call; the check of Task 2 with the tool results so far.
+- [x] **Review:** the split walked through on the two-turn test. `schemas.py` (`Turn`, `Conversation`) came in this task, since the service returns `Turn`. 406 tests pass.
 
 ### Task 5: The route
 
