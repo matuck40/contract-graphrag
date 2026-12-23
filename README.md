@@ -31,7 +31,7 @@
 
 | Cross-document questions | Cost of the 40 questions | Every quote checked | Delivery |
 |---|---|---|---|
-| **9 of 20** answered, against 4 of 20 for plain RAG (12 against 5 after two fixes) | **US$ 0.09**, against US$ 0.33 for plain RAG | a quote not copied word for word from a tool result is dropped; 83% of the kept ones support their claim | CI on every push, 447 offline tests, API image 495 MB, runs on local Kubernetes |
+| **9 of 20** answered, against 4 of 20 for plain RAG (12 against 5 after two fixes) | **US$ 0.09**, against US$ 0.33 for plain RAG | a quote not copied word for word from a tool result is dropped; 83% of the kept ones support their claim | CI on every push, 449 offline tests, API image 495 MB, runs on local Kubernetes |
 
 ## Results
 
