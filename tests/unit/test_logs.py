@@ -5,6 +5,7 @@ import json
 import logging
 
 import structlog
+from api_fakes import client
 
 from contract_graphrag.logs import configure_logging
 
@@ -53,3 +54,47 @@ def test_one_line_per_outgoing_http_call_is_not_logged(capfd):
     configure_logging()
     logging.getLogger("httpx2").info('HTTP Request: POST https://api.openai.com "HTTP/1.1 200 OK"')
     assert capfd.readouterr().err == ""
+
+
+# --- The request id (Task 2): through the real app, with fake services. ---
+
+
+def test_each_request_gets_an_id_back(capfd):
+    response = client().get("/health")
+    request_id = response.headers["X-Request-ID"]
+    assert len(request_id) == 36  # a new UUID
+    [line] = [x for x in lines(capfd.readouterr().err) if x["event"] == "request"]
+    assert line["request_id"] == request_id
+    assert (line["method"], line["path"], line["status"]) == ("GET", "/health", 200)
+    assert isinstance(line["duration_ms"], int)
+
+
+def test_the_callers_request_id_is_kept(capfd):
+    # A proxy or the UI can then find its own request in our logs (plan D2).
+    response = client().get("/health", headers={"X-Request-ID": "ui-42"})
+    assert response.headers["X-Request-ID"] == "ui-42"
+    assert [x["request_id"] for x in lines(capfd.readouterr().err) if x["event"] == "request"] == ["ui-42"]
+
+
+def test_a_request_id_that_is_not_a_short_line_is_replaced(capfd):
+    response = client().get("/health", headers={"X-Request-ID": "x" * 500})
+    assert len(response.headers["X-Request-ID"]) == 36
+
+
+def test_a_500_is_logged_with_its_request_id(capfd):
+    def ask(question, thread_id):
+        raise KeyError("structured_response")
+
+    response = client(ask).post("/ask", json={"question": "Which contracts?"})
+    assert response.status_code == 500
+    logged = {x["event"]: x for x in lines(capfd.readouterr().err)}
+    assert logged["request"]["status"] == 500
+    assert logged["unexpected_error"]["request_id"] == logged["request"]["request_id"]
+
+
+def test_configuring_twice_keeps_one_line_per_event(capfd, caplog):
+    configure_logging()
+    configure_logging()  # create_app runs it each time
+    structlog.get_logger("contract_graphrag.test").info("once")
+    assert len(lines(capfd.readouterr().err)) == 1
+    assert "once" in caplog.text  # pytest's own capture still works

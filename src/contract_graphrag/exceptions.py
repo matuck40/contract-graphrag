@@ -1,17 +1,16 @@
 """Errors every part of the API shares: a service down (503) and the rest (500)."""
 
-import logging
-
 import httpx2
 import openai
 import psycopg
+import structlog
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from neo4j.exceptions import ServiceUnavailable, SessionExpired
 
 from contract_graphrag.openarch.exceptions import OpenArchError
 
-log = logging.getLogger(__name__)
+log = structlog.get_logger(__name__)
 
 # A dependency that cannot be reached: Neo4j, OpenArch, Postgres, or the
 # OpenAI API itself. The client gets 503 ("try again later"), not 500.
@@ -32,5 +31,5 @@ class ServiceDown(HTTPException):
 
 async def unexpected_error(request: Request, error: Exception) -> JSONResponse:
     # Details go to the logs (and LangSmith), never to the client (spec 6.5).
-    log.exception("unexpected error on %s", request.url.path, exc_info=error)
+    log.exception("unexpected_error", path=request.url.path, exc_info=error)
     return JSONResponse({"detail": "Internal error."}, status_code=500)
