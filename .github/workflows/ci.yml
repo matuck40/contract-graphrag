@@ -33,8 +33,16 @@ jobs:
       - name: The API image has no ingestion packages
         run: |
           packages=$(python3 -c "import re, tomllib; g = tomllib.load(open('pyproject.toml', 'rb'))['dependency-groups']['ingestion']; print(*(re.split('[<>=!~; []', r)[0] for r in g))")
+          # By distribution name, as written in pyproject.toml: an import name
+          # can differ (a dash becomes "_", pymupdf is imported as fitz).
           docker run --rm contract-graphrag:ci python -c '
-          import sys, importlib.util as u
-          found = [p for p in sys.argv[1:] if u.find_spec(p)]
+          import sys
+          from importlib.metadata import PackageNotFoundError, distribution
+          def installed(name):
+              try:
+                  return bool(distribution(name))
+              except PackageNotFoundError:
+                  return False
+          found = [p for p in sys.argv[1:] if installed(p)]
           sys.exit(f"in the API image: {found}") if found else print("not in the API image:", *sys.argv[1:])
           ' $packages
