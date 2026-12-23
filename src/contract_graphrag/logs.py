@@ -15,6 +15,7 @@ import uuid
 
 import structlog
 from fastapi import Request, Response
+from structlog.tracebacks import ExceptionDictTransformer
 
 # Run on every line, from structlog or from the standard library: the bound
 # request values, the level, the logger's name and a UTC timestamp.
@@ -42,7 +43,10 @@ def configure_logging(level: int = logging.INFO) -> None:
         foreign_pre_chain=SHARED,  # lines from the standard library get the same fields
         processors=[
             structlog.stdlib.ProcessorFormatter.remove_processors_meta,
-            structlog.processors.dict_tracebacks,  # an exception becomes a field, not extra lines
+            # An exception becomes a field, not extra lines. Without the local
+            # variables of each frame (structlog's default shows them): they
+            # hold the question's text and, in a driver's frames, passwords.
+            structlog.processors.ExceptionRenderer(ExceptionDictTransformer(show_locals=False)),
             structlog.processors.JSONRenderer(),
         ],
     )

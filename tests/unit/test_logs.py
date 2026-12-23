@@ -6,6 +6,7 @@ import logging
 
 import structlog
 from api_fakes import answer, client
+from neo4j.exceptions import ServiceUnavailable
 
 from contract_graphrag.chat.agent.agent import AgentLimitError, Source
 from contract_graphrag.logs import configure_logging
@@ -136,3 +137,38 @@ def test_a_stopped_agent_is_an_event_with_its_reason(capfd):
     client(ask).post("/ask", json={"question": "Which contracts?", "thread_id": "abc"})
     [stopped] = [x for x in lines(capfd.readouterr().err) if x["event"] == "agent_stopped"]
     assert stopped["thread_id"] == "abc" and "12 steps" in stopped["reason"]
+
+
+# --- Phase 12 review: what an error line must not carry. ---
+
+CLIENT_QUESTION = "SECRET CLIENT QUESTION about Acme"
+
+
+def test_an_error_line_holds_no_question_and_no_local_variables(capfd):
+    # Review finding 1: a traceback with every frame's local variables put
+    # the question (and, through psycopg, a database password) in the logs.
+    def fails(question, thread_id):
+        raise KeyError("structured_response")
+
+    def down(question, thread_id):
+        raise ServiceUnavailable("Unable to connect")
+
+    for ask in (fails, down):
+        client(ask).post("/ask", json={"question": CLIENT_QUESTION, "thread_id": "abc"})
+    output = capfd.readouterr().err
+    assert "SECRET CLIENT QUESTION" not in output
+    assert '"locals"' not in output
+    assert "KeyError" in output and "ServiceUnavailable" in output  # the error itself is kept
+
+
+def test_a_password_in_a_failing_frame_stays_out(capfd):
+    configure_logging()
+
+    def connect(conninfo):
+        raise OSError("connection refused")
+
+    try:
+        connect("postgresql://app:hunter2pw@127.0.0.1:1/db")
+    except OSError:
+        structlog.get_logger("contract_graphrag.test").exception("service_down")
+    assert "hunter2pw" not in capfd.readouterr().err
