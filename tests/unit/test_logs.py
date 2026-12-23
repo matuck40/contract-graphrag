@@ -5,8 +5,9 @@ import json
 import logging
 
 import structlog
-from api_fakes import client
+from api_fakes import answer, client
 
+from contract_graphrag.chat.agent.agent import AgentLimitError, Source
 from contract_graphrag.logs import configure_logging
 
 
@@ -98,3 +99,40 @@ def test_configuring_twice_keeps_one_line_per_event(capfd, caplog):
     structlog.get_logger("contract_graphrag.test").info("once")
     assert len(lines(capfd.readouterr().err)) == 1
     assert "once" in caplog.text  # pytest's own capture still works
+
+
+# --- Done when (Task 3): one POST /ask followed through its lines. ---
+
+
+def test_one_question_can_be_followed_through_the_logs(capfd):
+    def ask(question, thread_id):
+        # One source holds, one was invented: /ask keeps one, drops one.
+        return answer(
+            Source(chunk_id="c1", quote="Neither party may assign"), Source(chunk_id="c1", quote="an invented sentence")
+        )
+
+    response = client(ask).post("/ask", json={"question": "Which contracts?", "thread_id": "abc"})
+    assert response.status_code == 200
+    logged = lines(capfd.readouterr().err)
+    request_id = response.headers["X-Request-ID"]
+
+    assert {x["request_id"] for x in logged} == {request_id}  # every line, one request
+    events = [x["event"] for x in logged]
+    assert events == ["ask_received", "source_dropped", "ask_answered", "request"]
+    by_event = {x["event"]: x for x in logged}
+    for event in ("ask_received", "source_dropped", "ask_answered"):
+        assert by_event[event]["thread_id"] == "abc"
+    assert by_event["ask_received"]["question_chars"] == len("Which contracts?")
+    assert "Which contracts?" not in json.dumps(logged)  # the question itself is not logged
+    assert by_event["ask_answered"]["tool_calls"] == ["filter_contracts"]
+    assert (by_event["ask_answered"]["sources_kept"], by_event["ask_answered"]["sources_dropped"]) == (1, 1)
+    assert by_event["request"]["status"] == 200
+
+
+def test_a_stopped_agent_is_an_event_with_its_reason(capfd):
+    def ask(question, thread_id):
+        raise AgentLimitError("no answer within 12 steps")
+
+    client(ask).post("/ask", json={"question": "Which contracts?", "thread_id": "abc"})
+    [stopped] = [x for x in lines(capfd.readouterr().err) if x["event"] == "agent_stopped"]
+    assert stopped["thread_id"] == "abc" and "12 steps" in stopped["reason"]

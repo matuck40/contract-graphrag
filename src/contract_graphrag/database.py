@@ -5,7 +5,6 @@ and loads it again when the next question of that thread arrives (spec 5.4).
 The agent never calls it as a tool; it is handed to build_agent.
 """
 
-import logging
 import threading
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -13,6 +12,7 @@ from functools import lru_cache
 from typing import cast
 
 import psycopg
+import structlog
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from psycopg.rows import dict_row
@@ -20,7 +20,7 @@ from psycopg_pool import ConnectionPool
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-log = logging.getLogger(__name__)
+log = structlog.get_logger(__name__)
 
 # Our own classes that end up in a checkpoint: the structured answer is saved
 # with the conversation. LangGraph only rebuilds classes it was told about
@@ -93,7 +93,7 @@ def open_checkpointer(settings: PostgresSettings, connect_timeout_s: float = 5) 
         try:
             saver.ensure_tables()
         except psycopg.OperationalError as error:
-            log.warning("Postgres is not answering yet; the memory tables will be created later: %s", error)
+            log.warning("postgres_not_ready", detail="the memory tables will be created later", error=str(error))
         yield saver
 
 
