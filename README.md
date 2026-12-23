@@ -554,20 +554,23 @@ chunks sent, text by text, and reports the contract as failed if not.
 **5. Search.**
 
 ```python
-from openai import OpenAI
 from contract_graphrag.chat.tools.search import search_chunks
+from contract_graphrag.clients import embeddings_client
 from contract_graphrag.config import get_settings
+from contract_graphrag.http_client import TIMEOUT_S, open_http_client
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.config import get_openarch_settings
+from contract_graphrag.openarch.vector_store import OpenArchVectorStore
 
 settings = get_settings()
-hits = search_chunks(
-    "How can the agreement be terminated?",
-    k=5,
-    oa=OpenArchClient.from_settings(get_openarch_settings()),
-    openai_client=OpenAI(api_key=settings.openai_api_key.get_secret_value()),
-    settings=settings,
-)
+with open_http_client() as http:  # one HTTP client for OpenArch and OpenAI
+    hits = search_chunks(
+        "How can the agreement be terminated?",
+        k=5,
+        store=OpenArchVectorStore(OpenArchClient.from_settings(get_openarch_settings(), http)),
+        openai_client=embeddings_client(settings, TIMEOUT_S, http),
+        settings=settings,
+    )
 for hit in hits:
     print(f"{hit.score:.3f}  {hit.text[:80]}")
 ```

@@ -35,9 +35,9 @@ README.md (front page)                         docs/how-it-works.md (the build, 
 
 ### Task 1: Code examples that type-check
 
-- [ ] Test first: every `python` block of `README.md` and `docs/*.md` passes `ty check`; it fails on the search example.
-- [ ] Fix the example.
-- [ ] **Review:** `make check`; a mutation (a wrong argument name) turns the test red.
+- [x] Test first: every `python` block of `README.md` and `docs/*.md` passes `ty check`; it fails on the search example.
+- [x] Fix the example: `store=OpenArchVectorStore(...)`, the OpenAI client from `embeddings_client`, both on `open_http_client()`. Type-checked only: running it makes one embedding call (paid, a fraction of a cent).
+- [x] **Review:** `make check`; a mutation (`kk=5`) turned the test red.
 
 ### Task 2: The phases figure
 
