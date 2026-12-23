@@ -9,7 +9,7 @@ from api_fakes import answer, client
 from neo4j.exceptions import ServiceUnavailable
 
 from contract_graphrag.chat.agent.agent import AgentLimitError, Source
-from contract_graphrag.logs import configure_logging
+from contract_graphrag.logs import _request_id, configure_logging
 
 
 def lines(captured: str) -> list[dict]:
@@ -172,3 +172,31 @@ def test_a_password_in_a_failing_frame_stays_out(capfd):
     except OSError:
         structlog.get_logger("contract_graphrag.test").exception("service_down")
     assert "hunter2pw" not in capfd.readouterr().err
+
+
+def test_a_500_sends_its_request_id_back(capfd):
+    # Review finding 2: the caller most needs the id when the request failed.
+    def fails(question, thread_id):
+        raise KeyError("structured_response")
+
+    response = client(fails).post("/ask", json={"question": "Which contracts?"})
+    assert response.status_code == 500
+    [request] = [x for x in lines(capfd.readouterr().err) if x["event"] == "request"]
+    assert response.headers["X-Request-ID"] == request["request_id"]
+
+
+def test_a_failing_question_leaves_a_line_with_its_thread(capfd):
+    # Review finding 3: the 500 handler and the request line run outside the
+    # route's thread, so they cannot see thread_id; the service names it.
+    def fails(question, thread_id):
+        raise KeyError("structured_response")
+
+    client(fails).post("/ask", json={"question": "Which contracts?", "thread_id": "abc"})
+    [failed] = [x for x in lines(capfd.readouterr().err) if x["event"] == "ask_failed"]
+    assert failed["thread_id"] == "abc" and failed["error"] == "KeyError"
+
+
+def test_a_sent_request_id_with_a_control_character_is_replaced():
+    # Review finding 4: it would break the line it is written into.
+    assert _request_id("ui\t42") != "ui\t42"
+    assert _request_id("ui-42") == "ui-42"

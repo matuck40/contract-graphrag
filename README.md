@@ -422,7 +422,14 @@ CloudWatch) can search them by field. Every line of a request carries its
 - **Events, not sentences.** `POST /ask` logs `ask_received` (the
   question's length, never its text: it may hold client data),
   `source_dropped` for each quote the check rejected, then `ask_answered`
-  (tool calls, sources kept and dropped) or `agent_stopped`.
+  (tool calls, sources kept and dropped) or `agent_stopped`. A question
+  that fails also leaves `ask_failed` with its `thread_id`: the `request`
+  line and the 500's traceback are written outside the route's thread, so
+  they carry the `request_id` only, which joins them.
+- **No local variables in tracebacks.** structlog can add each frame's
+  variables to an exception; they held the question's text and, in a
+  database driver's frames, passwords, so they are off, and a test checks
+  that neither reaches the output.
 
 To follow one request in the container's output:
 

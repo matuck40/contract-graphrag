@@ -65,6 +65,11 @@ def answer_question(ask: Ask, busy: BusyThreads, question: str, thread_id: str) 
         except SERVICE_ERRORS as error:
             log.exception("service_down")
             raise ServiceDown() from error
+        except Exception as error:
+            # The 500 handler logs the traceback, but outside this thread it
+            # cannot see thread_id: this line ties the thread to the failure.
+            log.error("ask_failed", error=type(error).__name__)
+            raise
 
     kept, dropped = check_sources(result.sources, result.tool_results)
     for reason in dropped:

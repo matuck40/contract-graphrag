@@ -12,6 +12,7 @@ import logging
 import sys
 import time
 import uuid
+from collections.abc import Awaitable, Callable
 
 import structlog
 from fastapi import Request, Response
@@ -81,7 +82,7 @@ def _request_id(sent: str | None) -> str:
     return str(uuid.uuid4())
 
 
-async def log_requests(request: Request, call_next) -> Response:
+async def log_requests(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
     """HTTP middleware: bind a request id to every line the request writes,
     send it back as a header, and write one `request` line at the end with
     the status and the time it took. FastAPI copies the bound values into
