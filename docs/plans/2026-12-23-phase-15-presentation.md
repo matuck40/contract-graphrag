@@ -1,0 +1,67 @@
+# Phase 15: Presentation — Implementation Plan
+
+> Tasks are done one at a time, in order. Each ends with a **Review** step. Claude writes all code and tests (dev-com-lucca plugin: `modo-dev` + `professor` + `readme`). The user asked on 2026-12-23 for the remaining phases to run without stopping: decisions below were taken by Claude, with the alternatives written down; commits, push, PR and merge go ahead once `make check` and CI pass.
+
+**Goal:** the README becomes the repository's front page: what it is, that it works, the numbers, how to run it. The story of how it was built moves to `docs/`.
+
+**Why:** the repository is public and goes on a CV. Today the README opens with a 15-row phase table and fourteen "How phase N works" sections before the first command; a visitor wants the product and the result first.
+
+```
+README.md (front page)                         docs/how-it-works.md (the build, phase by phase)
+  logo · name · one sentence · badges            phase table + phases figure (15 phases)
+  screenshot of the page (phase 14)              "How phase 1..14 works", moved as they are
+  highlights: measured facts                     design notes
+  Results: the phase 6 table + command         docs/running.md (every step in detail)
+  How it works: architecture + one paragraph     the 11 steps, kind, reproducing, looking
+  Get started: the commands, the cost first      at the results
+  Development · Status and limits · Data, license
+```
+
+## Global Constraints
+
+- **Done when:** the README follows the order of the `readme` skill; every number in it comes from a file of the repository; the code examples type-check (a test); `make install` and `make check` pass in a fresh clone; on GitHub, in a branch, the badges load and the images and links work, in the light and the dark theme; `make check` passes locally and in CI.
+- **No paid call. Cost: US$ 0.** English only. No visibility change.
+
+## Decisions (taken without stopping; alternatives kept here)
+
+- **D1. The name stays `contract-graphrag`.** It says what it is; renaming the repository breaks the links already on a CV and a profile. *Alternative:* three new names for the user to choose from: left to the user, as a separate decision.
+- **D2. A simple logo of our own,** `docs/brand/logo.svg`: a contract page whose lines connect to graph nodes, on a dark rounded square, so one file reads on GitHub's light and dark themes. *Alternative:* two files with `<picture>`: more to keep in step for no gain at 128 px.
+- **D3. The phase story moves to `docs/how-it-works.md`, unchanged;** the detailed run steps to `docs/running.md`. The README keeps the shortest path and links to both. *Alternative:* keep everything in the README: 800 lines before the license.
+- **D4. Badges:** CI, Python 3.12, FastAPI, Ruff, license; `flat-square`. No coverage badge: CI does not measure it.
+- **D5. A test type-checks the Python examples of the Markdown docs.** The README's search example has been wrong since phase 11 (`oa=` instead of `store=`), and no test saw it. The test extracts each `python` block and runs ty on it.
+- **D6. The phases figure** (still 8 phases) is redrawn for 15 from `docs/phases.json` by `scripts/draw_phases.py`, so it can be edited again.
+
+## Tasks
+
+### Task 1: Code examples that type-check
+
+- [ ] Test first: every `python` block of `README.md` and `docs/*.md` passes `ty check`; it fails on the search example.
+- [ ] Fix the example.
+- [ ] **Review:** `make check`; a mutation (a wrong argument name) turns the test red.
+
+### Task 2: The phases figure
+
+- [ ] `docs/phases.json`, `scripts/draw_phases.py`, `docs/phases.svg` with 15 phases.
+- [ ] **Review:** rendered and checked.
+
+### Task 3: The story moves to `docs/`
+
+- [ ] `docs/how-it-works.md`: the phase table, the figure, "How phase N works" 1 to 14, the design notes; image paths fixed for the new folder.
+- [ ] `docs/running.md`: the 11 steps, kind, reproducing the numbers, looking at the results.
+- [ ] **Review:** every image and link of both files resolves (a script checks the relative paths).
+
+### Task 4: The front page
+
+- [ ] `docs/brand/logo.svg`.
+- [ ] README in the skill's order: top, screenshot, highlights, Results, How it works, Get started, Development, Status and limits, Data and license.
+- [ ] **Review:** every number traced to its file; links checked; in a fresh clone, `make install` and `make check`.
+
+### Task 5: On GitHub
+
+- [ ] Push the branch; open its README on GitHub in the light and the dark theme: badges, logo, images, section links.
+- [ ] **Review:** screenshots read.
+
+### Task 6: Before the PR
+
+- [ ] `dev-com-lucca:revisor`; findings fixed and written here.
+- [ ] PR, CI, merge.
