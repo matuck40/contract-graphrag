@@ -41,8 +41,8 @@ README.md (front page)                         docs/how-it-works.md (the build, 
 
 ### Task 2: The phases figure
 
-- [ ] `docs/phases.json`, `scripts/draw_phases.py`, `docs/phases.svg` with 15 phases.
-- [ ] **Review:** rendered and checked.
+- [x] `docs/phases.json`, `scripts/draw_phases.py`, `docs/phases.svg` with 15 phases (same style as the old one).
+- [x] **Review:** rendered and checked.
 
 ### Task 3: The story moves to `docs/`
 
