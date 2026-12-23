@@ -272,7 +272,8 @@ Response `200`, the turns in the order they were asked:
 - Each turn has the answer and sources `POST /ask` returned: the sources are
   checked again, with the same rule, against what the tools returned in the
   conversation up to that turn.
-- A question the agent stopped on (`504`) is kept, with `answer: null`.
+- A question `POST /ask` gave no answer to (`504`, `503` or `500`) is kept,
+  with `answer: null`: the question is saved before the agent runs.
 - The agent's tool calls are not shown: the client never saw them.
 - `404` when nothing is saved under that `thread_id`.
 

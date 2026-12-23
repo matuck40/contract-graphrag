@@ -83,5 +83,8 @@ GET /conversations/abc ─► router ─► dependencies: repository.messages(ag
 
 ### Task 7: Before the PR
 
-- [ ] `dev-com-lucca:revisor` on the branch; findings to the user; accepted ones fixed with a test and written here.
+- [x] `dev-com-lucca:revisor` on the branch (2026-12-23): `make check` green, layers clean, the 66 real threads in the local Postgres all read without error (read-only, no LLM). Three findings, each reproduced; all fixed, the user having asked to work without stopping:
+  - **1 (critical).** The step limit can fire on a middleware step *after* the LLM's final answer (5 tool calls at limit 12): `/ask` returned 504 while the thread saved the answer, so the read-back showed a reply the client never got. Fixed at the cause, in `ask()`: an answer already given is kept, as a late one already was for the time limit (bc4341e). `/ask` now answers 200 in that case: a change to `/ask`, the only one in this phase.
+  - **2 (important).** `thread_id` `user/42` (any string is accepted by `/ask`) could not be read back: the route is now `{thread_id:path}` (bda25c6).
+  - **3 (minor).** `answer: null` also covers 503 and 500 (the question is saved before the LLM runs); the schema comment, spec 6.4 and README said 504 only. Text fixed; a test pins the 503 case.
 - [ ] PR text, push and PR only with the user's yes.

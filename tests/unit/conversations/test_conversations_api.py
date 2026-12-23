@@ -5,6 +5,8 @@ an agent with a scripted LLM and an in-memory checkpointer. No network."""
 from types import SimpleNamespace
 from typing import cast
 
+import httpx2  # the HTTP library the openai SDK uses; its errors take its Request
+import openai
 import psycopg
 from fake_llm import ScriptedLLM, final
 from fastapi.testclient import TestClient
@@ -30,7 +32,7 @@ class FakeSaver:
 
 def client_for(agent, saver=None) -> TestClient:
     app = create_app()
-    clients = cast(Clients, SimpleNamespace(agent=agent, saver=saver or FakeSaver()))
+    clients = cast(Clients, SimpleNamespace(agent=agent, saver=saver or FakeSaver(), limits=DEFAULT_LIMITS))
     app.dependency_overrides[get_clients] = lambda: clients
     return TestClient(app, raise_server_exceptions=False)
 
@@ -64,6 +66,21 @@ def test_a_thread_id_with_a_slash_is_read_back():
     response = client_for(agent).get("/conversations/user/42")
     assert response.status_code == 200
     assert response.json()["thread_id"] == "user/42"
+
+
+class DownLLM(ScriptedLLM):
+    """An LLM whose API cannot be reached."""
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        raise openai.APIConnectionError(request=httpx2.Request("POST", "https://api.openai.com"))
+
+
+def test_a_question_that_got_a_503_comes_back_with_no_answer():
+    # Phase 10 review finding 3: the question is saved before the LLM runs.
+    agent = build_agent([], SETTINGS, limits=DEFAULT_LIMITS, model=DownLLM(script=[]), checkpointer=InMemorySaver())
+    api = client_for(agent)
+    assert api.post("/ask", json={"question": "How many?", "thread_id": "t1"}).status_code == 503
+    assert api.get("/conversations/t1").json()["turns"] == [{"question": "How many?", "answer": None, "sources": []}]
 
 
 def test_a_thread_with_nothing_saved_is_404():

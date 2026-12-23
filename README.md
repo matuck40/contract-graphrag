@@ -360,8 +360,8 @@ each question with the answer and sources the client was given.
   (`check_sources`, `shown_answer`) and the tool results of the conversation
   so far. A quote `/ask` dropped stays dropped.
 - **Turns, not raw messages.** The agent's tool calls stay out: the client
-  never saw them. A question the agent stopped on (504) is kept with
-  `answer: null`.
+  never saw them. A question that got no answer (504, 503 or 500) is kept
+  with `answer: null`.
 - **Errors in the dependency.** `valid_conversation` reads the thread before
   the route runs: 404 when nothing is saved, 503 when Postgres is down.
 

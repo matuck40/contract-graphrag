@@ -26,7 +26,8 @@ def _split(messages: list[AnyMessage]) -> list[tuple[HumanMessage, list[AnyMessa
 
 def _final_answer(after: list[AnyMessage]) -> FinalAnswer | None:
     """The turn's answer: its last message, when it is the LLM's reply with no
-    tool call (the JSON of FinalAnswer). None when the agent stopped first."""
+    tool call (the JSON of FinalAnswer). None when /ask gave none
+    (a limit, a service down, an error)."""
     last = after[-1] if after else None
     if isinstance(last, AIMessage) and not last.tool_calls:
         return FinalAnswer.model_validate_json(last.text)

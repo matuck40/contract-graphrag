@@ -9,7 +9,7 @@ class Turn(BaseModel):
     """One question with the answer and sources POST /ask gave."""
 
     question: str
-    answer: str | None  # None: the agent stopped before answering (504)
+    answer: str | None  # None: /ask gave no answer (504, 503 or 500); the question is saved first
     sources: list[CheckedSource]
 
 
