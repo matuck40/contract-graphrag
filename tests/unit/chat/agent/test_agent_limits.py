@@ -47,6 +47,17 @@ def test_it_stops_after_the_step_limit():
         ask(agent, "How many?", thread_id="t1", limits=s)
 
 
+def test_an_answer_given_before_the_step_limit_fires_is_kept():
+    # Phase 10 review finding 1: with 5 tool calls the LLM answers at step 11,
+    # and the limit of 12 fires on a middleware step after it. The answer is
+    # saved in the thread, so a 504 would leave it remembering a reply the
+    # client never saw (and GET /conversations would show it).
+    s = limits(agent_recursion_limit=12, agent_timeout_s=60)
+    llm = ScriptedLLM(script=[*loop_forever(5), final("Three contracts.")])
+    agent = build_agent(tools(), SETTINGS, limits=s, model=llm)
+    assert ask(agent, "How many?", thread_id="t1", limits=s).answer == "Three contracts."
+
+
 def test_it_stops_after_the_time_limit():
     s = limits(agent_recursion_limit=100, agent_timeout_s=0.5)
     agent = build_agent(tools(), SETTINGS, limits=s, model=ScriptedLLM(script=loop_forever()))

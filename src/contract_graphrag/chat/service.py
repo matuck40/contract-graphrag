@@ -12,7 +12,7 @@ from contextlib import contextmanager
 import openai
 
 from contract_graphrag.chat.agent.agent import AgentAnswer, AgentLimitError
-from contract_graphrag.chat.agent.sources import check_sources
+from contract_graphrag.chat.agent.sources import check_sources, shown_answer
 from contract_graphrag.chat.exceptions import AgentStopped, ConversationBusy
 from contract_graphrag.chat.schemas import AskResponse
 from contract_graphrag.exceptions import SERVICE_ERRORS, ServiceDown
@@ -22,8 +22,6 @@ log = logging.getLogger(__name__)
 
 # One question in one conversation: (question, thread_id) → the agent's answer.
 Ask = Callable[[str, str], AgentAnswer]
-
-UNVERIFIED = "\n\n(The sources given for this answer could not be verified, so none is shown.)"
 
 
 class BusyThreads:
@@ -57,7 +55,7 @@ def answer_question(ask: Ask, busy: BusyThreads, question: str, thread_id: str) 
             raise AgentStopped(str(error)) from error
         except openai.APITimeoutError as error:
             # Checked before SERVICE_ERRORS: openai counts a timeout as a
-            # connection error, but it is the time limit (spec 6.4).
+            # connection error, but it is the time limit (spec 6.5).
             raise AgentStopped("the language model did not answer in time") from error
         except SERVICE_ERRORS as error:
             log.exception("a service is down")
@@ -66,5 +64,4 @@ def answer_question(ask: Ask, busy: BusyThreads, question: str, thread_id: str) 
     kept, dropped = check_sources(result.sources, result.tool_results)
     for reason in dropped:
         log.warning("source dropped (thread %s): %s", thread_id, reason)
-    text = result.answer + (UNVERIFIED if result.sources and not kept else "")
-    return AskResponse(answer=text, sources=kept, thread_id=thread_id)
+    return AskResponse(answer=shown_answer(result.answer, result.sources, kept), sources=kept, thread_id=thread_id)
