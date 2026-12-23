@@ -31,7 +31,7 @@ The full design is in [docs/spec.md](docs/spec.md).
 | 10. Conversations | `GET /conversations/{thread_id}`: a conversation read back | **Done** |
 | 11. Storage seams | Vector store interface, one shared HTTP client | **Done** |
 | 12. Logs | Structured JSON logs with a request id and the thread id | **Done** |
-| 13. Lean image | API-only Docker image, CI updated | Planned |
+| 13. Lean image | API-only Docker image, CI updated | **Done** |
 | 14. UI | A small web page to ask questions | Planned |
 | 15. Presentation | Results table, final README | Planned |
 
@@ -283,10 +283,11 @@ One script, `scripts/kind-up.sh`, does every step.
 
 ![Phase 7: from the repository to an answer on a local kind cluster](docs/delivery-pipeline.svg)
 
-- **One image, two commands.** The API pod runs `uvicorn`; the ingestion Job
-  runs `python -m contract_graphrag.ingestion.pipeline` and stops. The image holds only
-  the virtual environment, runs as a non-root user, and carries no `.env`,
-  data or notes (`.dockerignore`).
+- **One image, two commands (two images since phase 13).** The API pod runs
+  `uvicorn`; the ingestion Job runs `python -m contract_graphrag.ingestion.pipeline`
+  and stops. The image holds only the virtual environment, runs as a non-root
+  user, and carries no `.env`, data or notes (`.dockerignore`). Phase 13 gave
+  the Job its own image, so the API's leaves out the ingestion packages.
 - **No secret in the repository.** The manifests name the Secret
   `contract-graphrag-secrets`; its values come from `.env` on your machine,
   written into the cluster by the script. In production a secret store
@@ -443,6 +444,41 @@ the question's lines, and the question's text nowhere. The API image on
 Docker Compose writes every line, uvicorn's included, as JSON. `make check`
 passes with 433 offline tests.
 
+## How phase 13 works
+
+The API image no longer carries what only the ingestion uses. Two images
+come from one `Dockerfile`: the API's, and the ingestion Job's.
+
+![Phase 13: the API image built without the ingestion packages](docs/lean-image-pipeline.svg)
+
+- **A dependency group for the ingestion side.** `pyarrow` (Parquet files,
+  155 MB) and `liteparse` (PDF parsing, 32 MB) are imported only under
+  `ingestion/`, so they moved from the project's dependencies to an
+  `ingestion` group in `pyproject.toml`. `default-groups` keeps it installed
+  by a plain `uv sync` or `uv run`, so nothing changes on a laptop.
+- **Two targets, one file.** The build stage installs the locked packages
+  without any group; the `ingestion` target adds the group, and the `api`
+  target, the last one, leaves it out. A plain `docker build .` still gives
+  the API.
+- **Checked twice.** A test imports the API in a fresh interpreter where
+  both packages are blocked, so an import added by mistake fails `make
+  check`. CI builds both images and fails if the API image holds a package
+  of the group; the list is read from `pyproject.toml`, so it lives in one
+  place.
+- **The Job gets its own image.** `k8s/ingest-job.yaml` runs
+  `contract-graphrag-ingestion`; `scripts/kind-up.sh` builds and loads both.
+
+```bash
+docker build -t contract-graphrag .                                 # the API
+docker build --target ingestion -t contract-graphrag-ingestion .    # the ingestion Job
+```
+
+**Result.** The API image is 495 MB, down from 760 MB in phase 12 (758 MB
+in phase 7): its packages take 231 MB instead of 418 MB, and neither
+`pyarrow`, `liteparse` nor the dev tools are in it. On Docker Compose it
+answers `GET /health` with 200 and every service "ok". The ingestion image
+imports the pipeline. `make check` passes with 440 offline tests.
+
 ## Running it
 
 Requirements: [uv](https://docs.astral.sh/uv/), Docker, and an OpenAI API key.
@@ -585,14 +621,14 @@ give Docker at least 6 GB and stop the Compose services first
 (`docker compose -f infra/docker-compose.yml stop`).
 
 ```bash
-scripts/kind-up.sh            # cluster, image, Secret from .env, k8s/, API (about 6 minutes the first time)
+scripts/kind-up.sh            # cluster, images, Secret from .env, k8s/, API (about 6 minutes the first time)
 kubectl get pods              # six Running, mongodb-init and ingest Completed
 kubectl logs job/ingest       # ends with "pipeline done: 30 contracts in OpenArch and Neo4j"
 kubectl port-forward svc/api 8000:8000
 ```
 
 Then ask as in step 11. Run the script again after changing `.env` or the
-code: it rebuilds the image, rewrites the Secret and restarts the API. A
+code: it rebuilds the images, rewrites the Secret and restarts the API. A
 finished Job does not run again by itself: after changing the ingestion or
 load code, or `k8s/ingest-job.yaml`, use `scripts/kind-up.sh --reload`
 (a finished Job cannot be edited; after changing the `mongodb-init` Job, run
@@ -727,7 +763,7 @@ tests/             unit/ mirrors the source folders; integration/;
                    fixtures/ (the hand-written ground truth); shared fakes
 infra/             docker-compose.yml, kind-config.yaml
 k8s/               Kubernetes manifests: services, API, ingestion Job
-Dockerfile         the image for the API and the Job
+Dockerfile         two images: the API (the default) and the ingestion Job
 .github/           CI: tests and image build on every push
 docs/              spec, plans, images
 ```

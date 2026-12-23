@@ -314,6 +314,7 @@ wheels = [
 name = "contract-graphrag"
 version = "0.1.0"
 source = { editable = "." }
+default-groups = ["dev", "ingestion"]
 dependencies = [
     { name = "deepagents" },
     { name = "fastapi" },
@@ -321,12 +322,10 @@ dependencies = [
     { name = "langchain-openai" },
     { name = "langgraph-checkpoint-postgres" },
     { name = "langsmith" },
-    { name = "liteparse" },
     { name = "neo4j" },
     { name = "openai" },
     { name = "psycopg", extra = ["binary"] },
     { name = "psycopg-pool" },
-    { name = "pyarrow" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "structlog" },
@@ -339,6 +338,10 @@ dev = [
     { name = "ruff" },
     { name = "ty" },
 ]
+ingestion = [
+    { name = "liteparse" },
+    { name = "pyarrow" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -348,12 +351,10 @@ requires-dist = [
     { name = "langchain-openai", specifier = ">=1.8.8" },
     { name = "langgraph-checkpoint-postgres", specifier = ">=3.2.1" },
     { name = "langsmith", specifier = ">=0.16.10" },
-    { name = "liteparse", specifier = ">=2.21.5" },
     { name = "neo4j", specifier = ">=6.4.1" },
     { name = "openai", specifier = ">=3.62.2" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.10" },
     { name = "psycopg-pool", specifier = ">=3.3.4" },
-    { name = "pyarrow", specifier = ">=26.0.1" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
     { name = "structlog", specifier = ">=26.1.0" },
@@ -365,6 +366,10 @@ dev = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.7" },
     { name = "ty", specifier = ">=1.4.0" },
+]
+ingestion = [
+    { name = "liteparse", specifier = ">=2.21.5" },
+    { name = "pyarrow", specifier = ">=26.0.1" },
 ]
 
 [[package]]
