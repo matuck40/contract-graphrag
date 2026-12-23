@@ -17,10 +17,10 @@
 <text x="492.5" y="118" font-size="11" fill="#C9D1D9" text-anchor="middle" dominant-baseline="central" >Parquet upload</text>
 <text x="492.5" y="148" font-size="10.5" fill="#8B949E" text-anchor="middle" dominant-baseline="central" font-family="Menlo, Consolas, monospace">[REST]</text>
 <line x1="692" y1="132" x2="781" y2="132" stroke="#8B949E" stroke-width="1.4" marker-end="url(#a)"/>
-<text x="737.5" y="118" font-size="11" fill="#C9D1D9" text-anchor="middle" dominant-baseline="central" >chunks + ids</text>
-<text x="737.5" y="148" font-size="10.5" fill="#8B949E" text-anchor="middle" dominant-baseline="central" font-family="Menlo, Consolas, monospace">[Python]</text>
+<text x="737.5" y="118" font-size="11" fill="#C9D1D9" text-anchor="middle" dominant-baseline="central" >same chunks</text>
+<text x="737.5" y="148" font-size="10.5" fill="#8B949E" text-anchor="middle" dominant-baseline="central" font-family="Menlo, Consolas, monospace">[JSON file]</text>
 <line x1="947" y1="132" x2="1036" y2="132" stroke="#8B949E" stroke-width="1.4" marker-end="url(#a)"/>
-<text x="992.5" y="118" font-size="11" fill="#C9D1D9" text-anchor="middle" dominant-baseline="central" >normalized facts</text>
+<text x="992.5" y="118" font-size="11" fill="#C9D1D9" text-anchor="middle" dominant-baseline="central" >facts + doc ids</text>
 <text x="992.5" y="148" font-size="10.5" fill="#8B949E" text-anchor="middle" dominant-baseline="central" font-family="Menlo, Consolas, monospace">[Cypher MERGE]</text>
 <text x="1020" y="178" font-size="11" fill="#8B949E" text-anchor="end" dominant-baseline="central" >normalization: one node per entity (phase 3)</text>
 <text x="20" y="220" font-size="13" fill="#C4BEFF" text-anchor="start" dominant-baseline="central" font-weight="bold" >2. Query  (per question)</text>
@@ -55,9 +55,9 @@
 <rect x="20" y="556" width="150" height="56" rx="8" fill="#21190D" stroke="#E3A04A" stroke-width="1.2"/><text x="95.0" y="575.0" font-size="13" fill="#F5C77E" text-anchor="middle" dominant-baseline="central" font-weight="bold" >Evaluation</text><text x="95.0" y="594.0" font-size="11" fill="#8B949E" text-anchor="middle" dominant-baseline="central" >CUAD golden set</text>
 <rect x="510" y="556" width="150" height="56" rx="8" fill="#21190D" stroke="#E3A04A" stroke-width="1.2"/><text x="585.0" y="575.0" font-size="13" fill="#F5C77E" text-anchor="middle" dominant-baseline="central" font-weight="bold" >LangSmith</text><text x="585.0" y="594.0" font-size="11" fill="#8B949E" text-anchor="middle" dominant-baseline="central" >traces + scores</text>
 <rect x="900" y="556" width="180" height="56" rx="8" fill="#21190D" stroke="#E3A04A" stroke-width="1.2"/><text x="990.0" y="575.0" font-size="13" fill="#F5C77E" text-anchor="middle" dominant-baseline="central" font-weight="bold" >GitHub Actions</text><text x="990.0" y="594.0" font-size="11" fill="#8B949E" text-anchor="middle" dominant-baseline="central" >make check + two images</text>
-<path d="M172 570 L190 570 L190 342 L300 342 L300 326" fill="none" stroke="#8B949E" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M172 570 L190 570 L190 336 L530 336 L530 326" fill="none" stroke="#8B949E" stroke-width="1.4" marker-end="url(#a)"/>
 <text x="182" y="460" font-size="11" fill="#C9D1D9" text-anchor="end" dominant-baseline="central" >golden questions</text>
-<text x="182" y="474" font-size="10.5" fill="#8B949E" text-anchor="end" dominant-baseline="central" font-family="Menlo, Consolas, monospace">[REST]</text>
+<text x="182" y="474" font-size="10.5" fill="#8B949E" text-anchor="end" dominant-baseline="central" font-family="Menlo, Consolas, monospace">[Python]</text>
 <line x1="172" y1="592" x2="506" y2="592" stroke="#8B949E" stroke-width="1.4" marker-end="url(#a)"/>
 <text x="339" y="582" font-size="11" fill="#C9D1D9" text-anchor="middle" dominant-baseline="central" >scores</text>
 <path d="M662 314 L930 314 L930 520 L600 520 L600 552" fill="none" stroke="#8B949E" stroke-width="1.4" marker-end="url(#a)" stroke-dasharray="4 4"/>

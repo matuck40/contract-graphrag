@@ -99,7 +99,7 @@
         <mxCell id="8hiZ7aZumVpDDdp2fzoA-76" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" value="&lt;b&gt;GitHub Actions&lt;/b&gt;&lt;br&gt;make check + two images" vertex="1">
           <mxGeometry height="60" width="140" x="850" y="584" as="geometry" />
         </mxCell>
-        <mxCell id="8hiZ7aZumVpDDdp2fzoA-77" edge="1" parent="1" source="8hiZ7aZumVpDDdp2fzoA-74" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=open;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.3;entryY=1;entryDx=0;entryDy=0;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#555555;" target="8hiZ7aZumVpDDdp2fzoA-61" value="golden questions&lt;br&gt;[REST]">
+        <mxCell id="8hiZ7aZumVpDDdp2fzoA-77" edge="1" parent="1" source="8hiZ7aZumVpDDdp2fzoA-74" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=open;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.3;entryY=1;entryDx=0;entryDy=0;fontSize=11;labelBackgroundColor=#ffffff;fontColor=#555555;" target="8hiZ7aZumVpDDdp2fzoA-62" value="golden questions&lt;br&gt;[Python]">
           <mxGeometry relative="1" x="-0.1908" as="geometry">
             <mxPoint as="offset" />
             <Array as="points">
