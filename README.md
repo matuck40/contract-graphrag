@@ -283,11 +283,11 @@ One script, `scripts/kind-up.sh`, does every step.
 
 ![Phase 7: from the repository to an answer on a local kind cluster](docs/delivery-pipeline.svg)
 
-- **One image, two commands.** The API pod runs `uvicorn`; the ingestion Job
-  runs `python -m contract_graphrag.ingestion.pipeline` and stops. The image holds only
-  the virtual environment, runs as a non-root user, and carries no `.env`,
-  data or notes (`.dockerignore`). Phase 13 split it in two images: the
-  API's leaves out the ingestion packages.
+- **One image, two commands (two images since phase 13).** The API pod runs
+  `uvicorn`; the ingestion Job runs `python -m contract_graphrag.ingestion.pipeline`
+  and stops. The image holds only the virtual environment, runs as a non-root
+  user, and carries no `.env`, data or notes (`.dockerignore`). Phase 13 gave
+  the Job its own image, so the API's leaves out the ingestion packages.
 - **No secret in the repository.** The manifests name the Secret
   `contract-graphrag-secrets`; its values come from `.env` on your machine,
   written into the cluster by the script. In production a secret store

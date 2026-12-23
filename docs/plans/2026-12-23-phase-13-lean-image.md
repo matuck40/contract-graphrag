@@ -46,5 +46,8 @@ Dockerfile:      target ingestion ──► uv sync --group ingestion ──► 
 
 ### Task 4: Before the PR
 
-- [ ] `dev-com-lucca:revisor`; findings fixed with a test and written here.
+- [x] `dev-com-lucca:revisor`: nothing important; the "done when" met (it rebuilt both images and ran the API on Compose). Three minor findings, all fixed:
+  1. The CI check used `find_spec`, which takes an import name: a package whose import name differs from its distribution name (a dash, `pymupdf` as `fitz`) would pass unseen. Reproduced with `pydantic-settings`, reported absent from the API image though installed. Now it uses `importlib.metadata.distribution`; the step, run from the YAML, gives the right answer for `pydantic-settings` and for the group, on both images.
+  2. The ingestion stage installed its group after `COPY src`, so every code change installed `pyarrow` and `liteparse` again (about 6 s). It now has its own dependency layer; after a code change only our package is rebuilt (0.5 s). Image sizes unchanged.
+  3. The phase 7 README bullet was titled "One image, two commands" with the phase 13 change under it; the title now says "two images since phase 13".
 - [ ] PR, CI, merge.
