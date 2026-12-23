@@ -52,9 +52,9 @@ README.md (front page)                         docs/how-it-works.md (the build, 
 
 ### Task 4: The front page
 
-- [ ] `docs/brand/logo.svg`.
-- [ ] README in the skill's order: top, screenshot, highlights, Results, How it works, Get started, Development, Status and limits, Data and license.
-- [ ] **Review:** every number traced to its file; links checked; in a fresh clone, `make install` and `make check`.
+- [x] `docs/brand/logo.svg`, checked on a white and a dark page, at 128 and 32 px. While at it, `docs/architecture.svg` and its `.drawio` source lost their stale texts ("Target design... Phases 1-4 are built", "client app", "pytest + Docker image").
+- [x] README in the skill's order: top, screenshot, highlights, Results, How it works, Get started, Development, Status and limits, Data and license.
+- [x] **Review:** every number traced to its file (results: `docs/evaluation/phase-6-results.md`; 495 MB: phase 13; 447 tests: `pytest`; US$ 2.25: `docs/running.md`). `scripts/evaluate.py` says about US$ 0.017 a question, which does not match the measured US$ 0.09 for 40: the README quotes only the measured table. Links checked by the test. In a fresh clone of the branch: `make install`, then `make check`: 442 passed, 5 skipped (they need the CUAD data, which is not in the repository; the same in CI).
 
 ### Task 5: On GitHub
 
