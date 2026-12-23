@@ -2,12 +2,12 @@
 
 from typing import cast
 
+from fake_vector_store import FakeVectorStore
 from openai import OpenAI
 
 from contract_graphrag.chat.agent.tools import ToolClients
 from contract_graphrag.chat.tools.graph_tools import GraphDriver
 from contract_graphrag.config import Settings
-from contract_graphrag.openarch.client import OpenArchClient
 
 
 def unused_clients(settings: Settings | None = None) -> ToolClients:
@@ -16,7 +16,7 @@ def unused_clients(settings: Settings | None = None) -> ToolClients:
     cast tells the type checker the stand-in takes the real type's place."""
     return ToolClients(
         driver=cast(GraphDriver, object()),
-        oa=cast(OpenArchClient, object()),
+        store=FakeVectorStore(),
         openai_client=cast(OpenAI, object()),
         settings=settings if settings is not None else cast(Settings, object()),
     )

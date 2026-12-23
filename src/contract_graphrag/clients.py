@@ -17,6 +17,7 @@ from contract_graphrag.neo4j_db.client import TimedDriver
 from contract_graphrag.neo4j_db.config import get_neo4j_settings
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.config import get_openarch_settings
+from contract_graphrag.openarch.vector_store import OpenArchVectorStore
 
 
 @dataclass
@@ -46,7 +47,7 @@ def tool_clients(
     stuck graph query ends as GraphQueryTimeout (504) instead of hanging."""
     return ToolClients(
         driver=TimedDriver(driver, query_timeout_s),
-        oa=oa,
+        store=OpenArchVectorStore(oa),
         openai_client=embeddings_client(settings, limits.agent_timeout_s),
         settings=settings,
     )

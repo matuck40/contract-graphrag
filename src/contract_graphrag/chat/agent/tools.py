@@ -19,16 +19,16 @@ from contract_graphrag.chat.tools import graph_tools, text_tools
 from contract_graphrag.chat.tools.graph_tools import GraphDriver
 from contract_graphrag.chat.tools.inputs import ToolInputError
 from contract_graphrag.config import Settings
-from contract_graphrag.openarch.client import OpenArchClient
+from contract_graphrag.vector_store import VectorStore
 
 
 @dataclass
 class ToolClients:
-    """What the tools call: the graph for three of them, OpenArch and the
-    OpenAI embeddings for search_chunks."""
+    """What the tools call: the graph for three of them, the vector store
+    and the OpenAI embeddings for search_chunks."""
 
     driver: GraphDriver
-    oa: OpenArchClient
+    store: VectorStore
     openai_client: OpenAI
     settings: Settings
 
@@ -49,7 +49,7 @@ def as_json(call: Callable[[], BaseModel]) -> str:
 
 
 def _search_tool(clients: ToolClients, text: str) -> BaseTool:
-    """search_chunks with the OpenArch and OpenAI clients bound; `text` is its description."""
+    """search_chunks with the vector store and OpenAI client bound; `text` is its description."""
 
     @tool(description=text)
     def search_chunks(query: str, k: int = 5, doc_id: str | None = None) -> str:
@@ -58,7 +58,7 @@ def _search_tool(clients: ToolClients, text: str) -> BaseTool:
                 query=query,
                 k=k,
                 doc_id=doc_id,
-                oa=clients.oa,
+                store=clients.store,
                 openai_client=clients.openai_client,
                 settings=clients.settings,
             )

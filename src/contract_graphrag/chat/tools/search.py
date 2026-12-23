@@ -3,6 +3,8 @@
 The question is embedded with the same model and size as the chunks (their
 vectors are only comparable then). OpenArch ranks the chunks twice, by that
 vector and by the question's words, and returns the best of both (hybrid).
+The store is any VectorStore (vector_store.py): OpenArch in the API, a fake
+in the unit tests.
 The agent of phase 5 uses this as its vector search tool.
 """
 
@@ -10,8 +12,7 @@ from openai import OpenAI
 
 from contract_graphrag.config import Settings
 from contract_graphrag.embeddings import embed_texts
-from contract_graphrag.openarch.client import OpenArchClient
-from contract_graphrag.vector_store import ChunkHit
+from contract_graphrag.vector_store import ChunkHit, VectorStore
 
 OVERSAMPLE = 4  # candidates asked per chunk returned
 MIN_CANDIDATES = 20
@@ -22,13 +23,13 @@ def search_chunks(
     k: int = 5,
     doc_id: str | None = None,
     *,
-    oa: OpenArchClient,
+    store: VectorStore,
     openai_client: OpenAI,
     settings: Settings,
 ) -> list[ChunkHit]:
     """Return the k chunks closest to the question, optionally in one contract.
 
-    The arguments after `*` must be given by name (oa=..., settings=...),
+    The arguments after `*` must be given by name (store=..., settings=...),
     which keeps calls readable.
     """
     [vector] = embed_texts(
@@ -38,19 +39,9 @@ def search_chunks(
         dimensions=settings.embedding_dimensions,
     )
     # The question goes twice: as a vector (meaning) and as words (hybrid).
-    # OpenArch is asked for more candidates than k: its vector search is
+    # The store is asked for more candidates than k: OpenArch's vector search is
     # approximate and applies the doc filter after it, so with a tiny limit
     # the right chunks of one contract may never be among the candidates
     # (measured at Task 6 of phase 4: limit 3 missed, limit 10 was stable).
     candidates = max(OVERSAMPLE * k, MIN_CANDIDATES)
-    hits = oa.vector_search(vector, limit=candidates, doc_id=doc_id, text=query)[:k]
-    # Turn OpenArch's JSON fields into a small, typed object.
-    return [
-        ChunkHit(
-            doc_id=h["sysembed_docId"],
-            chunk_id=h["sysembed_id"],
-            text=h["sysembed_text"],
-            score=h["sysembed_score"],
-        )
-        for h in hits
-    ]
+    return store.search(vector, limit=candidates, doc_id=doc_id, text=query)[:k]

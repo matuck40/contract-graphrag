@@ -53,6 +53,7 @@ from contract_graphrag.evaluation.scoring import answer_evaluator
 from contract_graphrag.neo4j_db.config import get_neo4j_settings
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.config import get_openarch_settings
+from contract_graphrag.openarch.vector_store import OpenArchVectorStore
 
 OUT_DIR = Path("data/interim/phase6")
 REPORT_PATH = Path("docs/evaluation/phase-6-results.md")
@@ -94,7 +95,7 @@ def run(system: str, limit: int | None) -> None:
     ) as driver:
         clients = ToolClients(
             driver=driver,
-            oa=OpenArchClient.from_settings(get_openarch_settings()),
+            store=OpenArchVectorStore(OpenArchClient.from_settings(get_openarch_settings())),
             openai_client=embeddings_client(settings, limits.agent_timeout_s),
             settings=settings,
         )

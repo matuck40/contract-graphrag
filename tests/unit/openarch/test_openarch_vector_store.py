@@ -34,9 +34,7 @@ def store_answering(hits: list[dict]) -> tuple[OpenArchVectorStore, list[httpx.R
 
 def test_openarch_hits_become_chunk_hits():
     store, _ = store_answering([HIT])
-    assert store.search([0.1, 0.2], limit=5) == [
-        ChunkHit(doc_id=DOC, chunk_id=CHUNK, text=TEXT, score=0.0328)
-    ]
+    assert store.search([0.1, 0.2], limit=5) == [ChunkHit(doc_id=DOC, chunk_id=CHUNK, text=TEXT, score=0.0328)]
 
 
 def test_the_vector_limit_filter_and_words_reach_openarch():

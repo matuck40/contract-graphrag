@@ -24,6 +24,7 @@ from contract_graphrag.ingestion.subset import select_subset
 from contract_graphrag.openarch.client import OpenArchClient, document_name
 from contract_graphrag.openarch.config import get_openarch_settings
 from contract_graphrag.openarch.constants import ROOT_ID
+from contract_graphrag.openarch.vector_store import OpenArchVectorStore
 
 pytestmark = pytest.mark.integration
 
@@ -72,7 +73,7 @@ def test_vitamin_shoppe_end_to_end(settings):
         "Who sponsors the Vitamin Shoppe area?",
         k=5,
         doc_id=result.doc_id,
-        oa=oa,
+        store=OpenArchVectorStore(oa),
         openai_client=openai_client,
         settings=settings,
     )

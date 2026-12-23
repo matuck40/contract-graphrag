@@ -17,6 +17,7 @@ from contract_graphrag.config import Settings
 from contract_graphrag.main import create_app
 from contract_graphrag.neo4j_db.client import TimedDriver
 from contract_graphrag.openarch.client import OpenArchClient
+from contract_graphrag.openarch.vector_store import OpenArchVectorStore
 
 
 def test_any_other_error_is_500_with_no_detail():
@@ -42,7 +43,11 @@ def test_the_tools_get_the_driver_with_the_query_time_limit():
     clients = tool_clients(plain_driver, oa=oa, settings=settings, query_timeout_s=3, limits=DEFAULT_LIMITS)
     assert isinstance(clients.driver, TimedDriver)
     assert clients.driver.timeout_s == 3
-    assert clients.oa == "oa" and clients.settings is settings and clients.openai_client.max_retries == 0
+    assert (
+        isinstance(clients.store, OpenArchVectorStore)
+        and clients.settings is settings
+        and clients.openai_client.max_retries == 0
+    )
 
 
 # The lifespan runs only when the client is used in a `with` block, as uvicorn

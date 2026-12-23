@@ -14,6 +14,7 @@ from contract_graphrag.chat.config import DEFAULT_LIMITS
 from contract_graphrag.config import get_settings
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.config import get_openarch_settings
+from contract_graphrag.openarch.vector_store import OpenArchVectorStore
 
 pytestmark = pytest.mark.integration
 
@@ -23,7 +24,7 @@ def agent(driver):
     settings = get_settings()
     clients = ToolClients(
         driver=driver,
-        oa=OpenArchClient.from_settings(get_openarch_settings()),
+        store=OpenArchVectorStore(OpenArchClient.from_settings(get_openarch_settings())),
         openai_client=OpenAI(api_key=settings.openai_api_key.get_secret_value()),
         settings=settings,
     )

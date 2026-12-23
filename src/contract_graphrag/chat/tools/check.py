@@ -25,6 +25,7 @@ from contract_graphrag.config import get_settings
 from contract_graphrag.neo4j_db.config import get_neo4j_settings
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.config import get_openarch_settings
+from contract_graphrag.openarch.vector_store import OpenArchVectorStore
 
 REPORT = Path("docs/evaluation/phase-4-tools.md")
 
@@ -96,7 +97,7 @@ def main() -> int:
     neo4j = get_neo4j_settings()
     driver = GraphDatabase.driver(neo4j.neo4j_uri, auth=(neo4j.neo4j_user, neo4j.neo4j_password.get_secret_value()))
     text = {
-        "oa": OpenArchClient.from_settings(get_openarch_settings()),
+        "store": OpenArchVectorStore(OpenArchClient.from_settings(get_openarch_settings())),
         "openai_client": OpenAI(api_key=settings.openai_api_key.get_secret_value()),
         "settings": settings,
     }

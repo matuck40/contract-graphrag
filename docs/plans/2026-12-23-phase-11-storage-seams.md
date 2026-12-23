@@ -50,9 +50,9 @@ question ─► search.py: embed (OpenAI) ─► VectorStore.search(vector, ...)
 
 ### Task 2: The tools depend on `VectorStore`
 
-- [ ] `search.py` and `text_tools.py` take `store: VectorStore`; `ToolClients.oa` becomes `store`; `clients.py`, `check.py`, `scripts/evaluate.py` build an `OpenArchVectorStore`.
-- [ ] `tests/fake_vector_store.py`: `FakeVectorStore` returns given hits and records each call. `test_text_tools.py` uses it: no HTTP, no `monkeypatch` of the HTTP layer. The tool schema snapshot is unchanged.
-- [ ] **Review:** the search path before and after; `grep` shows no `OpenArchClient` under `chat/`.
+- [x] `search.py` and `text_tools.py` take `store: VectorStore`; `ToolClients.oa` becomes `store`; `clients.py`, `check.py`, `scripts/evaluate.py` build an `OpenArchVectorStore`.
+- [x] `tests/fake_vector_store.py`: `FakeVectorStore` returns given hits and records each call. `test_text_tools.py` uses it: no HTTP, no `monkeypatch` of the HTTP layer. The tool schema snapshot is unchanged.
+- [x] **Review:** the search path before and after; `grep` shows no `OpenArchClient` under `chat/` except `chat/tools/check.py`, the phase 4 script, which builds its own clients like `scripts/` do. `tests/fake_clients.py` uses the fake store too. 416 tests pass.
 
 ### Task 3: `httpx` → `httpx2`
 
