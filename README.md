@@ -28,7 +28,7 @@ The full design is in [docs/spec.md](docs/spec.md).
 | 7. Delivery | Docker image, CI, local Kubernetes | **Done** |
 | 8. Code quality | Ruff (lint, format, security rules), ty, Makefile, CI runs `make check` | **Done** |
 | 9. Restructure | Packages by domain (FastAPI layout), dependencies with `Depends` | **Done** |
-| 10. Conversations | Endpoint to read a conversation's history | Planned |
+| 10. Conversations | `GET /conversations/{thread_id}`: a conversation read back | **Done** |
 | 11. Storage seams | Vector store abstraction, one shared HTTP client | Planned |
 | 12. Logs | Structured logs | Planned |
 | 13. Lean image | API-only Docker image, CI updated | Planned |
@@ -344,6 +344,32 @@ The 33 free integration tests pass against Docker Compose. The image built
 from the new layout starts with `uvicorn contract_graphrag.main:app`, and
 `GET /health` answers 200 with Neo4j, OpenArch and Postgres all "ok".
 
+## How phase 10 works
+
+`GET /conversations/{thread_id}` returns a conversation saved by `POST /ask`:
+each question with the answer and sources the client was given.
+
+![Phase 10: reading a thread back](docs/conversations-pipeline.svg)
+
+- **No new storage.** The agent already saves every thread in Postgres
+  (LangGraph's checkpointer). The repository reads it back the way the agent
+  does before each question, `agent.get_state`, so no SQL of ours depends on
+  LangGraph's table layout. It calls no LLM and no tool.
+- **The same answer as `/ask`.** The agent saves the LLM's answer before the
+  source check, so the check runs again on read, with the same two functions
+  (`check_sources`, `shown_answer`) and the tool results of the conversation
+  so far. A quote `/ask` dropped stays dropped.
+- **Turns, not raw messages.** The agent's tool calls stay out: the client
+  never saw them. A question the agent stopped on (504) is kept with
+  `answer: null`.
+- **Errors in the dependency.** `valid_conversation` reads the thread before
+  the route runs: 404 when nothing is saved, 503 when Postgres is down.
+
+**Result.** An integration test sends two questions through `POST /ask` on
+the real Postgres (scripted LLM, no cost) and reads them back: both turns
+equal the `/ask` replies, the dropped source included. `make check` passes
+with 409 offline tests.
+
 ## Running it
 
 Requirements: [uv](https://docs.astral.sh/uv/), Docker, and an OpenAI API key.
@@ -469,7 +495,8 @@ curl localhost:8000/health
 ```
 
 Send the returned `thread_id` with the next question to keep the
-conversation. Tracing is optional: with `LANGSMITH_TRACING=true` and a
+conversation, and read the whole conversation back with
+`curl localhost:8000/conversations/<thread_id>`. Tracing is optional: with `LANGSMITH_TRACING=true` and a
 `LANGSMITH_API_KEY` in `.env`, every question appears in
 [LangSmith](https://smith.langchain.com) under the `contract-graphrag` project,
 each LLM call with the exact messages and tools it was sent. `--env-file .env`
@@ -599,7 +626,7 @@ and fails if any rule drops a true fact.
 
 ```
 src/contract_graphrag/        one folder per domain; shared pieces at the top
-  main.py          FastAPI app: opens the clients, mounts the two routers
+  main.py          FastAPI app: opens the clients, mounts the routers
   config.py        settings read from .env
   clients.py       connections opened once at start-up, closed at shutdown
   database.py      conversation memory on Postgres (LangGraph checkpointer)
@@ -609,6 +636,7 @@ src/contract_graphrag/        one folder per domain; shared pieces at the top
   chat/            POST /ask: router, service, schemas
     agent/         the agent, its prompt, the source check
     tools/         the four agent tools, argument checks, chunk search
+  conversations/   GET /conversations/{thread_id}: repository, service, router
   health/          GET /health: one check per service
   graph_model/     graph schema, name normalization, quote check
   neo4j_db/        Neo4j client with a time limit on every query

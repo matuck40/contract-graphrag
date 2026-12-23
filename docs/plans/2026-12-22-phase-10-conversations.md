@@ -77,9 +77,9 @@ GET /conversations/abc ─► router ─► dependencies: repository.messages(ag
 
 ### Task 6: Done-when test, docs
 
-- [ ] Integration test (real Postgres, scripted LLM, free): two `POST /ask` on one thread, then `GET /conversations/{thread_id}` returns both turns equal to the `/ask` replies.
-- [ ] README: status table and "How phase 10 works", with a figure from the pipeline JSON format.
-- [ ] **Review:** `make check`; the integration test; the README read.
+- [x] Integration test (real Postgres, scripted LLM, free): two `POST /ask` on one thread, then `GET /conversations/{thread_id}` returns both turns equal to the `/ask` replies.
+- [x] README: status table and "How phase 10 works", with a figure from the pipeline JSON format (`docs/conversations-pipeline.json` → `.svg`, rendered and checked); the layout tree and the "Ask the agent" step name the new endpoint.
+- [x] **Review:** `make check` (409 tests); the done-when test passes, and fails when the re-check on read is turned off; the 35 free integration tests pass, `test_agent_memory` included (not run since phase 9); the README read.
 
 ### Task 7: Before the PR
 
