@@ -15,7 +15,9 @@ router = APIRouter()
 # A plain `def`: the checkpointer is synchronous, so FastAPI runs it in a
 # worker thread instead of blocking the server.
 @router.get(
-    "/conversations/{thread_id}",
+    # `:path` lets the id hold a "/": POST /ask accepts any thread_id, so
+    # "user/42" must be readable too.
+    "/conversations/{thread_id:path}",
     response_model=Conversation,
     summary="Read back a conversation",
     responses={404: {"description": "Nothing is saved under this thread_id"}, 503: {"description": "Postgres is down"}},

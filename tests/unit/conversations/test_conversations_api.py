@@ -55,6 +55,17 @@ def test_a_saved_thread_comes_back_as_turns():
     assert saver.tables_ensured  # Postgres may have come up after the API
 
 
+def test_a_thread_id_with_a_slash_is_read_back():
+    # Phase 10 review finding 2: POST /ask takes any thread_id, so a client
+    # may write "user/42" and must be able to read it back.
+    llm = ScriptedLLM(script=[final("Not found in the contracts.")])
+    agent = build_agent([], SETTINGS, limits=DEFAULT_LIMITS, model=llm, checkpointer=InMemorySaver())
+    ask(agent, "What is the capital of France?", thread_id="user/42", limits=DEFAULT_LIMITS)
+    response = client_for(agent).get("/conversations/user/42")
+    assert response.status_code == 200
+    assert response.json()["thread_id"] == "user/42"
+
+
 def test_a_thread_with_nothing_saved_is_404():
     response = client_for(agent_with_one_thread()).get("/conversations/never-asked")
     assert response.status_code == 404
