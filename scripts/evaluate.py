@@ -28,7 +28,7 @@ from typing import Any
 from langsmith import Client
 from neo4j import GraphDatabase
 
-from contract_graphrag.chat.agent.agent import ask, build_agent
+from contract_graphrag.chat.agent.agent import ask, build_agent, chat_model
 from contract_graphrag.chat.agent.prompt import BASELINE_PROMPT, SYSTEM_PROMPT
 from contract_graphrag.chat.agent.tools import ToolClients, build_baseline_tools, build_tools
 from contract_graphrag.chat.config import get_chat_settings
@@ -50,9 +50,11 @@ from contract_graphrag.evaluation.experiment import (
 )
 from contract_graphrag.evaluation.golden import OUT_PATH as GOLDEN_PATH
 from contract_graphrag.evaluation.scoring import answer_evaluator
+from contract_graphrag.http_client import open_http_client
 from contract_graphrag.neo4j_db.config import get_neo4j_settings
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.config import get_openarch_settings
+from contract_graphrag.openarch.vector_store import OpenArchVectorStore
 
 OUT_DIR = Path("data/interim/phase6")
 REPORT_PATH = Path("docs/evaluation/phase-6-results.md")
@@ -89,19 +91,23 @@ def run(system: str, limit: int | None) -> None:
     every = list(client.list_examples(dataset_name=DATASET_NAME))
     data = pick(every, [q["id"] for q in golden], limit)
 
-    with GraphDatabase.driver(
-        neo4j.neo4j_uri, auth=(neo4j.neo4j_user, neo4j.neo4j_password.get_secret_value())
-    ) as driver:
+    with (
+        open_http_client() as http,
+        GraphDatabase.driver(
+            neo4j.neo4j_uri, auth=(neo4j.neo4j_user, neo4j.neo4j_password.get_secret_value())
+        ) as driver,
+    ):
         clients = ToolClients(
             driver=driver,
-            oa=OpenArchClient.from_settings(get_openarch_settings()),
-            openai_client=embeddings_client(settings, limits.agent_timeout_s),
+            store=OpenArchVectorStore(OpenArchClient.from_settings(get_openarch_settings(), http)),
+            openai_client=embeddings_client(settings, limits.agent_timeout_s, http),
             settings=settings,
         )
+        model = chat_model(settings, limits.agent_timeout_s, http)
         if system == "rag":
-            agent = build_agent(build_baseline_tools(clients), settings, limits=limits, system_prompt=BASELINE_PROMPT)
+            agent = build_agent(build_baseline_tools(clients), settings, model=model, system_prompt=BASELINE_PROMPT)
         else:
-            agent = build_agent(build_tools(clients), settings, limits=limits, system_prompt=SYSTEM_PROMPT)
+            agent = build_agent(build_tools(clients), settings, model=model, system_prompt=SYSTEM_PROMPT)
 
         def target(inputs: dict) -> dict:
             # A new thread per question: no question sees another's tool results.

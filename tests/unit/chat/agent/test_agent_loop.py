@@ -33,9 +33,7 @@ def filter_contracts(party: str) -> str:
 
 def make(script, checkpointer=None, tools=None):
     llm = ScriptedLLM(script=script)
-    return llm, build_agent(
-        tools or [filter_contracts], SETTINGS, limits=DEFAULT_LIMITS, model=llm, checkpointer=checkpointer
-    )
+    return llm, build_agent(tools or [filter_contracts], SETTINGS, model=llm, checkpointer=checkpointer)
 
 
 def test_one_tool_round_then_the_answer():
@@ -54,7 +52,7 @@ def test_one_tool_round_then_the_answer():
 def test_the_llm_sees_our_prompt_and_only_our_tools():
     clients = unused_clients(SETTINGS)
     llm = ScriptedLLM(script=[final("Not found in the contracts.")])
-    agent = build_agent(build_tools(clients), SETTINGS, limits=DEFAULT_LIMITS, model=llm)
+    agent = build_agent(build_tools(clients), SETTINGS, model=llm)
     ask(agent, "What is the capital of France?", thread_id="t1", limits=DEFAULT_LIMITS)
 
     first = llm.sent[0][0]

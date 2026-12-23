@@ -21,6 +21,7 @@ from openai import OpenAI
 
 from contract_graphrag.config import Settings, get_settings
 from contract_graphrag.embeddings import embed_texts_cached
+from contract_graphrag.http_client import open_http_client
 from contract_graphrag.ingestion.chunking import Chunk, split_into_chunks
 from contract_graphrag.ingestion.clean import clean_markdown
 from contract_graphrag.ingestion.parquet import write_embeddings_parquet
@@ -159,10 +160,10 @@ def main() -> None:
 
     # One set of clients for the whole run, built from .env.
     settings = get_settings()
-    oa = OpenArchClient.from_settings(get_openarch_settings())
-    openai_client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
-
-    results, failures = ingest_all(pdfs, oa, openai_client, settings)
+    with open_http_client() as http:
+        oa = OpenArchClient.from_settings(get_openarch_settings(), http)
+        openai_client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
+        results, failures = ingest_all(pdfs, oa, openai_client, settings)
 
     # Totals. Cost estimate: about 4 characters per token, US$ 0.02 per
     # million tokens (text-embedding-3-small); cached texts cost nothing,

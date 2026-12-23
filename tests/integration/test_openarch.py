@@ -15,7 +15,7 @@ never mix with each other or with real contracts.
 import random
 import uuid
 
-import httpx
+import httpx2
 import pytest
 from pydantic import ValidationError
 
@@ -61,10 +61,10 @@ def client() -> OpenArchClient:
     except ValidationError:
         pytest.skip("no .env with the OpenArch settings")
     try:
-        httpx.get(settings.openarch_url, timeout=5)
-    except httpx.TransportError:
+        httpx2.get(settings.openarch_url, timeout=5)
+    except httpx2.TransportError:
         pytest.skip(f"OpenArch is not running at {settings.openarch_url}")
-    return OpenArchClient.from_settings(settings)
+    return OpenArchClient.from_settings(settings, httpx2.Client())
 
 
 def test_round_trip_with_random_vectors(client, test_folder, tmp_path):

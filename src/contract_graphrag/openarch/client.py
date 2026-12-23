@@ -32,7 +32,7 @@ import uuid
 from pathlib import Path
 from urllib.parse import quote
 
-import httpx
+import httpx2
 
 from contract_graphrag.openarch.config import OpenArchSettings
 from contract_graphrag.openarch.constants import EMBEDDING_TYPE, EMBEDDINGS_DOC_NAME, MAX_NAME_LENGTH
@@ -64,30 +64,40 @@ class OpenArchClient:
         base_url: str,
         user: str,
         password: str,
+        *,
+        http: httpx2.Client,
         repository: str = "default",
         timeout: float = 60.0,
     ):
-        # One httpx.Client reused for every call: the address, the login
-        # (Basic auth) and the repository header are set once, here.
-        self._http = httpx.Client(
-            base_url=base_url,
-            auth=(user, password),
-            headers={"HXCS-REPOSITORY": repository},
-            timeout=timeout,
-        )
+        # `http` is the API's shared client (http_client.py), so the address,
+        # the login (Basic auth) and the repository header go with each
+        # request instead of being set on the client.
+        self._http = http
+        self._base_url = base_url.rstrip("/")
+        self._auth = (user, password)
+        self._headers = {"HXCS-REPOSITORY": repository}
+        self._timeout = timeout
 
     @classmethod
-    def from_settings(cls, settings: OpenArchSettings) -> "OpenArchClient":
+    def from_settings(cls, settings: OpenArchSettings, http: httpx2.Client) -> "OpenArchClient":
         """Build a client from .env; the password is unmasked only here."""
         return cls(
             settings.openarch_url,
             settings.openarch_user,
             settings.openarch_password.get_secret_value(),
+            http=http,
         )
 
-    def _call(self, method: str, url: str, **kwargs) -> httpx.Response:
+    def _send(self, method: str, url: str, **kwargs) -> httpx2.Response:
+        """Send one request to OpenArch with its address, login and header."""
+        headers = {**self._headers, **kwargs.pop("headers", {})}
+        return self._http.request(
+            method, self._base_url + url, auth=self._auth, headers=headers, timeout=self._timeout, **kwargs
+        )
+
+    def _call(self, method: str, url: str, **kwargs) -> httpx2.Response:
         """Send one request; raise with OpenArch's own message on an error."""
-        response = self._http.request(method, url, **kwargs)
+        response = self._send(method, url, **kwargs)
         if response.status_code >= 400:
             raise OpenArchError(f"{method} {url} -> {response.status_code}: {response.text[:500]}")
         return response
@@ -114,7 +124,7 @@ class OpenArchClient:
         # quote() encodes spaces, commas, parentheses... found in contract
         # names; safe="" also encodes "/", which would otherwise be read as
         # a deeper folder.
-        response = self._http.get(f"/api/documents/path{parent_path}/{quote(name, safe='')}")
+        response = self._send("GET", f"/api/documents/path{parent_path}/{quote(name, safe='')}")
         if response.status_code == 404:
             return None
         if response.status_code >= 400:

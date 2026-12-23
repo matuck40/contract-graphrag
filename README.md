@@ -29,7 +29,7 @@ The full design is in [docs/spec.md](docs/spec.md).
 | 8. Code quality | Ruff (lint, format, security rules), ty, Makefile, CI runs `make check` | **Done** |
 | 9. Restructure | Packages by domain (FastAPI layout), dependencies with `Depends` | **Done** |
 | 10. Conversations | `GET /conversations/{thread_id}`: a conversation read back | **Done** |
-| 11. Storage seams | Vector store abstraction, one shared HTTP client | Planned |
+| 11. Storage seams | Vector store interface, one shared HTTP client | **Done** |
 | 12. Logs | Structured logs | Planned |
 | 13. Lean image | API-only Docker image, CI updated | Planned |
 | 14. UI | A small web page to ask questions | Planned |
@@ -370,6 +370,36 @@ the real Postgres (scripted LLM, no cost) and reads them back: both turns
 equal the `/ask` replies, the dropped source included. `make check` passes
 with 409 offline tests.
 
+## How phase 11 works
+
+Two seams the code review asked for, with no change to what the API answers.
+
+![Phase 11: the search behind an interface](docs/storage-seams-pipeline.svg)
+
+- **The search depends on an interface.** `vector_store.py` says what a
+  vector store must do: one `search(vector, limit, doc_id, text)` method that
+  returns `ChunkHit`s. It is a `typing.Protocol`, so any class with that
+  method fits, with no base class to inherit. OpenArch is one implementation
+  (`openarch/vector_store.py`); the unit tests use `FakeVectorStore`, with no
+  HTTP at all. Moving the chunks to another vector database means writing one
+  class; the agent's tools do not change.
+- **Only the read side is behind it.** Ingestion still writes through
+  `OpenArchClient` (uploads, Parquet files): another database would need its
+  own loader anyway.
+- **One HTTP client for the API.** In Kubernetes the API is a long-running
+  pod. It used to build three HTTP clients, each with its own connection pool
+  (OpenArch's was never closed). Now the lifespan opens one
+  (`http_client.py`): one pool of reused connections, one cap on how many
+  sockets the pod opens, and one place to close them when Kubernetes stops
+  the pod. OpenArch, the embeddings client and the chat model all use it,
+  each with its own time limit per request. It is built on `httpx2`, the HTTP
+  library of the OpenAI SDK, which only accepts a client of that library.
+
+**Result.** `make check` passes with 420 offline tests; the 35 free
+integration tests pass; the API image on the Compose network answers
+`GET /health` with Neo4j, OpenArch and Postgres "ok", and reads a saved
+conversation back.
+
 ## Running it
 
 Requirements: [uv](https://docs.astral.sh/uv/), Docker, and an OpenAI API key.
@@ -632,6 +662,8 @@ src/contract_graphrag/        one folder per domain; shared pieces at the top
   database.py      conversation memory on Postgres (LangGraph checkpointer)
   dependencies.py  what every route can ask for (FastAPI Depends)
   exceptions.py    shared errors: a service down (503), the rest (500)
+  http_client.py   the one HTTP client, shared by OpenArch and OpenAI
+  vector_store.py  the VectorStore interface the search depends on
   embeddings.py    embedding vectors from the OpenAI API
   chat/            POST /ask: router, service, schemas
     agent/         the agent, its prompt, the source check
@@ -640,7 +672,7 @@ src/contract_graphrag/        one folder per domain; shared pieces at the top
   health/          GET /health: one check per service
   graph_model/     graph schema, name normalization, quote check
   neo4j_db/        Neo4j client with a time limit on every query
-  openarch/        OpenArch REST client
+  openarch/        OpenArch REST client and its VectorStore
   ingestion/       the load path, never imported by the API
     subset, parse, clean, chunking, parquet, ingest, pipeline
     extraction/    prompt, llm, facts, build, clause_check, compare, extract

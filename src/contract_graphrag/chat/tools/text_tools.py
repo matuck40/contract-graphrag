@@ -1,4 +1,4 @@
-"""The text tool of the agent (spec 5, tool 1): hybrid search on OpenArch.
+"""The text tool of the agent (spec 5, tool 1): hybrid search on the vector store.
 
 A thin layer over search.py: it checks the LLM's arguments and
 returns a Pydantic model, like the graph tools, so all four tools answer in
@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from contract_graphrag.chat.tools import search
 from contract_graphrag.chat.tools.inputs import check_doc_id, check_k
 from contract_graphrag.config import Settings
-from contract_graphrag.openarch.client import OpenArchClient
+from contract_graphrag.vector_store import VectorStore
 
 
 class ChunkResult(BaseModel):
@@ -30,7 +30,7 @@ def search_chunks(
     k: int = 5,
     doc_id: str | None = None,
     *,
-    oa: OpenArchClient,
+    store: VectorStore,
     openai_client: OpenAI,
     settings: Settings,
 ) -> SearchResult:
@@ -51,8 +51,8 @@ def search_chunks(
     """
     k = check_k(k)
     if doc_id is not None:
-        doc_id = check_doc_id(doc_id)  # a bad id stops here, before OpenArch
-    hits = search.search_chunks(query, k, doc_id, oa=oa, openai_client=openai_client, settings=settings)
+        doc_id = check_doc_id(doc_id)  # a bad id stops here, before the store
+    hits = search.search_chunks(query, k, doc_id, store=store, openai_client=openai_client, settings=settings)
     return SearchResult(
         chunks=[ChunkResult(text=h.text, chunk_id=h.chunk_id, doc_id=h.doc_id, score=h.score) for h in hits]
     )

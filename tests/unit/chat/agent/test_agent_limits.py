@@ -2,6 +2,7 @@
 
 import time
 
+import httpx2
 import pytest
 from fake_llm import ScriptedLLM, call, final
 from langchain_core.tools import tool
@@ -42,7 +43,7 @@ def loop_forever(n=50):
 
 def test_it_stops_after_the_step_limit():
     s = limits(agent_recursion_limit=6, agent_timeout_s=60)
-    agent = build_agent(tools(), SETTINGS, limits=s, model=ScriptedLLM(script=loop_forever()))
+    agent = build_agent(tools(), SETTINGS, model=ScriptedLLM(script=loop_forever()))
     with pytest.raises(AgentLimitError, match="6 steps"):
         ask(agent, "How many?", thread_id="t1", limits=s)
 
@@ -54,13 +55,13 @@ def test_an_answer_given_before_the_step_limit_fires_is_kept():
     # client never saw (and GET /conversations would show it).
     s = limits(agent_recursion_limit=12, agent_timeout_s=60)
     llm = ScriptedLLM(script=[*loop_forever(5), final("Three contracts.")])
-    agent = build_agent(tools(), SETTINGS, limits=s, model=llm)
+    agent = build_agent(tools(), SETTINGS, model=llm)
     assert ask(agent, "How many?", thread_id="t1", limits=s).answer == "Three contracts."
 
 
 def test_it_stops_after_the_time_limit():
     s = limits(agent_recursion_limit=100, agent_timeout_s=0.5)
-    agent = build_agent(tools(), SETTINGS, limits=s, model=ScriptedLLM(script=loop_forever()))
+    agent = build_agent(tools(), SETTINGS, model=ScriptedLLM(script=loop_forever()))
     started = time.monotonic()
     with pytest.raises(AgentLimitError, match=r"0\.5 seconds"):
         ask(agent, "How many?", thread_id="t1", limits=s)
@@ -72,7 +73,7 @@ def test_the_conversation_goes_on_after_a_stop():
     # the next question of the same thread must still work.
     s = limits(agent_recursion_limit=6, agent_timeout_s=60)
     llm = ScriptedLLM(script=[*loop_forever(3), final("Three contracts.")])
-    agent = build_agent(tools(), SETTINGS, limits=s, model=llm, checkpointer=InMemorySaver())
+    agent = build_agent(tools(), SETTINGS, model=llm, checkpointer=InMemorySaver())
     with pytest.raises(AgentLimitError):
         ask(agent, "How many?", thread_id="t1", limits=s)
     assert ask(agent, "How many, again?", thread_id="t1", limits=s).answer == "Three contracts."
@@ -81,7 +82,7 @@ def test_the_conversation_goes_on_after_a_stop():
 def test_one_llm_call_cannot_outlast_the_time_limit():
     # Review finding 1: the OpenAI client retries twice by default, so one
     # hung call took three times the limit. No retry, and the limit as timeout.
-    model = chat_model(SETTINGS, timeout_s=7)
+    model = chat_model(SETTINGS, timeout_s=7, http=httpx2.Client())
     assert model.max_retries == 0
     assert model.request_timeout == 7
 
@@ -98,7 +99,7 @@ def test_an_answer_that_arrives_just_late_is_kept():
     # Review finding 4: the final reply came after the deadline, the user got
     # 504, and the thread kept the answer the user never saw.
     s = limits(agent_recursion_limit=100, agent_timeout_s=0.1)
-    agent = build_agent(tools(), SETTINGS, limits=s, model=SlowLLM(script=[final("Done.")]))
+    agent = build_agent(tools(), SETTINGS, model=SlowLLM(script=[final("Done.")]))
     assert ask(agent, "How many?", thread_id="t1", limits=s).answer == "Done."
 
 
@@ -108,7 +109,6 @@ def test_the_next_question_of_an_answered_thread_still_has_a_time_limit():
     agent = build_agent(
         tools(),
         SETTINGS,
-        limits=s,
         model=ScriptedLLM(script=[final("Done."), *loop_forever()]),
         checkpointer=InMemorySaver(),
     )

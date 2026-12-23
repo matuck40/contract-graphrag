@@ -2,7 +2,7 @@
 
 import logging
 
-import httpx
+import httpx2
 import openai
 import psycopg
 from fastapi import HTTPException, Request
@@ -19,7 +19,7 @@ SERVICE_ERRORS = (
     ServiceUnavailable,
     SessionExpired,
     psycopg.OperationalError,
-    httpx.TransportError,
+    httpx2.TransportError,
     OpenArchError,
     openai.APIConnectionError,
 )
