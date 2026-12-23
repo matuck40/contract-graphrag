@@ -6,26 +6,15 @@ vector and by the question's words, and returns the best of both (hybrid).
 The agent of phase 5 uses this as its vector search tool.
 """
 
-from dataclasses import dataclass
-
 from openai import OpenAI
 
 from contract_graphrag.config import Settings
 from contract_graphrag.embeddings import embed_texts
 from contract_graphrag.openarch.client import OpenArchClient
+from contract_graphrag.vector_store import ChunkHit
 
 OVERSAMPLE = 4  # candidates asked per chunk returned
 MIN_CANDIDATES = 20
-
-
-@dataclass
-class ChunkHit:
-    """One chunk found by a search, best first in the result list."""
-
-    doc_id: str  # the contract it comes from
-    chunk_id: str  # the stable chunk id (also used by the graph, phase 2)
-    text: str
-    score: float  # higher = closer to the question
 
 
 def search_chunks(
