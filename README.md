@@ -30,7 +30,7 @@ The full design is in [docs/spec.md](docs/spec.md).
 | 9. Restructure | Packages by domain (FastAPI layout), dependencies with `Depends` | **Done** |
 | 10. Conversations | `GET /conversations/{thread_id}`: a conversation read back | **Done** |
 | 11. Storage seams | Vector store interface, one shared HTTP client | **Done** |
-| 12. Logs | Structured logs | Planned |
+| 12. Logs | Structured JSON logs with a request id and the thread id | **Done** |
 | 13. Lean image | API-only Docker image, CI updated | Planned |
 | 14. UI | A small web page to ask questions | Planned |
 | 15. Presentation | Results table, final README | Planned |
@@ -400,6 +400,42 @@ integration tests pass; the API image on the Compose network answers
 `GET /health` with Neo4j, OpenArch and Postgres "ok", and reads a saved
 conversation back.
 
+## How phase 12 works
+
+The API writes one JSON line per event, so a log service (Datadog, Loki,
+CloudWatch) can search them by field. Every line of a request carries its
+`request_id`, and every line about a question carries its `thread_id`.
+
+![Phase 12: one request, followed through its lines](docs/logs-pipeline.svg)
+
+- **One format for everything.** `logs.py` sets up
+  [structlog](https://www.structlog.org) once, and routes the standard
+  `logging` of uvicorn and the libraries through the same JSON renderer.
+  Each line has `event`, `level`, `logger` and a UTC `timestamp`, plus the
+  fields of the event (`status`, `tool_calls`, `reason`...).
+- **A request id on every line.** A middleware binds `request_id`, the
+  caller's `X-Request-ID` header when it sends one, else a new UUID, and
+  sends it back in the response. FastAPI copies it into the worker thread
+  that runs the route (`contextvars`), so lines written there carry it too.
+  The middleware ends with one `request` line: method, path, status and
+  duration.
+- **Events, not sentences.** `POST /ask` logs `ask_received` (the
+  question's length, never its text: it may hold client data),
+  `source_dropped` for each quote the check rejected, then `ask_answered`
+  (tool calls, sources kept and dropped) or `agent_stopped`.
+
+To follow one request in the container's output:
+
+```bash
+docker logs <container> | grep '"request_id": "<id>"'
+```
+
+**Result.** A test sends one question through the app and reads its lines
+back from the real output: four events, one `request_id`, the `thread_id` on
+the question's lines, and the question's text nowhere. The API image on
+Docker Compose writes every line, uvicorn's included, as JSON. `make check`
+passes with 433 offline tests.
+
 ## Running it
 
 Requirements: [uv](https://docs.astral.sh/uv/), Docker, and an OpenAI API key.
@@ -663,6 +699,7 @@ src/contract_graphrag/        one folder per domain; shared pieces at the top
   dependencies.py  what every route can ask for (FastAPI Depends)
   exceptions.py    shared errors: a service down (503), the rest (500)
   http_client.py   the one HTTP client, shared by OpenArch and OpenAI
+  logs.py          JSON log lines, the request id middleware
   vector_store.py  the VectorStore interface the search depends on
   embeddings.py    embedding vectors from the OpenAI API
   chat/            POST /ask: router, service, schemas
