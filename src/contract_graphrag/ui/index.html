@@ -90,6 +90,14 @@
   const send = document.getElementById("send");
   const turns = document.getElementById("turns");
   const status = document.getElementById("status");
+  const buttons = document.querySelectorAll("button");
+
+  // While an answer is pending, every button waits too: "New conversation"
+  // would be undone by the late answer's thread_id, and an example would
+  // replace the user's draft (review findings 1 and 2 of phase 14).
+  function setBusy(busy) {
+    for (const button of buttons) button.disabled = busy;
+  }
 
   // A new element with its text: the only way text reaches the page.
   function el(tag, className, text) {
@@ -128,7 +136,7 @@
     turns.append(turn);
     turn.scrollIntoView({ behavior: "smooth" });
 
-    send.disabled = true;
+    setBusy(true);
     status.textContent = "The agent is working; an answer can take up to a minute.";
     try {
       const response = await fetch("/ask", {
@@ -147,7 +155,7 @@
     } catch {
       turn.append(el("p", "answer error", "The server could not be reached."));
     } finally {
-      send.disabled = false;
+      setBusy(false);
       status.textContent = threadId ? "Follow-up questions continue this conversation." : "";
     }
   }
@@ -160,9 +168,10 @@
     ask(question);
   });
 
-  // Enter sends; Shift+Enter starts a new line.
+  // Enter sends; Shift+Enter starts a new line. An Enter that confirms a word
+  // in an input method (Japanese, Chinese) is not a send.
   input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
       form.requestSubmit();
     }
