@@ -2,7 +2,8 @@
 
 This module chains the phase-2 steps for one contract at a time:
     chunks JSON -> extract_header (pass 1) -> extract_chunk on every chunk
-    (pass 2) -> build_contract_graph -> data/interim/facts/<contract>.json
+    (pass 2) -> build_contract_graph -> facts/<contract>.json, in the
+    folder of the extraction model (run_dirs.py)
 
 Run it from the repository root (needs OPENAI_API_KEY in .env and the
 chunks saved by `scripts/preview_chunks.py --all --save`):
@@ -26,12 +27,9 @@ from contract_graphrag.config import get_settings
 from contract_graphrag.graph_model.schema import ContractGraph
 from contract_graphrag.ingestion.extraction.build import BuildReport, build_contract_graph, preamble
 from contract_graphrag.ingestion.extraction.llm import ExtractionError, extract_chunk, extract_header
+from contract_graphrag.ingestion.extraction.run_dirs import run_dirs
 
-CHUNKS_DIR = Path("data/interim/chunks")  # written by phase 1
-FACTS_DIR = Path("data/interim/facts")  # one graph per contract, not versioned
-# The quote-check report of each contract, kept apart from the graphs because
-# the clause check reads every .json in FACTS_DIR as a graph.
-REPORTS_DIR = Path("data/interim/reports")
+CHUNKS_DIR = Path("data/interim/chunks")  # written by phase 1, the same for every model
 
 
 @dataclass
@@ -166,22 +164,23 @@ def main() -> None:
         raise SystemExit(
             f"No chunks match {opts.only!r} in {CHUNKS_DIR}" if opts.only else f"No chunks in {CHUNKS_DIR}"
         )
+    settings = get_settings()
+    dirs = run_dirs(settings.llm_model)
     if opts.skip_existing:
-        paths = pending(paths, FACTS_DIR)
+        paths = pending(paths, dirs.facts)
         if not paths:
-            raise SystemExit(f"Every selected contract already has a graph in {FACTS_DIR}")
+            raise SystemExit(f"Every selected contract already has a graph in {dirs.facts}")
 
     # One client for the whole run, built from .env, wrapped to count tokens.
-    settings = get_settings()
     client = MeteredClient(OpenAI(api_key=settings.openai_api_key.get_secret_value()))
 
     failures = 0
-    FACTS_DIR.mkdir(parents=True, exist_ok=True)
+    dirs.facts.mkdir(parents=True, exist_ok=True)
     for path in paths:
         print(path.stem)
         try:
             graph, report = extract_to_file(
-                path, client, model=settings.llm_model, out_dir=FACTS_DIR, report_dir=REPORTS_DIR
+                path, client, model=settings.llm_model, out_dir=dirs.facts, report_dir=dirs.reports
             )
         except ExtractionError as error:
             # No graph for this contract (a partial one would look complete).
@@ -192,7 +191,7 @@ def main() -> None:
 
     usage = client.usage
     print(
-        f"\n{len(paths) - failures} contracts written to {FACTS_DIR}, {failures} failed; "
+        f"\n{len(paths) - failures} contracts written to {dirs.facts}, {failures} failed; "
         f"model {settings.llm_model}, {usage.calls} calls, "
         f"{usage.input_tokens} input + {usage.output_tokens} output tokens"
     )

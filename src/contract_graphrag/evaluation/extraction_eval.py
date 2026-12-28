@@ -2,7 +2,7 @@
 
 Run: uv run python -m contract_graphrag.evaluation.extraction_eval
 
-What: for every checked contract graph (data/interim/facts_checked), normalized as the load
+What: for every checked contract graph (facts_checked/ of the extraction model), normalized as the load
 writes it to Neo4j, compare its facts with the CUAD annotations
 (master_clauses.csv) field by field, and report precision and recall per
 field, the duplicate entity rate, and the share of extracted facts the quote
@@ -28,8 +28,8 @@ from contract_graphrag.config import get_settings
 from contract_graphrag.evaluation.cuad_truth import FIELDS, facts_for, truth_for
 from contract_graphrag.graph_model.normalize import normalize_graphs, party_key
 from contract_graphrag.graph_model.schema import ContractGraph
-from contract_graphrag.ingestion.extraction.clause_check import CHECKED_DIR, stale_checks
-from contract_graphrag.ingestion.extraction.extract import FACTS_DIR, REPORTS_DIR
+from contract_graphrag.ingestion.extraction.clause_check import stale_checks
+from contract_graphrag.ingestion.extraction.run_dirs import run_dirs
 from contract_graphrag.ingestion.ingest import CUAD_DIR
 
 CSV_PATH = CUAD_DIR / "master_clauses.csv"
@@ -167,14 +167,16 @@ def _markdown(scores, per_contract, parties, dupes, dropped, total, model, unche
 
 def main() -> None:
     # 1. Graphs as the load sees them (names normalized across contracts).
-    stale = stale_checks()
+    model = get_settings().llm_model
+    dirs = run_dirs(model)
+    stale = stale_checks(dirs.facts, dirs.checked)
     if stale:
         raise SystemExit(
             "These checked graphs do not match the extraction, run clause_check again: " + "; ".join(stale)
         )
-    graphs = _read_graphs(CHECKED_DIR)
+    graphs = _read_graphs(dirs.checked)
     if not graphs:
-        raise SystemExit(f"No checked contract graphs in {CHECKED_DIR}: run the extraction and clause_check first")
+        raise SystemExit(f"No checked contract graphs in {dirs.checked}: run the extraction and clause_check first")
     graphs = normalize_graphs(graphs)
 
     # 2. The CUAD row of each contract (file names differ in case and extension).
@@ -188,14 +190,13 @@ def main() -> None:
     scores = score(list(per_contract.values()))
     parties = sorted({p.name for g in graphs.values() for p in g.parties})
     dupes = duplicate_candidates(parties)
-    dropped, total = _discard_share(REPORTS_DIR)
+    dropped, total = _discard_share(dirs.reports)
     # Clauses as extracted (before the check): only clauses, so no need to normalize.
     unchecked = score(
-        [(facts_for(g), truth_for(rows[key.lower()])) for key, g in _read_graphs(FACTS_DIR).items() if key in graphs]
+        [(facts_for(g), truth_for(rows[key.lower()])) for key, g in _read_graphs(dirs.facts).items() if key in graphs]
     )["clauses"]
 
     # 4. Outputs: numbers for later comparison, and the report for the repository.
-    model = get_settings().llm_model
     JSON_OUT.write_text(
         json.dumps(
             {

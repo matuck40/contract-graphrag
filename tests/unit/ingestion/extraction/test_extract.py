@@ -8,9 +8,11 @@ the graph, and that the token meter adds up every call.
 """
 
 import json
+import sys
 from types import SimpleNamespace
 
 import pytest
+from pydantic import SecretStr
 
 from contract_graphrag.graph_model.schema import ContractGraph
 from contract_graphrag.ingestion.extraction import extract
@@ -196,3 +198,32 @@ def test_header_reads_the_whole_preamble(tmp_path):
 
     header_input = responses.calls[0][1]
     assert "# EXHIBIT 10.1" in header_input and CHUNKS[0]["text"] in header_input
+
+
+def _run_extract(monkeypatch, *, model: str, responses) -> str | int | None:
+    """The extract command for one model, with a fake LLM; its exit code."""
+    settings = SimpleNamespace(openai_api_key=SecretStr("fake"), llm_model=model)
+    monkeypatch.setattr(extract, "get_settings", lambda: settings)
+    monkeypatch.setattr(extract, "OpenAI", lambda **kwargs: SimpleNamespace(responses=responses))
+    monkeypatch.setattr(sys, "argv", ["extract"])
+    with pytest.raises(SystemExit) as stop:
+        extract.main()
+    return stop.value.code
+
+
+def test_a_failed_extraction_leaves_the_other_models_graph_untouched(tmp_path, monkeypatch):
+    # A failure deletes the contract's old graph on purpose (see above). With
+    # one folder for every model, it deleted a graph another model had made
+    # and been paid for (phase 16, Task 1).
+    monkeypatch.chdir(tmp_path)  # the command reads and writes data/ from the current folder
+    interim = tmp_path / "data/interim"
+    (interim / "chunks").mkdir(parents=True)
+    write_chunks(interim / "chunks")
+
+    assert _run_extract(monkeypatch, model="model-a", responses=FakeResponses()) == 0
+    saved = {p: p.read_bytes() for p in interim.rglob("*.json")}
+    assert len(saved) == 3  # the chunks, the graph and its report
+
+    refusing = SimpleNamespace(parse=lambda **kwargs: SimpleNamespace(output_parsed=None, usage=None))
+    assert _run_extract(monkeypatch, model="model-b", responses=refusing) == 1
+    assert {p: p.read_bytes() for p in interim.rglob("*.json")} == saved

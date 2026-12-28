@@ -6,10 +6,10 @@ Run (after the extraction, before the load and the evaluation):
 What: for each clause in a contract graph, the LLM is asked whether the
 passage it came from answers its CUAD category's question with yes. A clause
 that does not fit is dropped from the graph with its HAS_CLAUSE, BINDS and
-BENEFITS edges. Reads the graphs of the extraction (data/interim/facts/),
-writes the checked graphs to data/interim/facts_checked/ (what the load and
-the evaluation read) and every verdict, with its quote and reason, to
-data/interim/clause_checks/. The extraction's own output is never changed,
+BENEFITS edges. In the folder of the extraction model (run_dirs.py), reads
+the graphs of the extraction (facts/), writes the checked graphs to
+facts_checked/ (what the load and the evaluation read) and every verdict,
+with its quote and reason, to clause_checks/. The extraction's own output is never changed,
 so a new extraction is always the input of the next check.
 
 Why: the first evaluation (Task 6) counted many clauses CUAD does not have.
@@ -31,12 +31,11 @@ from openai import OpenAI
 
 from contract_graphrag.config import get_settings
 from contract_graphrag.graph_model.schema import ContractGraph
-from contract_graphrag.ingestion.extraction.extract import CHUNKS_DIR, FACTS_DIR, MeteredClient, load_chunks
+from contract_graphrag.ingestion.extraction.extract import CHUNKS_DIR, MeteredClient, load_chunks
 from contract_graphrag.ingestion.extraction.llm import ExtractionError, check_clause
 from contract_graphrag.ingestion.extraction.prompt import CHECK_INSTRUCTIONS
+from contract_graphrag.ingestion.extraction.run_dirs import run_dirs
 
-CHECKED_DIR = Path("data/interim/facts_checked")  # read by the load and the evaluation
-CHECKS_DIR = Path("data/interim/clause_checks")  # one list of verdicts per contract
 # Which instructions gave a verdict: a saved verdict is reused only under the
 # same instructions, since new ones can change the answer.
 CHECK_PROMPT_ID = hashlib.sha256(CHECK_INSTRUCTIONS.encode()).hexdigest()[:12]
@@ -98,7 +97,7 @@ def check_contract(
     return drop_clauses(graph, rejected), verdicts
 
 
-def stale_checks(facts_dir: Path = FACTS_DIR, out_dir: Path = CHECKED_DIR) -> list[str]:
+def stale_checks(facts_dir: Path, out_dir: Path) -> list[str]:
     """Checked graphs that do not match the extraction: no extracted graph
     any more (its re-extraction failed), or an older check than the
     extraction. The load and the evaluation refuse to read them."""
@@ -115,10 +114,10 @@ def check_file(
     *,
     client,
     model: str,
-    facts_dir: Path = FACTS_DIR,
+    facts_dir: Path,
+    checks_dir: Path,
+    out_dir: Path,
     chunks_dir: Path = CHUNKS_DIR,
-    checks_dir: Path = CHECKS_DIR,
-    out_dir: Path = CHECKED_DIR,
 ) -> list[dict]:
     """Check one contract: facts_dir/name in, out_dir/name and checks_dir/name
     out; returns the verdicts. If the LLM fails on a clause, the verdicts
@@ -147,24 +146,32 @@ def main() -> None:
     args.add_argument("--only", help="check only contracts whose file name contains this text")
     opts = args.parse_args()
 
-    names = sorted(p.name for p in FACTS_DIR.glob("*.json"))
+    settings = get_settings()
+    dirs = run_dirs(settings.llm_model)
+    names = sorted(p.name for p in dirs.facts.glob("*.json"))
     if opts.only:
         names = [n for n in names if opts.only.upper() in n.upper()]
     if not names:
-        raise SystemExit(f"No contract graphs in {FACTS_DIR}: run the extraction first")
+        raise SystemExit(f"No contract graphs in {dirs.facts}: run the extraction first")
 
-    settings = get_settings()
     client = MeteredClient(OpenAI(api_key=settings.openai_api_key.get_secret_value()))
-    CHECKS_DIR.mkdir(parents=True, exist_ok=True)
-    CHECKED_DIR.mkdir(parents=True, exist_ok=True)
+    dirs.checks.mkdir(parents=True, exist_ok=True)
+    dirs.checked.mkdir(parents=True, exist_ok=True)
 
     failures = dropped = total = 0
     for name in names:
         try:
-            verdicts = check_file(name, client=client, model=settings.llm_model)
+            verdicts = check_file(
+                name,
+                client=client,
+                model=settings.llm_model,
+                facts_dir=dirs.facts,
+                checks_dir=dirs.checks,
+                out_dir=dirs.checked,
+            )
         except ExtractionError as error:
             # No checked graph for this contract: a stale one would look current.
-            (CHECKED_DIR / name).unlink(missing_ok=True)
+            (dirs.checked / name).unlink(missing_ok=True)
             failures += 1
             print(f"{Path(name).stem}\n  FAILED: {error}")
             continue
