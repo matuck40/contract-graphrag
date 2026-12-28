@@ -43,9 +43,10 @@ extracted clause it makes one small LLM call:
 - **Out:** a one-sentence reason, then `fits` (true or false).
 
 A clause that does not fit is dropped with its `HAS_CLAUSE`, `BINDS` and `BENEFITS` edges. The
-extraction's graphs stay in `data/interim/facts/`. The checked graphs go to
-`data/interim/facts_checked/`, which the load and the evaluation read. Each verdict is saved in
-`data/interim/clause_checks/` and reused while the quote and the check prompt are unchanged.
+extraction's graphs stay in `facts/`, inside the extraction model's own folder
+(`data/interim/extractions/<model>/`). The checked graphs go to `facts_checked/` there, which the
+load and the evaluation read. Each verdict is saved in `clause_checks/` and reused while the quote,
+the check prompt, the model and its effort are unchanged.
 
 The check is much cheaper than extracting again: one category and one passage in, one sentence out. A
 full run on the 30 contracts was 250 calls, about 290k input and 13k output tokens with `gpt-5.4-mini`.

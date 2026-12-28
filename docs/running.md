@@ -19,7 +19,8 @@ The OpenAI key is always needed, for the embeddings. To run the agent
 (`LLM_MODEL`) or the extraction (`EXTRACTION_MODEL`) on a `claude-*` model,
 sign in to Anthropic too: `ant auth login` on your own machine
 ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)),
-or `ANTHROPIC_API_KEY` in `.env` for containers and Kubernetes.
+or `ANTHROPIC_API_KEY` in `.env` for containers and Kubernetes. On Kubernetes
+the two model names are set in `k8s/config.yaml`, which wins over `.env`.
 
 **2. Services.** OpenArch (with MongoDB and OpenSearch), OpenSearch
 Dashboards, Neo4j and Postgres:
