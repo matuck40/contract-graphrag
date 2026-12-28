@@ -13,7 +13,7 @@
 |---|---|---|
 | 16. Claude provider | Models chosen by configuration, the provider read from the model name; Claude calls in ingestion and agent | All offline tests pass with both providers; one contract and one question work on Claude |
 | 17. Model choice | Claude models compared with `gpt-5.4-mini` on the same 30 contracts and 40 questions | A results table exists and the default models are chosen by the rule in D6 |
-| 18. Unseen contracts | 30 new CUAD contracts, a new golden set, one evaluation with nothing tuned on it; then the merged corpus | The held-out scores are published in the README, whatever they are |
+| 18. Unseen contracts | A sealed test set of 30 new CUAD contracts; the dev set grown from 30 to 100; then one evaluation of the test set with nothing tuned on it | The held-out scores are published in the README, whatever they are |
 
 ## Out of scope
 
@@ -85,11 +85,11 @@ Prices per million tokens on 2026-12-28 (input / output): Haiku 5.5 US$ 0.10 / 0
 
 | Work | Haiku 5.5 | Sonnet 5.6 | Today |
 |---|---|---|---|
-| Extract 30 contracts | US$ 0.30 | US$ 5.80 | US$ 2.25 |
+| Extract 30 contracts | US$ 0.20 | US$ 3.00 | US$ 2.25 |
 | Check their clauses | US$ 0.04 | US$ 0.70 | US$ 0.28 |
-| One evaluation run, 40 questions, both systems | US$ 0.10 | US$ 1.70 | US$ 0.38 to 0.42 |
+| One evaluation run, 40 questions, both systems | US$ 0.13 | US$ 2.30 | US$ 0.38 to 0.42 |
 
-With Sonnet everywhere, no caching, and three runs per evaluation, the three phases come to about US$ 30, plus about US$ 9 for the optional growth to 100 contracts. Recalculate after Task 5, with real numbers.
+Corrected after Task 5. The extraction row is the measured cost of one contract (31 calls) scaled to the 648 calls of 30, caching included. The check is still the first estimate. The evaluation row scales one measured GraphRAG question, and assumes plain RAG costs a bit over twice as much, as it did with `gpt-5.4-mini`.
 
 ---
 
@@ -127,9 +127,9 @@ With Sonnet everywhere, no caching, and three runs per evaluation, the three pha
 
 ### Task 5: First real calls (paid, ask first)
 
-- [ ] Extract the Vitamin Shoppe contract with Haiku 5.5 and with Sonnet 5.6, and compare both with the ground truth of the integration test.
-- [ ] Ask one question of section 5.2 of the spec with each model.
-- [ ] Report calls, the four token counts, cost, time, and whether the cache was read.
+- [x] Extract the Vitamin Shoppe contract with Haiku 5.5 and with Sonnet 5.6, and compare both with the ground truth of the integration test.
+- [x] Ask one question of section 5.2 of the spec with each model.
+- [x] Report calls, the four token counts, cost, time, and whether the cache was read.
 - [ ] **Review:** correct the cost table with these numbers before going on.
 
 ## Phase 17: Model choice
@@ -152,32 +152,43 @@ The judges are Claude, and now the agent may be too. Report the answers scored b
 
 ## Phase 18: Unseen contracts
 
-### Task 8: Choose 30 contracts and freeze the system
+The 510 CUAD contracts are split once, before any new one is read:
 
-- [ ] Pick 30 contracts from the 480 not in use, at random with a fixed seed, before reading any of them. Save the list in the repository.
-- [ ] Replace the single hard-coded subset with named lists: `dev` (the current 30) and `heldout`.
-- [ ] Tag the commit. From here to the end of Task 10, no change to prompts, tools, rules or models.
-- [ ] **Review:** the user approves the list and the frozen commit.
+| List | Contracts | Use |
+|---|---|---|
+| `heldout` | 30 new ones | The test set: measured once, never tuned on |
+| `dev` | the current 30 and 70 new ones | Read, measured and tuned on as often as needed |
+| `reserve` | the other 380 | Not touched: a second test set when this one is spent |
 
-### Task 9: Golden set and separate data
+*Rejected:* all 480 in the dev set. Past about 100 contracts the same errors come back, and a contract tuned on can never again give an honest number.
+
+### Task 8: Draw the lists
+
+- [ ] Draw `heldout` first, then the 70 for `dev`, at random with a fixed seed, before reading any of them. Save the lists in the repository.
+- [ ] Replace the single hard-coded subset with these named lists.
+- [ ] **Review:** the user approves the lists.
+
+### Task 9: Grow the dev set, then freeze the system (paid, ask first)
+
+- [ ] Extract, check and load the 70 new dev contracts. Score the extraction against CUAD: this needs no golden set.
+- [ ] Generate a new golden set for the 100 contracts (the old one is only right for its 30), and measure whether answers, time and cost hold as the corpus grows.
+- [ ] Fix what the errors show, measuring before and after each change.
+- [ ] Tag the commit. From here to the end of Task 11, no change to prompts, tools, rules or models.
+- [ ] **Review:** the user approves the frozen commit.
+
+### Task 10: Golden set and separate data for the test set
 
 - [ ] Generate 20 single-passage and 20 cross-document questions from the CUAD annotations, only about the held-out contracts. The names in `CONTRACT_NAMES` are written by hand: draft them from the contracts and let the user check them.
 - [ ] If the 30 contracts cannot give 20 cross-document questions, report the number they give; do not swap contracts.
 - [ ] Ingest them into a separate Compose project with its own volumes, so the counts cover only these 30 contracts and the current data stays intact.
 - [ ] **Review:** the user checks five answers against the CUAD file.
 
-### Task 10: The honest measure (paid, ask first)
+### Task 11: The honest measure (paid, ask first)
 
 - [ ] Extraction, clause check, load, then three runs of each system.
 - [ ] Write `docs/evaluation/phase-18-heldout.md` with all scores and the cause of each wrong answer.
 - [ ] Update the README: held-out scores first, dev scores labelled as dev.
-- [ ] **Review:** publish the result even if it is lower than the dev score. If something is fixed afterwards, these 30 contracts become dev data too.
-
-### Task 11: One larger corpus (optional)
-
-- [ ] Load both lists together (60 contracts), or grow to 100 if the budget allows.
-- [ ] Generate a new golden set for that list, and measure whether answers, time and cost hold as the corpus grows.
-- [ ] **Review:** decide with the user whether going further is worth it.
+- [ ] **Review:** publish the result even if it is lower than the dev score. If something is fixed afterwards, these 30 contracts become dev data too, and the next test set comes from `reserve`.
 
 ## References
 
@@ -195,3 +206,15 @@ The judges are Claude, and now the agent may be too. Report the answers scored b
 - Task 1: the evaluation of the moved graphs gives the same scores as the backup, field by field; `evaluation.md` differs from the phase 3 report only in its date. The blind audit's files moved to the model's folder as well.
 - Task 3: `messages.create`, not `messages.parse`: `parse` reads the JSON before `stop_reason` can be checked, and loses the token count when it fails. With no credentials at all the SDK raises `TypeError` on the first call, which stops the run at once and deletes nothing; it is left as it is, rather than failing every contract one by one. `MeteredClient` is gone: each implementation counts its own tokens. The header (about 280 tokens of instructions) is below the 512-token minimum, so its instructions are never cached; the chunk instructions are the ones that matter.
 - Task 4: `ChatAnthropic` marks the prompt for the cache by itself, so the agent needs no code for it. A test also checks that each request begins with the messages of the one before: Claude ties its thinking blocks to the unchanged history. A refusal or a reply that does not fit ends a question in the evaluation with its reason; in `POST /ask` it is still a 500, as it is with OpenAI today. The Claude prices in `COST_PER_QUESTION` are estimates until Task 5.
+- Task 5, 2026-12-28, total US$ 0.18. The Vitamin Shoppe contract, 31 calls each, none failed:
+
+  | | gpt-5.4-mini (saved graph) | Haiku 5.5 | Sonnet 5.6 |
+  |---|---|---|---|
+  | Ground-truth facts missing | 0 | 6, all from one clause (Uncapped Liability) | 0 |
+  | CUAD clauses, before the check: matched / extra / missed | 4 / 7 / 0 | 3 / 8 / 1 | 4 / 8 / 0 |
+  | Tokens: input / cache write / cache read / output | not kept apart | 22,137 / 5,713 / 130,703 / 10,220 | 22,137 / 5,938 / 134,879 / 7,039 |
+  | Cost (without the cache) | US$ 0.075 (phase 2 plan) | US$ 0.009 (0.021) | US$ 0.143 (0.396) |
+  | Time | not measured | 85 s | 74 s |
+
+  "How many contracts bind Excite to an anti-assignment clause?": all three called `filter_contracts` once, answered 4, the count the tool returned, and kept their 4 sources. About US$ 0.001 (Haiku), 0.018 (Sonnet) and 0.004 (gpt-5.4-mini). Claude counted about 7,600 input tokens where OpenAI counted 4,000. One contract and one question show that the path works; they do not choose a model.
+- 2026-12-28: phase 18 now splits CUAD into a sealed test set (30), a dev set (100) and a reserve (380), at the user's request; the old optional Task 11 became Task 9.
