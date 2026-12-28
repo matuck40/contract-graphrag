@@ -81,7 +81,7 @@ Update `.env.example`, `k8s/config.yaml`, `docs/running.md` and section 6.6 of `
 
 ## Cost estimate
 
-Prices per million tokens on 2026-12-28 (input / output): Haiku 5.5 US$ 0.10 / 0.50; Sonnet 5.6 US$ 2 / 10; `gpt-5.4-mini` US$ 0.75 / 4.50, as recorded in the phase 2 plan. Estimates reuse the token counts measured with OpenAI. They leave out thinking tokens and the difference between tokenizers (both raise the cost) and caching (lowers it).
+Prices per million tokens on 2026-12-28 (input / output): Haiku 5.5 US$ 0.10 / 0.50; Sonnet 5.6 US$ 2 / 10; `gpt-5.4-mini` US$ 0.75 / 4.50, as recorded in the phase 2 plan.
 
 | Work | Haiku 5.5 | Sonnet 5.6 | Today |
 |---|---|---|---|
@@ -90,6 +90,8 @@ Prices per million tokens on 2026-12-28 (input / output): Haiku 5.5 US$ 0.10 / 0
 | One evaluation run, 40 questions, both systems | US$ 0.13 | US$ 2.30 | US$ 0.38 to 0.42 |
 
 Corrected after Task 5. The extraction row is the measured cost of one contract (31 calls) scaled to the 648 calls of 30, caching included. The check is still the first estimate. The evaluation row scales one measured GraphRAG question, and assumes plain RAG costs a bit over twice as much, as it did with `gpt-5.4-mini`.
+
+With Sonnet everywhere, phase 17 comes to about US$ 14 and phase 18, with its 70 extra dev contracts, to about US$ 30: together over the US$ 40 at which work stops to ask. With Haiku chosen in phase 17, phase 18 costs about US$ 2 to 3.
 
 ---
 
