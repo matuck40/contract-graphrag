@@ -154,6 +154,8 @@ The judges are Claude, and now the agent may be too. Report the answers scored b
 
 ## Phase 18: Unseen contracts
 
+**On hold (2026-12-28, the user's decision):** for now the project stays on its current 30 contracts. No new contract is drawn, read or ingested until the user says so.
+
 The 510 CUAD contracts are split once, before any new one is read:
 
 | List | Contracts | Use |
@@ -220,3 +222,14 @@ The 510 CUAD contracts are split once, before any new one is read:
 
   "How many contracts bind Excite to an anti-assignment clause?": all three called `filter_contracts` once, answered 4, the count the tool returned, and kept their 4 sources. About US$ 0.001 (Haiku), 0.018 (Sonnet) and 0.004 (gpt-5.4-mini). Claude counted about 7,600 input tokens where OpenAI counted 4,000. One contract and one question show that the path works; they do not choose a model.
 - 2026-12-28: phase 18 now splits CUAD into a sealed test set (30), a dev set (100) and a reserve (380), at the user's request; the old optional Task 11 became Task 9.
+- 2026-12-28, review of the branch by a fresh reader: 9 findings (0 critical, 3 important, 6 minor), all fixed.
+  1. A wrong key failed every contract, and each failure deleted its old graph. The fix covers more than the key: if the API gives no answer (key, credit, unknown model, service down), `RunStopped` ends the run and nothing is deleted; only an answer that cannot be used fails its one contract. One consequence: a busy API now stops a run instead of skipping a contract, so the ingestion clients retry 5 times, not 2.
+  2. `LLM_MAX_TOKENS` above 21,333 made the SDK refuse the call. Claude calls now have a timeout that grows with that limit.
+  3. No test held load, check and audit to the folder of `EXTRACTION_MODEL`. Now one does for each; put on `llm_model` on purpose, all three fail.
+  4. The agent took an answer Claude had not finished if its JSON was valid. It is refused inside the graph, before it is saved.
+  5. Saved verdicts are reused only under the same effort. The graphs' folder still does not carry the effort: comparing efforts in phase 17 would need that first.
+  6. An empty model name is refused.
+  7. `ask_examples.py` writes one report per model and names the model in it.
+  8. The cost per question in `evaluate.py` was called measured and was not. It now has the measured values, one per system.
+  9. `clause-check.md` and `running.md` updated.
+- Left as it is: a refusal, or an answer Claude did not finish, is a 500 in `POST /ask`.
