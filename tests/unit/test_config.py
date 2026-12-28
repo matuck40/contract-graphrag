@@ -53,3 +53,10 @@ def test_claude_effort_and_max_tokens_have_defaults_and_limits():
         settings(llm_effort="lots")
     with pytest.raises(ValidationError):
         settings(llm_max_tokens=0)
+
+
+@pytest.mark.parametrize("name", ["llm_model", "extraction_model"])
+def test_an_empty_model_name_is_refused(name):
+    # EXTRACTION_MODEL= would name the folder that holds every model's graphs.
+    with pytest.raises(ValidationError):
+        settings(**{name: ""})

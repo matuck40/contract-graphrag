@@ -30,8 +30,8 @@ class Settings(BaseSettings):
     # The model of the agent, and the model that extracts the graph facts and
     # checks the clauses. Two settings with no fallback between them: the
     # second also names the folder of the graphs (ingestion/extraction/run_dirs.py).
-    llm_model: str = "gpt-5.4-mini"
-    extraction_model: str = "gpt-5.4-mini"
+    llm_model: str = Field(default="gpt-5.4-mini", min_length=1)
+    extraction_model: str = Field(default="gpt-5.4-mini", min_length=1)
     # Claude only: how much it thinks, and the most it may write in one answer
     # (its thinking counts towards the limit).
     llm_effort: Effort = "low"
