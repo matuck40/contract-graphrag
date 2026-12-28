@@ -14,7 +14,7 @@ from langchain_core.tools import tool
 from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import InMemorySaver
 
-from contract_graphrag.chat.agent.agent import ask, build_agent, chat_model
+from contract_graphrag.chat.agent.agent import IncompleteAnswerError, ask, build_agent, chat_model
 from contract_graphrag.chat.agent.tools import build_tools
 from contract_graphrag.chat.config import DEFAULT_LIMITS
 from contract_graphrag.config import Settings
@@ -119,6 +119,16 @@ def test_a_claude_timeout_is_504_and_a_lost_connection_503(error, status):
     assert api.post("/ask", json={"question": "Which contracts?"}).status_code == status
 
 
+@pytest.mark.parametrize("stop", ["max_tokens", "schema_enforcement_failed", "model_context_window_exceeded"])
+def test_an_answer_claude_did_not_finish_is_neither_given_nor_saved(stop):
+    # The JSON is valid: only stop_reason tells that it is not the whole answer.
+    agent = agent_on(Server(claude_reply(ANSWER, stop=stop)), checkpointer=InMemorySaver())
+    with pytest.raises(IncompleteAnswerError, match=stop):
+        ask(agent, "How many?", "t1", DEFAULT_LIMITS)
+    saved = agent.get_state({"configurable": {"thread_id": "t1"}}).values["messages"]
+    assert [m.type for m in saved] == ["human"]
+
+
 ERROR = {"type": "error", "error": {"type": "error", "message": "busy"}}
 
 
@@ -131,8 +141,9 @@ ERROR = {"type": "error", "error": {"type": "error", "message": "busy"}}
         Server(httpx2.ReadTimeout("slow")),
         Server(claude_reply("", stop="refusal")),
         Server(claude_reply('{"answer": "Thr', stop="max_tokens")),
+        Server(claude_reply(ANSWER, stop="schema_enforcement_failed")),
     ],
-    ids=["rate limit", "bad request", "overloaded", "timeout", "refusal", "cut off"],
+    ids=["rate limit", "bad request", "overloaded", "timeout", "refusal", "cut off", "not the schema"],
 )
 def test_a_failed_question_keeps_its_reason_in_the_evaluation(server):
     agent = agent_on(server)

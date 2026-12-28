@@ -7,9 +7,11 @@ graph once for one question and returns what the API needs.
 """
 
 import time
+from collections.abc import Callable
 
 import httpx2
 from deepagents import HarnessProfile, create_deep_agent, register_harness_profile
+from langchain.agents.middleware import ModelRequest, ModelResponse, wrap_model_call
 from langchain.agents.structured_output import ProviderStrategy
 from langchain_anthropic import ChatAnthropic
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -32,6 +34,10 @@ BUILT_IN_TOOLS = frozenset({"ls", "read_file", "write_file", "edit_file", "delet
 
 class AgentLimitError(RuntimeError):
     """The question ran past the step or time limit (the API answers 504)."""
+
+
+class IncompleteAnswerError(RuntimeError):
+    """Claude stopped before the end of its answer; the message says why."""
 
 
 class Source(BaseModel):
@@ -87,6 +93,19 @@ def chat_model(settings: Settings, timeout_s: float, http: httpx2.Client) -> Cha
     )
 
 
+@wrap_model_call
+def complete_answers_only(request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]) -> ModelResponse:
+    """Refuse a reply Claude did not finish, even if its JSON is valid: only
+    stop_reason tells. Checked inside the graph, so the reply is not saved in
+    the conversation and no half-written tool call runs. (OpenAI's replies
+    have no stop_reason: they pass.)"""
+    response = handler(request)
+    stop = response.result[-1].response_metadata.get("stop_reason")
+    if stop not in (None, "end_turn", "tool_use"):
+        raise IncompleteAnswerError(f"the model stopped at {stop}, no complete answer")
+    return response
+
+
 def build_agent(
     tools: list[BaseTool],
     settings: Settings,
@@ -109,6 +128,7 @@ def build_agent(
         system_prompt=system_prompt,
         # The last reply must be JSON in this shape, enforced by the provider itself.
         response_format=ProviderStrategy(FinalAnswer),
+        middleware=[complete_answers_only],
         checkpointer=checkpointer,
     )
 

@@ -18,7 +18,7 @@ import openai
 from langchain.agents.structured_output import StructuredOutputValidationError
 from langchain_core.exceptions import ModelRefusalError
 
-from contract_graphrag.chat.agent.agent import AgentAnswer, AgentLimitError
+from contract_graphrag.chat.agent.agent import AgentAnswer, AgentLimitError, IncompleteAnswerError
 from contract_graphrag.chat.agent.sources import check_sources
 from contract_graphrag.exceptions import SERVICE_ERRORS
 
@@ -26,13 +26,14 @@ DATASET_NAME = "contract-graphrag-golden"
 
 # How a question can fail without an answer: a limit, a service down or a
 # timeout, an error status of the LLM's API (429 rate limit, 5xx), a refusal,
-# or a last reply that does not fit FinalAnswer (cut off, for example).
+# or a last reply that is cut off or does not fit FinalAnswer.
 FAILURES = (
     AgentLimitError,
     *SERVICE_ERRORS,
     openai.APIStatusError,
     anthropic.APIStatusError,
     ModelRefusalError,
+    IncompleteAnswerError,
     StructuredOutputValidationError,
 )
 
