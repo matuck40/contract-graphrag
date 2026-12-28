@@ -6,6 +6,7 @@ import httpx2
 import pytest
 from fake_llm import ScriptedLLM, call, final
 from langchain_core.tools import tool
+from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel
 
@@ -83,6 +84,7 @@ def test_one_llm_call_cannot_outlast_the_time_limit():
     # Review finding 1: the OpenAI client retries twice by default, so one
     # hung call took three times the limit. No retry, and the limit as timeout.
     model = chat_model(SETTINGS, timeout_s=7, http=httpx2.Client())
+    assert isinstance(model, ChatOpenAI)
     assert model.max_retries == 0
     assert model.request_timeout == 7
 

@@ -10,6 +10,7 @@ import anthropic
 import httpx2
 import openai
 import pytest
+from http_fakes import Server, claude_reply
 
 from contract_graphrag.config import Settings
 from contract_graphrag.ingestion.extraction.facts import ClauseVerdict
@@ -22,25 +23,6 @@ from contract_graphrag.ingestion.extraction.structured import (
 )
 
 FITS = json.dumps({"reason": "it does", "fits": True})
-
-
-def claude_reply(text: str, stop: str = "end_turn") -> dict:
-    return {
-        "id": "msg_1",
-        "type": "message",
-        "role": "assistant",
-        "model": "claude-haiku-5-5",
-        # Thinking is on by default: the answer is not the first block.
-        "content": [{"type": "thinking", "thinking": "", "signature": "s"}, {"type": "text", "text": text}],
-        "stop_reason": stop,
-        "stop_sequence": None,
-        "usage": {
-            "input_tokens": 50,
-            "output_tokens": 7,
-            "cache_creation_input_tokens": 300,
-            "cache_read_input_tokens": 2000,
-        },
-    }
 
 
 def openai_reply(content: dict) -> dict:
@@ -69,20 +51,6 @@ def openai_reply(content: dict) -> dict:
 
 def openai_text(text: str) -> dict:
     return openai_reply({"type": "output_text", "text": text, "annotations": []})
-
-
-class Server:
-    """A fake API: always the same answer; keeps the bodies it was sent."""
-
-    def __init__(self, reply: dict | Exception, status: int = 200):
-        self.reply, self.status, self.bodies = reply, status, []
-        self.http = httpx2.Client(transport=httpx2.MockTransport(self._answer))
-
-    def _answer(self, request: httpx2.Request) -> httpx2.Response:
-        self.bodies.append(json.loads(request.content))
-        if isinstance(self.reply, Exception):
-            raise self.reply
-        return httpx2.Response(self.status, json=self.reply)
 
 
 def claude(server: Server) -> ClaudeLLM:

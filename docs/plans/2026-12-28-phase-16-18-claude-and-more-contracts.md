@@ -119,11 +119,11 @@ With Sonnet everywhere, no caching, and three runs per evaluation, the three pha
 
 ### Task 4: Agent on Claude
 
-- [ ] `chat_model` returns `ChatOpenAI` or `ChatAnthropic`, both on the shared HTTP client, with the same time limit and no retries.
-- [ ] Register the harness profile for the provider in use. Test that the request holds exactly our four tools, by reading the request body.
-- [ ] Map Anthropic timeouts to 504 and connection errors to 503, and handle its error statuses in `run_question`, together with LangChain's `ModelRefusalError` and `StructuredOutputValidationError` (a refusal, an answer that does not fit). Test through `ChatAnthropic`, which wraps the errors.
-- [ ] Update `scripts/show_agent_tools.py` and the fixed cost text of `scripts/evaluate.py`.
-- [ ] **Review:** `make check` passes with both providers.
+- [x] `chat_model` returns `ChatOpenAI` or `ChatAnthropic`, both on the shared HTTP client, with the same time limit and no retries.
+- [x] Register the harness profile for the provider in use. Test that the request holds exactly our four tools, by reading the request body.
+- [x] Map Anthropic timeouts to 504 and connection errors to 503, and handle its error statuses in `run_question`, together with LangChain's `ModelRefusalError` and `StructuredOutputValidationError` (a refusal, an answer that does not fit). Test through `ChatAnthropic`, which wraps the errors.
+- [x] Update `scripts/show_agent_tools.py` and the fixed cost text of `scripts/evaluate.py`.
+- [x] **Review:** `make check` passes with both providers.
 
 ### Task 5: First real calls (paid, ask first)
 
@@ -194,3 +194,4 @@ The judges are Claude, and now the agent may be too. Report the answers scored b
 - 2026-12-28: tasks 1 to 4 run without stopping at each Review, at the user's request. Paid calls, push and PR still wait for a yes.
 - Task 1: the evaluation of the moved graphs gives the same scores as the backup, field by field; `evaluation.md` differs from the phase 3 report only in its date. The blind audit's files moved to the model's folder as well.
 - Task 3: `messages.create`, not `messages.parse`: `parse` reads the JSON before `stop_reason` can be checked, and loses the token count when it fails. With no credentials at all the SDK raises `TypeError` on the first call, which stops the run at once and deletes nothing; it is left as it is, rather than failing every contract one by one. `MeteredClient` is gone: each implementation counts its own tokens. The header (about 280 tokens of instructions) is below the 512-token minimum, so its instructions are never cached; the chunk instructions are the ones that matter.
+- Task 4: `ChatAnthropic` marks the prompt for the cache by itself, so the agent needs no code for it. A test also checks that each request begins with the messages of the one before: Claude ties its thinking blocks to the unchanged history. A refusal or a reply that does not fit ends a question in the evaluation with its reason; in `POST /ask` it is still a 500, as it is with OpenAI today. The Claude prices in `COST_PER_QUESTION` are estimates until Task 5.

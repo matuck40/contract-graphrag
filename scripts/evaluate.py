@@ -9,9 +9,9 @@
         --causes <file> --experiments <rag experiment> <graphrag experiment>
 
 A run uploads the golden set as a dataset (once), asks every question to the
-chosen agent (paid: about US$ 0.017 a question with gpt-5.4-mini), scores what
-Python can (evaluation/scoring.py) and saves two files in data/interim/phase6/:
-the rows of the experiment, and the items for the subagent judges.
+chosen agent (paid: see COST_PER_QUESTION), scores what Python can
+(evaluation/scoring.py) and saves two files in data/interim/phase6/: the rows
+of the experiment, and the items for the subagent judges.
 --feedback adds the subagents' verdicts to the experiment's runs.
 
 The LangSmith key and project come from the environment (--env-file .env).
@@ -58,6 +58,9 @@ from contract_graphrag.openarch.vector_store import OpenArchVectorStore
 
 OUT_DIR = Path("data/interim/phase6")
 REPORT_PATH = Path("docs/evaluation/phase-6-results.md")
+# US$ a question, to announce a run before it is paid for. gpt-5.4-mini is
+# measured; the Claude ones are estimates from its token counts (phase 16 plan).
+COST_PER_QUESTION = {"gpt-5.4-mini": 0.017, "claude-haiku-5-5": 0.002, "claude-sonnet-5-6": 0.03}
 RUN_TITLES = {"run1": "Run 1: before any fix", "run2": "Run 2: after the fixes"}
 
 
@@ -113,7 +116,9 @@ def run(system: str, limit: int | None) -> None:
             # A new thread per question: no question sees another's tool results.
             return run_question(lambda q: ask(agent, q, str(uuid.uuid4()), limits), inputs["question"])
 
-        print(f"{system}: {len(data)} questions, about US$ {0.017 * len(data):.2f}")
+        each = COST_PER_QUESTION.get(settings.llm_model)
+        cost = f"about US$ {each * len(data):.2f}" if each else "cost not known for this model"
+        print(f"{system}: {len(data)} questions on {settings.llm_model}, {cost}")
         results = client.evaluate(
             target,
             data=data,

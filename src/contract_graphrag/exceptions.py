@@ -1,5 +1,6 @@
 """Errors every part of the API shares: a service down (503) and the rest (500)."""
 
+import anthropic
 import httpx2
 import openai
 import psycopg
@@ -14,7 +15,7 @@ from contract_graphrag.openarch.exceptions import OpenArchError
 log = structlog.get_logger(__name__)
 
 # A dependency that cannot be reached: Neo4j, OpenArch, Postgres, or the
-# OpenAI API itself. The client gets 503 ("try again later"), not 500.
+# LLM's API itself (OpenAI or Anthropic). The client gets 503 ("try again later"), not 500.
 SERVICE_ERRORS = (
     ServiceUnavailable,
     SessionExpired,
@@ -22,6 +23,7 @@ SERVICE_ERRORS = (
     httpx2.TransportError,
     OpenArchError,
     openai.APIConnectionError,
+    anthropic.APIConnectionError,
 )
 
 

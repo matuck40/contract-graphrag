@@ -8,6 +8,7 @@ import threading
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 
+import anthropic
 import openai
 import structlog
 
@@ -57,9 +58,9 @@ def answer_question(ask: Ask, busy: BusyThreads, question: str, thread_id: str) 
         except (AgentLimitError, GraphQueryTimeout) as error:
             log.warning("agent_stopped", reason=str(error))
             raise AgentStopped(str(error)) from error
-        except openai.APITimeoutError as error:
-            # Checked before SERVICE_ERRORS: openai counts a timeout as a
-            # connection error, but it is the time limit (spec 6.5).
+        except (openai.APITimeoutError, anthropic.APITimeoutError) as error:
+            # Checked before SERVICE_ERRORS: both SDKs count a timeout as
+            # a connection error, but it is the time limit (spec 6.5).
             log.warning("agent_stopped", reason="the language model did not answer in time")
             raise AgentStopped("the language model did not answer in time") from error
         except SERVICE_ERRORS as error:
