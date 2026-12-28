@@ -165,7 +165,7 @@ def main() -> None:
             f"No chunks match {opts.only!r} in {CHUNKS_DIR}" if opts.only else f"No chunks in {CHUNKS_DIR}"
         )
     settings = get_settings()
-    dirs = run_dirs(settings.llm_model)
+    dirs = run_dirs(settings.extraction_model)
     if opts.skip_existing:
         paths = pending(paths, dirs.facts)
         if not paths:
@@ -180,7 +180,7 @@ def main() -> None:
         print(path.stem)
         try:
             graph, report = extract_to_file(
-                path, client, model=settings.llm_model, out_dir=dirs.facts, report_dir=dirs.reports
+                path, client, model=settings.extraction_model, out_dir=dirs.facts, report_dir=dirs.reports
             )
         except ExtractionError as error:
             # No graph for this contract (a partial one would look complete).
@@ -192,7 +192,7 @@ def main() -> None:
     usage = client.usage
     print(
         f"\n{len(paths) - failures} contracts written to {dirs.facts}, {failures} failed; "
-        f"model {settings.llm_model}, {usage.calls} calls, "
+        f"model {settings.extraction_model}, {usage.calls} calls, "
         f"{usage.input_tokens} input + {usage.output_tokens} output tokens"
     )
     # Exit code 1 tells a script or CI that something went wrong.

@@ -150,7 +150,7 @@ def test_answer_that_does_not_fit_the_shape_raises_with_chunk_id():
         extract_chunk(CHUNK, PARTIES, client=client, model=MODEL)
 
 
-def test_llm_model_setting_has_a_default():
-    # LLM_MODEL may be left out of .env; the default is the model chosen at
-    # the Task 4 review.
-    assert Settings.model_fields["llm_model"].default == "gpt-5.4-mini"
+def test_extraction_model_setting_has_a_default():
+    # EXTRACTION_MODEL may be left out of .env; the default is the model
+    # chosen at the Task 4 review of phase 2.
+    assert Settings.model_fields["extraction_model"].default == "gpt-5.4-mini"

@@ -42,7 +42,7 @@ def settings():
 
 def test_vitamin_shoppe_matches_ground_truth(chunks_path, settings):
     client = MeteredClient(OpenAI(api_key=settings.openai_api_key.get_secret_value()))
-    actual, report = extract_contract(chunks_path, client, model=settings.llm_model)
+    actual, report = extract_contract(chunks_path, client, model=settings.extraction_model)
     expected = ContractGraph.model_validate_json(EXPECTED.read_text(encoding="utf-8"))
 
     result = compare_graphs(actual, expected)

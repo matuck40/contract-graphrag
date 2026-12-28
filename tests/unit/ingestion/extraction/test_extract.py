@@ -202,7 +202,7 @@ def test_header_reads_the_whole_preamble(tmp_path):
 
 def _run_extract(monkeypatch, *, model: str, responses) -> str | int | None:
     """The extract command for one model, with a fake LLM; its exit code."""
-    settings = SimpleNamespace(openai_api_key=SecretStr("fake"), llm_model=model)
+    settings = SimpleNamespace(openai_api_key=SecretStr("fake"), extraction_model=model)
     monkeypatch.setattr(extract, "get_settings", lambda: settings)
     monkeypatch.setattr(extract, "OpenAI", lambda **kwargs: SimpleNamespace(responses=responses))
     monkeypatch.setattr(sys, "argv", ["extract"])

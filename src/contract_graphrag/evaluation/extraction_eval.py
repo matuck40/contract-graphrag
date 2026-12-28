@@ -166,7 +166,7 @@ def _markdown(scores, per_contract, parties, dupes, dropped, total, model, unche
 
 def main() -> None:
     # 1. Graphs as the load sees them (names normalized across contracts).
-    model = get_settings().llm_model
+    model = get_settings().extraction_model
     dirs = run_dirs(model)
     stale = stale_checks(dirs.facts, dirs.checked)
     if stale:

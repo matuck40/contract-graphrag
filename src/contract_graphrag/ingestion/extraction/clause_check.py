@@ -147,7 +147,7 @@ def main() -> None:
     opts = args.parse_args()
 
     settings = get_settings()
-    dirs = run_dirs(settings.llm_model)
+    dirs = run_dirs(settings.extraction_model)
     names = sorted(p.name for p in dirs.facts.glob("*.json"))
     if opts.only:
         names = [n for n in names if opts.only.upper() in n.upper()]
@@ -164,7 +164,7 @@ def main() -> None:
             verdicts = check_file(
                 name,
                 client=client,
-                model=settings.llm_model,
+                model=settings.extraction_model,
                 facts_dir=dirs.facts,
                 checks_dir=dirs.checks,
                 out_dir=dirs.checked,
@@ -183,7 +183,7 @@ def main() -> None:
 
     usage = client.usage
     print(
-        f"\n{dropped} of {total} clauses dropped, {failures} contracts failed; model {settings.llm_model}, "
+        f"\n{dropped} of {total} clauses dropped, {failures} contracts failed; model {settings.extraction_model}, "
         f"{usage.calls} calls, {usage.input_tokens} input + {usage.output_tokens} output tokens"
     )
     sys.exit(1 if failures else 0)

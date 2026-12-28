@@ -123,7 +123,7 @@ def main() -> None:
     score = sub.add_parser("score", help="cross the judges' verdicts with the labels")
     score.add_argument("verdicts", type=Path, help='JSON object {"A00": "yes" | "no" | "unclear", ...}')
     opts = args.parse_args()
-    dirs = run_dirs(get_settings().llm_model)
+    dirs = run_dirs(get_settings().extraction_model)
     if opts.command == "sample":
         _sample(dirs)
     else:

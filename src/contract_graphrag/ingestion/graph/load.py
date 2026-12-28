@@ -129,7 +129,7 @@ def main() -> None:
 
     # 1. Every checked graph (one JSON per contract), even with --only: names
     #    are made to match across all of them (see load_plan).
-    dirs = run_dirs(get_settings().llm_model)
+    dirs = run_dirs(get_settings().extraction_model)
     stale = stale_checks(dirs.facts, dirs.checked)
     if stale:
         raise SystemExit(

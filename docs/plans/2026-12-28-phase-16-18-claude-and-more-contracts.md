@@ -105,8 +105,8 @@ With Sonnet everywhere, no caching, and three runs per evaluation, the three pha
 
 ### Task 2: Settings
 
-- [ ] Add the variables above, with validation. Treat an empty key as not set.
-- [ ] Tests: key set; key missing; key empty; the provider read from each model name.
+- [x] Add the variables above, with validation. Treat an empty key as not set.
+- [x] Tests: key set; key missing; key empty; the provider read from each model name.
 - [ ] **Review:** the user explains where the credential comes from in each case.
 
 ### Task 3: Ingestion on Claude

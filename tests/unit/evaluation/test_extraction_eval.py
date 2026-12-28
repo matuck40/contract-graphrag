@@ -60,7 +60,7 @@ def test_the_evaluation_writes_only_in_the_models_folder(tmp_path, monkeypatch):
     for folder in ("facts", "facts_checked"):
         (run / folder).mkdir(parents=True)
         (run / folder / "X.json").write_text(graph.model_dump_json(), encoding="utf-8")
-    monkeypatch.setattr(extraction_eval, "get_settings", lambda: SimpleNamespace(llm_model="model-b"))
+    monkeypatch.setattr(extraction_eval, "get_settings", lambda: SimpleNamespace(extraction_model="model-b"))
     monkeypatch.setattr(extraction_eval, "cuad_rows", lambda: {"x": {}})
     monkeypatch.setattr(extraction_eval, "truth_for", lambda row: {field: set() for field in extraction_eval.FIELDS})
     before = set(tmp_path.rglob("*"))
