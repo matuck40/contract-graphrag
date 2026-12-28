@@ -97,11 +97,11 @@ With Sonnet everywhere, no caching, and three runs per evaluation, the three pha
 
 ### Task 1: Protect the current results
 
-- [ ] Copy `data/interim/` to a dated backup outside the output folders and check that the file counts match.
-- [ ] Make the output folders depend on the extraction model (`data/interim/extractions/<model>/`), so two models never share `facts/`, `facts_checked/`, `clause_checks/` or `reports/`. Update every reader: load, clause check, evaluation and clause audit.
-- [ ] Write the evaluation's numbers and report into the model's folder too: today `extraction_eval` writes over `data/interim/evaluation.json` and the committed `docs/evaluation/phase-3-extraction.md`.
-- [ ] Move the current graphs to the `gpt-5.4-mini` folder, dates kept (`stale_checks` compares them), and check that the evaluation gives the same scores as before.
-- [ ] **Review:** a test shows that a failed extraction with one model leaves the other model's graph untouched.
+- [x] Copy `data/interim/` to a dated backup outside the output folders and check that the file counts match.
+- [x] Make the output folders depend on the extraction model (`data/interim/extractions/<model>/`), so two models never share `facts/`, `facts_checked/`, `clause_checks/` or `reports/`. Update every reader: load, clause check, evaluation and clause audit.
+- [x] Write the evaluation's numbers and report into the model's folder too: today `extraction_eval` writes over `data/interim/evaluation.json` and the committed `docs/evaluation/phase-3-extraction.md`.
+- [x] Move the current graphs to the `gpt-5.4-mini` folder, dates kept (`stale_checks` compares them), and check that the evaluation gives the same scores as before.
+- [x] **Review:** a test shows that a failed extraction with one model leaves the other model's graph untouched.
 
 ### Task 2: Settings
 
@@ -192,3 +192,4 @@ The judges are Claude, and now the agent may be too. Report the answers scored b
 
 - 2026-12-28, before Task 1: the six points of "What breaks" were checked again on `main` at `544f2a8` with a fake HTTP transport. All hold; points 3 and 4 were reworded where the code behaves differently. D1 and D3 changed (no `LLM_PROVIDER`, no fallback), and Task 1 also covers the evaluation's own output.
 - 2026-12-28: tasks 1 to 4 run without stopping at each Review, at the user's request. Paid calls, push and PR still wait for a yes.
+- Task 1: the evaluation of the moved graphs gives the same scores as the backup, field by field; `evaluation.md` differs from the phase 3 report only in its date. The blind audit's files moved to the model's folder as well.

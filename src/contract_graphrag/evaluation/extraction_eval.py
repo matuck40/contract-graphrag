@@ -8,8 +8,9 @@ writes it to Neo4j, compare its facts with the CUAD annotations
 field, the duplicate entity rate, and the share of extracted facts the quote
 check discarded. Clauses are also scored before the clause check (Task 6b),
 from the extraction's own graphs, to show what the check changed. Writes
-data/interim/evaluation.json and the committed report
-docs/evaluation/phase-3-extraction.md.
+evaluation.json and the report evaluation.md in the model's folder
+(run_dirs.py). The report of phase 3, docs/evaluation/phase-3-extraction.md,
+is a copy of the one of gpt-5.4-mini and is not written again.
 
 Why: the phase 3 "done when" asks for these numbers; they say where the
 extraction is weak before the agent is built on top of it. No server is
@@ -33,8 +34,6 @@ from contract_graphrag.ingestion.extraction.run_dirs import run_dirs
 from contract_graphrag.ingestion.ingest import CUAD_DIR
 
 CSV_PATH = CUAD_DIR / "master_clauses.csv"
-JSON_OUT = Path("data/interim/evaluation.json")
-REPORT_OUT = Path("docs/evaluation/phase-3-extraction.md")
 SIMILAR = 0.85  # decision D4: names at least this similar are duplicate candidates
 
 Facts = dict[str, set[str]]
@@ -107,7 +106,7 @@ def _read_graphs(folder: Path) -> dict[str, ContractGraph]:
 
 
 def _markdown(scores, per_contract, parties, dupes, dropped, total, model, unchecked) -> str:
-    """The committed report, written for a reader of the repository."""
+    """The report, written for a reader of the repository."""
     lines = [
         "# Phase 3: extraction evaluation against CUAD",
         "",
@@ -196,8 +195,8 @@ def main() -> None:
         [(facts_for(g), truth_for(rows[key.lower()])) for key, g in _read_graphs(dirs.facts).items() if key in graphs]
     )["clauses"]
 
-    # 4. Outputs: numbers for later comparison, and the report for the repository.
-    JSON_OUT.write_text(
+    # 4. Outputs: numbers for later comparison, and a report to read.
+    dirs.scores.write_text(
         json.dumps(
             {
                 "model": model,
@@ -211,15 +210,14 @@ def main() -> None:
             indent=2,
         )
     )
-    REPORT_OUT.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_OUT.write_text(
+    dirs.report.write_text(
         _markdown(scores, per_contract, parties, dupes, dropped, total, model, unchecked), encoding="utf-8"
     )
 
     for field in FIELDS:
         s = scores[field]
         print(f"{field:16} precision {_pct(s['precision']):>4}  recall {_pct(s['recall']):>4}")
-    print(f"duplicate candidates {len(dupes)}; dropped {dropped}/{total}; written {REPORT_OUT}")
+    print(f"duplicate candidates {len(dupes)}; dropped {dropped}/{total}; written {dirs.report}")
 
 
 if __name__ == "__main__":

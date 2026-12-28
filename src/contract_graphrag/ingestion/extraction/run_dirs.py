@@ -45,6 +45,16 @@ class RunDirs:
         """The clauses picked for the blind audit (evaluation/clause_audit.py)."""
         return self.root / "audit"
 
+    @property
+    def scores(self) -> Path:
+        """The scores against CUAD (evaluation/extraction_eval.py)."""
+        return self.root / "evaluation.json"
+
+    @property
+    def report(self) -> Path:
+        """The same scores as a page to read."""
+        return self.root / "evaluation.md"
+
 
 def run_dirs(model: str) -> RunDirs:
     """The folders of one extraction model."""

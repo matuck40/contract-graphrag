@@ -68,7 +68,8 @@ Pass `doc_id=` to search a single contract.
 
 **6. Extract facts.** Reads the chunks saved by
 `scripts/preview_chunks.py --all --save` (see below) and writes one graph per
-contract to `data/interim/facts/`:
+contract to `data/interim/extractions/<model>/facts/`. Each extraction model
+has its own folder, so a second model never touches the graphs of the first:
 
 ```bash
 uv run python -m contract_graphrag.ingestion.extraction.extract --only VITAMIN
@@ -80,10 +81,9 @@ contract is reported as failed and gets no graph, and the run goes on.
 
 **7. Check the clauses.** The LLM reviews its own extraction: one small call
 per extracted clause asks whether the passage answers the category's CUAD
-question with yes. Clauses that do not fit are dropped. It reads
-`data/interim/facts/`, writes the checked graphs to
-`data/interim/facts_checked/`, and saves each verdict with its reason in
-`data/interim/clause_checks/`:
+question with yes. Clauses that do not fit are dropped. In the model's
+folder, it reads `facts/`, writes the checked graphs to `facts_checked/`, and
+saves each verdict with its reason in `clause_checks/`:
 
 ```bash
 uv run python -m contract_graphrag.ingestion.extraction.clause_check
@@ -91,7 +91,8 @@ uv run python -m contract_graphrag.ingestion.extraction.clause_check
 
 Why a second pass: [docs/evaluation/clause-check.md](evaluation/clause-check.md).
 
-**8. Evaluate against CUAD.** No LLM call. Writes
+**8. Evaluate against CUAD.** No LLM call. Writes `evaluation.md` in the
+model's folder; the one of `gpt-5.4-mini` is published as
 [docs/evaluation/phase-3-extraction.md](evaluation/phase-3-extraction.md):
 
 ```bash
@@ -145,7 +146,7 @@ and the app's settings do not export `.env` there.
 
 Requirements: [kind](https://kind.sigs.k8s.io/) (`brew install kind`),
 `kubectl`, the `data/` folder of step 3, the saved graphs of steps 6 and 7
-in `data/interim/facts_checked/`, and `.env`. The cluster needs about 4 GB:
+in `data/interim/extractions/<model>/facts_checked/`, and `.env`. The cluster needs about 4 GB:
 give Docker at least 6 GB and stop the Compose services first
 (`docker compose -f infra/docker-compose.yml stop`).
 

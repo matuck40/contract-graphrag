@@ -5,7 +5,12 @@ Recall: of the facts CUAD has, the share extracted.
 Both are summed over all contracts first (micro-average), then divided.
 """
 
+import json
+from types import SimpleNamespace
+
+from contract_graphrag.evaluation import extraction_eval
 from contract_graphrag.evaluation.extraction_eval import duplicate_candidates, score
+from contract_graphrag.graph_model.schema import ContractGraph
 
 
 def test_score_counts():
@@ -36,3 +41,31 @@ def test_duplicate_candidates():
     assert all("NetGrocer, Inc." not in pair for pair in pairs)
     # Same key ("verticalnet") is already one node after normalization: not a candidate.
     assert all(set(pair) != {"VerticalNet, Inc.", "Verticalnet Inc"} for pair in pairs)
+
+
+def test_the_evaluation_writes_only_in_the_models_folder(tmp_path, monkeypatch):
+    # Phase 16, Task 1: evaluating a second model wrote over the numbers of
+    # the first one and over the committed phase 3 report.
+    monkeypatch.chdir(tmp_path)
+    run = tmp_path / "data/interim/extractions/model-b"
+    graph = ContractGraph.model_validate(
+        {
+            "contracts": [{"doc_id": "X", "title": "T"}],
+            "parties": [],
+            "clauses": [],
+            "jurisdictions": [],
+            "relationships": [],
+        }
+    )
+    for folder in ("facts", "facts_checked"):
+        (run / folder).mkdir(parents=True)
+        (run / folder / "X.json").write_text(graph.model_dump_json(), encoding="utf-8")
+    monkeypatch.setattr(extraction_eval, "get_settings", lambda: SimpleNamespace(llm_model="model-b"))
+    monkeypatch.setattr(extraction_eval, "cuad_rows", lambda: {"x": {}})
+    monkeypatch.setattr(extraction_eval, "truth_for", lambda row: {field: set() for field in extraction_eval.FIELDS})
+    before = set(tmp_path.rglob("*"))
+
+    extraction_eval.main()
+
+    assert set(tmp_path.rglob("*")) - before == {run / "evaluation.json", run / "evaluation.md"}
+    assert json.loads((run / "evaluation.json").read_text())["model"] == "model-b"
