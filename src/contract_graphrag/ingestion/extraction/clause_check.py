@@ -27,14 +27,13 @@ import json
 import sys
 from pathlib import Path
 
-from openai import OpenAI
-
 from contract_graphrag.config import get_settings
 from contract_graphrag.graph_model.schema import ContractGraph
-from contract_graphrag.ingestion.extraction.extract import CHUNKS_DIR, MeteredClient, load_chunks
-from contract_graphrag.ingestion.extraction.llm import ExtractionError, check_clause
+from contract_graphrag.ingestion.extraction.extract import CHUNKS_DIR, load_chunks
+from contract_graphrag.ingestion.extraction.llm import check_clause
 from contract_graphrag.ingestion.extraction.prompt import CHECK_INSTRUCTIONS
 from contract_graphrag.ingestion.extraction.run_dirs import run_dirs
+from contract_graphrag.ingestion.extraction.structured import ExtractionError, StructuredLLM, extraction_llm
 
 # Which instructions gave a verdict: a saved verdict is reused only under the
 # same instructions, since new ones can change the answer.
@@ -60,7 +59,7 @@ def drop_clauses(graph: ContractGraph, clause_ids: set[str]) -> ContractGraph:
 
 
 def check_contract(
-    graph: ContractGraph, chunks: list[dict], *, client, model: str, saved: list[dict] | None = None
+    graph: ContractGraph, chunks: list[dict], llm: StructuredLLM, *, saved: list[dict] | None = None
 ) -> tuple[ContractGraph, list[dict]]:
     """(the graph without the clauses that do not fit, one verdict per clause).
 
@@ -72,14 +71,14 @@ def check_contract(
     known = {
         (v["clause_id"], v["quote"]): v
         for v in saved or []
-        if v.get("prompt") == CHECK_PROMPT_ID and v.get("model") == model
+        if v.get("prompt") == CHECK_PROMPT_ID and v.get("model") == llm.model
     }
     verdicts = []
     for clause in graph.clauses:
         verdict = known.get((clause.clause_id, clause.text))
         if verdict is None:
             try:
-                answer = check_clause(clause, passages[clause.chunk_id], client=client, model=model)
+                answer = check_clause(clause, passages[clause.chunk_id], llm)
             except ExtractionError as error:
                 raise CheckFailed(error, verdicts) from error
             verdict = {
@@ -90,7 +89,7 @@ def check_contract(
                 "fits": answer.fits,
                 "reason": answer.reason,
                 "prompt": CHECK_PROMPT_ID,
-                "model": model,
+                "model": llm.model,
             }
         verdicts.append(verdict)
     rejected = {str(v["clause_id"]) for v in verdicts if not v["fits"]}
@@ -111,9 +110,8 @@ def stale_checks(facts_dir: Path, out_dir: Path) -> list[str]:
 
 def check_file(
     name: str,
+    llm: StructuredLLM,
     *,
-    client,
-    model: str,
     facts_dir: Path,
     checks_dir: Path,
     out_dir: Path,
@@ -127,9 +125,7 @@ def check_file(
     saved = json.loads(checks.read_text(encoding="utf-8")) if checks.exists() else []
     graph = ContractGraph.model_validate_json((facts_dir / name).read_text(encoding="utf-8"))
     try:
-        checked, verdicts = check_contract(
-            graph, load_chunks(chunks_dir / name), client=client, model=model, saved=saved
-        )
+        checked, verdicts = check_contract(graph, load_chunks(chunks_dir / name), llm, saved=saved)
     except CheckFailed as failed:
         # Keep the new answers and the older ones for the clauses not reached.
         answered = {(v["clause_id"], v["quote"]) for v in failed.verdicts}
@@ -154,7 +150,7 @@ def main() -> None:
     if not names:
         raise SystemExit(f"No contract graphs in {dirs.facts}: run the extraction first")
 
-    client = MeteredClient(OpenAI(api_key=settings.openai_api_key.get_secret_value()))
+    llm = extraction_llm(settings)
     dirs.checks.mkdir(parents=True, exist_ok=True)
     dirs.checked.mkdir(parents=True, exist_ok=True)
 
@@ -163,8 +159,7 @@ def main() -> None:
         try:
             verdicts = check_file(
                 name,
-                client=client,
-                model=settings.extraction_model,
+                llm,
                 facts_dir=dirs.facts,
                 checks_dir=dirs.checks,
                 out_dir=dirs.checked,
@@ -181,11 +176,7 @@ def main() -> None:
         for v in rejected:
             print(f"  dropped {v['category']}: {v['reason']}")
 
-    usage = client.usage
-    print(
-        f"\n{dropped} of {total} clauses dropped, {failures} contracts failed; model {settings.extraction_model}, "
-        f"{usage.calls} calls, {usage.input_tokens} input + {usage.output_tokens} output tokens"
-    )
+    print(f"\n{dropped} of {total} clauses dropped, {failures} contracts failed; model {llm.model}, {llm.usage}")
     sys.exit(1 if failures else 0)
 
 

@@ -1,10 +1,9 @@
 """Tests for extracting one whole contract (Task 6), with a fake LLM.
 
-The fake client answers like the real one (client.responses.parse ->
-response.output_parsed and response.usage) with facts written by hand, so
-these tests need no network, no key and cost nothing. They check the order
-of the calls (the header first, then every chunk), that the answers reach
-the graph, and that the token meter adds up every call.
+The fake has the interface of structured.py and answers with facts written
+by hand, so these tests need no network, no key and cost nothing. They check
+the order of the calls (the header first, then every chunk) and that the
+answers reach the graph. The real calls are tested in test_structured.py.
 """
 
 import json
@@ -12,11 +11,10 @@ import sys
 from types import SimpleNamespace
 
 import pytest
-from pydantic import SecretStr
 
 from contract_graphrag.graph_model.schema import ContractGraph
 from contract_graphrag.ingestion.extraction import extract
-from contract_graphrag.ingestion.extraction.extract import MeteredClient, extract_contract, extract_to_file
+from contract_graphrag.ingestion.extraction.extract import extract_contract, extract_to_file
 from contract_graphrag.ingestion.extraction.facts import (
     ChunkFacts,
     ClauseFact,
@@ -24,7 +22,7 @@ from contract_graphrag.ingestion.extraction.facts import (
     JurisdictionFact,
     PartyFact,
 )
-from contract_graphrag.ingestion.extraction.llm import ExtractionError
+from contract_graphrag.ingestion.extraction.structured import ExtractionError, TokenUsage
 
 KEY = "vitaminshoppe-test"
 CHUNKS: list[dict] = [
@@ -73,22 +71,24 @@ CHUNK_1_FACTS = ChunkFacts(
 NO_FACTS = ChunkFacts(clauses=[], jurisdiction=None, term=None)
 
 
-class FakeResponses:
-    """Stands in for client.responses: the header for the header shape,
+class FakeLLM:
+    """Has the interface of structured.py: the header for the header shape,
     otherwise the facts of the chunk whose text is in the input."""
 
-    def __init__(self):
-        self.calls = []  # (shape, input) of each call, in order
+    def __init__(self, model="m"):
+        self.model, self.usage = model, TokenUsage()
+        self.calls = []  # (shape, text) of each call, in order
 
-    def parse(self, **kwargs):
-        shape, text = kwargs["text_format"], kwargs["input"]
+    def parse(self, *, instructions, text, shape, what):
         self.calls.append((shape, text))
-        if shape is ContractHeader:  # noqa: SIM108 (clearer than a nested ternary)
-            answer = HEADER
-        else:
-            answer = CHUNK_1_FACTS if CHUNKS[1]["text"] in text else NO_FACTS
-        usage = SimpleNamespace(input_tokens=100, output_tokens=10)
-        return SimpleNamespace(output_parsed=answer, usage=usage)
+        if shape is ContractHeader:
+            return HEADER
+        return CHUNK_1_FACTS if CHUNKS[1]["text"] in text else NO_FACTS
+
+
+class FailingLLM(FakeLLM):
+    def parse(self, *, instructions, text, shape, what):
+        raise ExtractionError(f"{what}: scripted failure")
 
 
 def write_chunks(tmp_path):
@@ -98,31 +98,22 @@ def write_chunks(tmp_path):
 
 
 def test_header_first_then_every_chunk(tmp_path):
-    responses = FakeResponses()
-    extract_contract(write_chunks(tmp_path), SimpleNamespace(responses=responses), model="test-model")
+    llm = FakeLLM()
+    extract_contract(write_chunks(tmp_path), llm)
 
-    shapes = [shape for shape, _ in responses.calls]
+    shapes = [shape for shape, _ in llm.calls]
     assert shapes == [ContractHeader, ChunkFacts, ChunkFacts]  # 1 header + 2 chunks
-    assert CHUNKS[0]["text"] in responses.calls[0][1]  # the header reads the first chunk
+    assert CHUNKS[0]["text"] in llm.calls[0][1]  # the header reads the first chunk
 
 
 def test_answers_reach_the_graph(tmp_path):
-    graph, report = extract_contract(
-        write_chunks(tmp_path), SimpleNamespace(responses=FakeResponses()), model="test-model"
-    )
+    graph, report = extract_contract(write_chunks(tmp_path), FakeLLM())
 
     assert graph.contracts[0].doc_id == KEY  # the file name is the contract key
     assert {p.name for p in graph.parties} == {"Excite, Inc.", "Vitamin Shoppe Industries Inc."}
     assert [c.category for c in graph.clauses] == ["Anti-Assignment"]
     assert [j.name for j in graph.jurisdictions] == ["California"]
     assert report.discarded_quotes == [] and report.value_mismatches == []
-
-
-def test_metered_client_adds_up_every_call(tmp_path):
-    client = MeteredClient(SimpleNamespace(responses=FakeResponses()))
-    extract_contract(write_chunks(tmp_path), client, model="test-model")
-
-    assert (client.usage.calls, client.usage.input_tokens, client.usage.output_tokens) == (3, 300, 30)
 
 
 def test_failed_contract_removes_its_old_output(tmp_path):
@@ -132,17 +123,16 @@ def test_failed_contract_removes_its_old_output(tmp_path):
     out_dir.mkdir()
     old = out_dir / f"{KEY}.json"
     old.write_text("{}", encoding="utf-8")
-    refusing = SimpleNamespace(parse=lambda **kwargs: SimpleNamespace(output_parsed=None, usage=None))
 
     with pytest.raises(ExtractionError):
-        extract_to_file(write_chunks(tmp_path), SimpleNamespace(responses=refusing), model="m", out_dir=out_dir)
+        extract_to_file(write_chunks(tmp_path), FailingLLM(), out_dir=out_dir)
     assert not old.exists()
 
 
 def test_successful_contract_writes_its_graph(tmp_path):
     out_dir = tmp_path / "facts"
     out_dir.mkdir()
-    extract_to_file(write_chunks(tmp_path), SimpleNamespace(responses=FakeResponses()), model="m", out_dir=out_dir)
+    extract_to_file(write_chunks(tmp_path), FakeLLM(), out_dir=out_dir)
     saved = ContractGraph.model_validate_json((out_dir / f"{KEY}.json").read_text(encoding="utf-8"))
     assert [c.category for c in saved.clauses] == ["Anti-Assignment"]
 
@@ -155,7 +145,7 @@ def test_invalid_graph_fails_only_that_contract(tmp_path, monkeypatch):
 
     monkeypatch.setattr(extract, "build_contract_graph", invalid_build)
     with pytest.raises(ExtractionError, match=KEY):
-        extract_contract(write_chunks(tmp_path), SimpleNamespace(responses=FakeResponses()), model="m")
+        extract_contract(write_chunks(tmp_path), FakeLLM())
 
 
 def test_report_is_written_to_the_report_dir(tmp_path):
@@ -166,8 +156,7 @@ def test_report_is_written_to_the_report_dir(tmp_path):
     out_dir.mkdir()
     extract_to_file(
         write_chunks(tmp_path),
-        SimpleNamespace(responses=FakeResponses()),
-        model="m",
+        FakeLLM(),
         out_dir=out_dir,
         report_dir=report_dir,
     )
@@ -193,18 +182,18 @@ def test_header_reads_the_whole_preamble(tmp_path):
     ]
     path = tmp_path / f"{KEY}.json"
     path.write_text(json.dumps(chunks), encoding="utf-8")
-    responses = FakeResponses()
-    extract_contract(path, SimpleNamespace(responses=responses), model="m")
+    llm = FakeLLM()
+    extract_contract(path, llm)
 
-    header_input = responses.calls[0][1]
+    header_input = llm.calls[0][1]
     assert "# EXHIBIT 10.1" in header_input and CHUNKS[0]["text"] in header_input
 
 
-def _run_extract(monkeypatch, *, model: str, responses) -> str | int | None:
+def _run_extract(monkeypatch, llm) -> str | int | None:
     """The extract command for one model, with a fake LLM; its exit code."""
-    settings = SimpleNamespace(openai_api_key=SecretStr("fake"), extraction_model=model)
+    settings = SimpleNamespace(extraction_model=llm.model)
     monkeypatch.setattr(extract, "get_settings", lambda: settings)
-    monkeypatch.setattr(extract, "OpenAI", lambda **kwargs: SimpleNamespace(responses=responses))
+    monkeypatch.setattr(extract, "extraction_llm", lambda settings: llm)
     monkeypatch.setattr(sys, "argv", ["extract"])
     with pytest.raises(SystemExit) as stop:
         extract.main()
@@ -220,10 +209,9 @@ def test_a_failed_extraction_leaves_the_other_models_graph_untouched(tmp_path, m
     (interim / "chunks").mkdir(parents=True)
     write_chunks(interim / "chunks")
 
-    assert _run_extract(monkeypatch, model="model-a", responses=FakeResponses()) == 0
+    assert _run_extract(monkeypatch, FakeLLM("model-a")) == 0
     saved = {p: p.read_bytes() for p in interim.rglob("*.json")}
     assert len(saved) == 3  # the chunks, the graph and its report
 
-    refusing = SimpleNamespace(parse=lambda **kwargs: SimpleNamespace(output_parsed=None, usage=None))
-    assert _run_extract(monkeypatch, model="model-b", responses=refusing) == 1
+    assert _run_extract(monkeypatch, FailingLLM("model-b")) == 1
     assert {p: p.read_bytes() for p in interim.rglob("*.json")} == saved

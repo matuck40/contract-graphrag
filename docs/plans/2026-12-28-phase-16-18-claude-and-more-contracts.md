@@ -111,11 +111,11 @@ With Sonnet everywhere, no caching, and three runs per evaluation, the three pha
 
 ### Task 3: Ingestion on Claude
 
-- [ ] Put the structured call behind one interface with two implementations: the current OpenAI one and `messages.parse` with `output_format`.
-- [ ] Claude: no `temperature`, effort from settings, cached instructions, explicit `max_tokens`.
-- [ ] A refusal, a cut-off answer, `schema_enforcement_failed`, an invalid shape, missing credentials and an API error all become `ExtractionError`, naming the chunk.
-- [ ] Count uncached input, cache writes, cache reads and output separately.
-- [ ] **Review:** the same tests run against fakes of both providers.
+- [x] Put the structured call behind one interface with two implementations: the current OpenAI one and `messages.create` with the schema in `output_config`.
+- [x] Claude: no `temperature`, effort from settings, cached instructions, explicit `max_tokens`.
+- [x] A refusal, a cut-off answer, `schema_enforcement_failed`, an invalid shape and an API error all become `ExtractionError`, naming the chunk.
+- [x] Count uncached input, cache writes, cache reads and output separately.
+- [x] **Review:** the same tests run against fakes of both providers.
 
 ### Task 4: Agent on Claude
 
@@ -193,3 +193,4 @@ The judges are Claude, and now the agent may be too. Report the answers scored b
 - 2026-12-28, before Task 1: the six points of "What breaks" were checked again on `main` at `544f2a8` with a fake HTTP transport. All hold; points 3 and 4 were reworded where the code behaves differently. D1 and D3 changed (no `LLM_PROVIDER`, no fallback), and Task 1 also covers the evaluation's own output.
 - 2026-12-28: tasks 1 to 4 run without stopping at each Review, at the user's request. Paid calls, push and PR still wait for a yes.
 - Task 1: the evaluation of the moved graphs gives the same scores as the backup, field by field; `evaluation.md` differs from the phase 3 report only in its date. The blind audit's files moved to the model's folder as well.
+- Task 3: `messages.create`, not `messages.parse`: `parse` reads the JSON before `stop_reason` can be checked, and loses the token count when it fails. With no credentials at all the SDK raises `TypeError` on the first call, which stops the run at once and deletes nothing; it is left as it is, rather than failing every contract one by one. `MeteredClient` is gone: each implementation counts its own tokens. The header (about 280 tokens of instructions) is below the 512-token minimum, so its instructions are never cached; the chunk instructions are the ones that matter.

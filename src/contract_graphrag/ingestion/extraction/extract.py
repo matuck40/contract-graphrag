@@ -5,8 +5,8 @@ This module chains the phase-2 steps for one contract at a time:
     (pass 2) -> build_contract_graph -> facts/<contract>.json, in the
     folder of the extraction model (run_dirs.py)
 
-Run it from the repository root (needs OPENAI_API_KEY in .env and the
-chunks saved by `scripts/preview_chunks.py --all --save`):
+Run it from the repository root (needs the key of the provider of
+EXTRACTION_MODEL and the chunks saved by `scripts/preview_chunks.py --all --save`):
     uv run python -m contract_graphrag.ingestion.extraction.extract --only VITAMIN
 
 Why a whole contract fails at once: if the LLM fails on one chunk, the graph
@@ -17,57 +17,19 @@ contract and the run ends with exit code 1.
 import argparse
 import json
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from pathlib import Path
 
-from openai import OpenAI
 from pydantic import ValidationError
 
 from contract_graphrag.config import get_settings
 from contract_graphrag.graph_model.schema import ContractGraph
 from contract_graphrag.ingestion.extraction.build import BuildReport, build_contract_graph, preamble
-from contract_graphrag.ingestion.extraction.llm import ExtractionError, extract_chunk, extract_header
+from contract_graphrag.ingestion.extraction.llm import extract_chunk, extract_header
 from contract_graphrag.ingestion.extraction.run_dirs import run_dirs
+from contract_graphrag.ingestion.extraction.structured import ExtractionError, StructuredLLM, extraction_llm
 
 CHUNKS_DIR = Path("data/interim/chunks")  # written by phase 1, the same for every model
-
-
-@dataclass
-class TokenUsage:
-    calls: int = 0
-    input_tokens: int = 0
-    output_tokens: int = 0
-
-
-class _MeteredResponses:
-    """Passes every parse call on and adds its token use to the meter."""
-
-    def __init__(self, responses, usage: TokenUsage):
-        self._responses = responses
-        self._usage = usage
-
-    def parse(self, **kwargs):
-        response = self._responses.parse(**kwargs)
-        self._usage.calls += 1
-        used = getattr(response, "usage", None)  # absent on some fakes
-        if used is not None:
-            self._usage.input_tokens += used.input_tokens
-            self._usage.output_tokens += used.output_tokens
-        return response
-
-
-class MeteredClient:
-    """An OpenAI client wrapper that counts tokens.
-
-    llm.py only ever calls client.responses.parse(...), so any object with
-    that shape works in its place (duck typing): this one forwards the call
-    to the real client and keeps the sum of tokens in `usage`, without
-    changing llm.py.
-    """
-
-    def __init__(self, client):
-        self.usage = TokenUsage()
-        self.responses = _MeteredResponses(client.responses, self.usage)
 
 
 def load_chunks(path: Path) -> list[dict]:
@@ -76,7 +38,7 @@ def load_chunks(path: Path) -> list[dict]:
     return sorted(chunks, key=lambda chunk: chunk["index"])
 
 
-def extract_contract(chunks_path: Path, client, *, model: str) -> tuple[ContractGraph, BuildReport]:
+def extract_contract(chunks_path: Path, llm: StructuredLLM) -> tuple[ContractGraph, BuildReport]:
     """The checked graph of one contract and the report of dropped facts.
 
     The file name (without .json) is the contract key, the same key phase 1
@@ -90,9 +52,9 @@ def extract_contract(chunks_path: Path, client, *, model: str) -> tuple[Contract
     # the next chunks when chunk 0 is only a heading ("# EXHIBIT 10.1").
     pre = preamble(chunks)
     header_chunk = {"id": pre[0]["id"], "text": "\n\n".join(c["text"] for c in pre)}
-    header = extract_header(header_chunk, client=client, model=model)
+    header = extract_header(header_chunk, llm)
     # Pass 2: every chunk, the first one included, told who the parties are.
-    facts = {chunk["id"]: extract_chunk(chunk, header.parties, client=client, model=model) for chunk in chunks}
+    facts = {chunk["id"]: extract_chunk(chunk, header.parties, llm) for chunk in chunks}
     try:
         return build_contract_graph(chunks_path.stem, chunks, header, facts)
     except ValidationError as error:
@@ -102,7 +64,7 @@ def extract_contract(chunks_path: Path, client, *, model: str) -> tuple[Contract
 
 
 def extract_to_file(
-    chunks_path: Path, client, *, model: str, out_dir: Path, report_dir: Path | None = None
+    chunks_path: Path, llm: StructuredLLM, *, out_dir: Path, report_dir: Path | None = None
 ) -> tuple[ContractGraph, BuildReport]:
     """Extract one contract and write its graph to out_dir/<contract>.json
     (and, if report_dir is given, its quote-check report to report_dir).
@@ -113,7 +75,7 @@ def extract_to_file(
     out = out_dir / chunks_path.name
     report_out = report_dir / chunks_path.name if report_dir else None
     try:
-        graph, report = extract_contract(chunks_path, client, model=model)
+        graph, report = extract_contract(chunks_path, llm)
     except ExtractionError:
         out.unlink(missing_ok=True)
         if report_out:
@@ -171,17 +133,15 @@ def main() -> None:
         if not paths:
             raise SystemExit(f"Every selected contract already has a graph in {dirs.facts}")
 
-    # One client for the whole run, built from .env, wrapped to count tokens.
-    client = MeteredClient(OpenAI(api_key=settings.openai_api_key.get_secret_value()))
+    # One LLM for the whole run, built from .env; it counts its tokens.
+    llm = extraction_llm(settings)
 
     failures = 0
     dirs.facts.mkdir(parents=True, exist_ok=True)
     for path in paths:
         print(path.stem)
         try:
-            graph, report = extract_to_file(
-                path, client, model=settings.extraction_model, out_dir=dirs.facts, report_dir=dirs.reports
-            )
+            graph, report = extract_to_file(path, llm, out_dir=dirs.facts, report_dir=dirs.reports)
         except ExtractionError as error:
             # No graph for this contract (a partial one would look complete).
             failures += 1
@@ -189,11 +149,9 @@ def main() -> None:
             continue
         print_report(graph, report)
 
-    usage = client.usage
     print(
         f"\n{len(paths) - failures} contracts written to {dirs.facts}, {failures} failed; "
-        f"model {settings.extraction_model}, {usage.calls} calls, "
-        f"{usage.input_tokens} input + {usage.output_tokens} output tokens"
+        f"model {llm.model}, {llm.usage}"
     )
     # Exit code 1 tells a script or CI that something went wrong.
     sys.exit(1 if failures else 0)

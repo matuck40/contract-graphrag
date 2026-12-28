@@ -1,7 +1,7 @@
 """Phase 2's "done when": the Vitamin Shoppe graph, extracted by the real LLM,
 holds every fact of the hand-written ground truth.
 
-Needs a real OPENAI_API_KEY in .env and the phase-1 chunks saved in
+Needs the key of the provider of EXTRACTION_MODEL in .env and the phase-1 chunks saved in
 data/interim/chunks (scripts/preview_chunks.py --all --save). Makes 31 LLM
 calls (one header, one per chunk). Only `missing` fails the test (decision
 D3); `extra` facts and the dropped facts are printed to be judged by hand
@@ -11,13 +11,13 @@ D3); `extra` facts and the dropped facts are printed to be judged by hand
 from pathlib import Path
 
 import pytest
-from openai import OpenAI
 from pydantic import ValidationError
 
 from contract_graphrag.config import get_settings
 from contract_graphrag.graph_model.schema import ContractGraph
 from contract_graphrag.ingestion.extraction.compare import compare_graphs
-from contract_graphrag.ingestion.extraction.extract import CHUNKS_DIR, MeteredClient, extract_contract
+from contract_graphrag.ingestion.extraction.extract import CHUNKS_DIR, extract_contract
+from contract_graphrag.ingestion.extraction.structured import extraction_llm
 
 pytestmark = pytest.mark.integration
 
@@ -41,15 +41,15 @@ def settings():
 
 
 def test_vitamin_shoppe_matches_ground_truth(chunks_path, settings):
-    client = MeteredClient(OpenAI(api_key=settings.openai_api_key.get_secret_value()))
-    actual, report = extract_contract(chunks_path, client, model=settings.extraction_model)
+    llm = extraction_llm(settings)
+    actual, report = extract_contract(chunks_path, llm)
     expected = ContractGraph.model_validate_json(EXPECTED.read_text(encoding="utf-8"))
 
     result = compare_graphs(actual, expected)
     print(f"\ncounts actual:   {result.counts_actual}\ncounts expected: {result.counts_expected}")
     print(f"extra ({len(result.extra)}):", *result.extra, sep="\n  ")
     print(f"report: {report}")
-    print(f"usage: {client.usage}")
+    print(f"usage: {llm.usage}")
 
     assert result.missing == []
     for label in ("Contract", "Party", "Jurisdiction"):

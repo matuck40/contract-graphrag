@@ -11,6 +11,8 @@ from typing import Literal
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
+
 
 class Settings(BaseSettings):
     """Each field is filled from the variable with the same name in upper case
@@ -32,7 +34,7 @@ class Settings(BaseSettings):
     extraction_model: str = "gpt-5.4-mini"
     # Claude only: how much it thinks, and the most it may write in one answer
     # (its thinking counts towards the limit).
-    llm_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
+    llm_effort: Effort = "low"
     llm_max_tokens: int = Field(default=16000, gt=0)
     # None: pass no key, and the SDK looks for an `ant auth login` sign-in.
     anthropic_api_key: SecretStr | None = None

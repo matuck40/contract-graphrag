@@ -316,6 +316,7 @@ version = "0.1.0"
 source = { editable = "." }
 default-groups = ["dev", "ingestion"]
 dependencies = [
+    { name = "anthropic" },
     { name = "deepagents" },
     { name = "fastapi" },
     { name = "httpx2" },
@@ -345,6 +346,7 @@ ingestion = [
 
 [package.metadata]
 requires-dist = [
+    { name = "anthropic", specifier = ">=2.18.0" },
     { name = "deepagents", specifier = ">=0.7.46" },
     { name = "fastapi", specifier = ">=0.165.2" },
     { name = "httpx2", specifier = ">=2.17.0" },
