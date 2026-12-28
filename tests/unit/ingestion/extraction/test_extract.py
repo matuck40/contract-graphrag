@@ -22,7 +22,7 @@ from contract_graphrag.ingestion.extraction.facts import (
     JurisdictionFact,
     PartyFact,
 )
-from contract_graphrag.ingestion.extraction.structured import ExtractionError, TokenUsage
+from contract_graphrag.ingestion.extraction.structured import ExtractionError, RunStopped, TokenUsage
 
 KEY = "vitaminshoppe-test"
 CHUNKS: list[dict] = [
@@ -75,6 +75,8 @@ class FakeLLM:
     """Has the interface of structured.py: the header for the header shape,
     otherwise the facts of the chunk whose text is in the input."""
 
+    effort = None
+
     def __init__(self, model="m"):
         self.model, self.usage = model, TokenUsage()
         self.calls = []  # (shape, text) of each call, in order
@@ -89,6 +91,11 @@ class FakeLLM:
 class FailingLLM(FakeLLM):
     def parse(self, *, instructions, text, shape, what):
         raise ExtractionError(f"{what}: scripted failure")
+
+
+class NoAnswerLLM(FakeLLM):
+    def parse(self, *, instructions, text, shape, what):
+        raise RunStopped(f"{what}: wrong key")
 
 
 def write_chunks(tmp_path):
@@ -214,4 +221,18 @@ def test_a_failed_extraction_leaves_the_other_models_graph_untouched(tmp_path, m
     assert len(saved) == 3  # the chunks, the graph and its report
 
     assert _run_extract(monkeypatch, FailingLLM("model-b")) == 1
+    assert {p: p.read_bytes() for p in interim.rglob("*.json")} == saved
+
+
+def test_a_run_with_no_answers_deletes_nothing(tmp_path, monkeypatch):
+    # Review of phase 16, finding 1: a wrong key failed every contract, and
+    # each failure deleted a graph already paid for.
+    monkeypatch.chdir(tmp_path)
+    interim = tmp_path / "data/interim"
+    (interim / "chunks").mkdir(parents=True)
+    write_chunks(interim / "chunks")
+    assert _run_extract(monkeypatch, FakeLLM("model-a")) == 0
+    saved = {p: p.read_bytes() for p in interim.rglob("*.json")}
+
+    assert "wrong key" in str(_run_extract(monkeypatch, NoAnswerLLM("model-a")))
     assert {p: p.read_bytes() for p in interim.rglob("*.json")} == saved

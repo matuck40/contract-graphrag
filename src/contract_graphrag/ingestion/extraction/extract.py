@@ -27,7 +27,7 @@ from contract_graphrag.graph_model.schema import ContractGraph
 from contract_graphrag.ingestion.extraction.build import BuildReport, build_contract_graph, preamble
 from contract_graphrag.ingestion.extraction.llm import extract_chunk, extract_header
 from contract_graphrag.ingestion.extraction.run_dirs import run_dirs
-from contract_graphrag.ingestion.extraction.structured import ExtractionError, StructuredLLM, extraction_llm
+from contract_graphrag.ingestion.extraction.structured import ExtractionError, RunStopped, StructuredLLM, extraction_llm
 
 CHUNKS_DIR = Path("data/interim/chunks")  # written by phase 1, the same for every model
 
@@ -69,8 +69,9 @@ def extract_to_file(
     """Extract one contract and write its graph to out_dir/<contract>.json
     (and, if report_dir is given, its quote-check report to report_dir).
 
-    On failure the contract's old output is removed before the error is
-    raised again, so a graph from an earlier run never looks current.
+    If the LLM's answer cannot be used, the contract's old output is removed
+    before the error is raised again, so a graph from an earlier run never
+    looks current. RunStopped removes nothing: the API gave no answer.
     """
     out = out_dir / chunks_path.name
     report_out = report_dir / chunks_path.name if report_dir else None
@@ -147,6 +148,10 @@ def main() -> None:
             failures += 1
             print(f"  FAILED: {error}")
             continue
+        except RunStopped as error:
+            raise SystemExit(
+                f"  STOPPED: {error}\nThis contract and the ones after it keep the graphs they had; {llm.usage}"
+            ) from error
         print_report(graph, report)
 
     print(

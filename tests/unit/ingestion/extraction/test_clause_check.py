@@ -23,7 +23,7 @@ from contract_graphrag.ingestion.extraction.clause_check import (
 from contract_graphrag.ingestion.extraction.facts import ClauseVerdict
 from contract_graphrag.ingestion.extraction.llm import check_clause
 from contract_graphrag.ingestion.extraction.prompt import CATEGORY_DEFINITIONS, CHECK_INSTRUCTIONS
-from contract_graphrag.ingestion.extraction.structured import ExtractionError, TokenUsage
+from contract_graphrag.ingestion.extraction.structured import ExtractionError, RunStopped, TokenUsage
 
 KEY = "TEST_CONTRACT"
 TPB = clause_id(KEY, "Third Party Beneficiary")
@@ -61,14 +61,14 @@ class ScriptedLLM:
     """Answers fits=True or False by category; records what was sent.
     With fail_on, the call about that category fails."""
 
-    def __init__(self, rejected=frozenset(), *, model="m", fail_on=None):
-        self.model, self.usage = model, TokenUsage()
+    def __init__(self, rejected=frozenset(), *, model="m", effort=None, fail_on=None, error=ExtractionError):
+        self.model, self.effort, self.usage, self.error = model, effort, TokenUsage(), error
         self.rejected, self.fail_on, self.calls = rejected, fail_on, []
 
     def parse(self, *, instructions, text, shape, what):
         self.calls.append({"instructions": instructions, "text": text, "shape": shape})
         if self.fail_on is not None and self.fail_on in text:
-            raise ExtractionError(f"{what}: scripted failure")
+            raise self.error(f"{what}: scripted failure")
         return ClauseVerdict(fits=not any(category in text for category in self.rejected), reason="scripted")
 
 
@@ -231,3 +231,29 @@ def test_saved_verdict_from_another_model_is_asked_again():
     llm = ScriptedLLM(model="other")
     check_contract(_graph(), CHUNKS, llm, saved=saved)
     assert len(llm.calls) == 2
+
+
+def test_saved_verdict_from_another_effort_is_asked_again():
+    _, saved = check_contract(_graph(), CHUNKS, ScriptedLLM(effort="low"))
+    same, other = ScriptedLLM(effort="low"), ScriptedLLM(effort="high")
+    check_contract(_graph(), CHUNKS, same, saved=saved)
+    check_contract(_graph(), CHUNKS, other, saved=saved)
+    assert (len(same.calls), len(other.calls)) == (0, 2)
+
+
+def test_verdicts_saved_before_the_effort_was_kept_are_still_reused():
+    # The gpt-5.4-mini verdicts: OpenAI is sent no effort.
+    _, saved = check_contract(_graph(), CHUNKS, ScriptedLLM())
+    old = [{k: v for k, v in verdict.items() if k != "effort"} for verdict in saved]
+    llm = ScriptedLLM()
+    check_contract(_graph(), CHUNKS, llm, saved=old)
+    assert llm.calls == []
+
+
+def test_a_stopped_run_keeps_the_paid_verdicts_and_the_checked_graph(tmp_path):
+    dirs = _dirs(tmp_path)
+    (dirs["out_dir"] / "X.json").write_text("the last good check")
+    with pytest.raises(RunStopped):
+        check_file("X.json", ScriptedLLM(fail_on="Termination For Convenience", error=RunStopped), **dirs)
+    assert len(json.loads((dirs["checks_dir"] / "X.json").read_text())) == 1
+    assert (dirs["out_dir"] / "X.json").read_text() == "the last good check"

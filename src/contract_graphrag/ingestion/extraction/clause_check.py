@@ -33,7 +33,7 @@ from contract_graphrag.ingestion.extraction.extract import CHUNKS_DIR, load_chun
 from contract_graphrag.ingestion.extraction.llm import check_clause
 from contract_graphrag.ingestion.extraction.prompt import CHECK_INSTRUCTIONS
 from contract_graphrag.ingestion.extraction.run_dirs import run_dirs
-from contract_graphrag.ingestion.extraction.structured import ExtractionError, StructuredLLM, extraction_llm
+from contract_graphrag.ingestion.extraction.structured import ExtractionError, RunStopped, StructuredLLM, extraction_llm
 
 # Which instructions gave a verdict: a saved verdict is reused only under the
 # same instructions, since new ones can change the answer.
@@ -43,7 +43,7 @@ CHECK_PROMPT_ID = hashlib.sha256(CHECK_INSTRUCTIONS.encode()).hexdigest()[:12]
 class CheckFailed(ExtractionError):
     """The LLM failed on one clause; verdicts holds the answers already paid for."""
 
-    def __init__(self, error: ExtractionError, verdicts: list[dict]):
+    def __init__(self, error: ExtractionError | RunStopped, verdicts: list[dict]):
         super().__init__(str(error))
         self.verdicts = verdicts
 
@@ -64,14 +64,14 @@ def check_contract(
     """(the graph without the clauses that do not fit, one verdict per clause).
 
     A saved verdict is reused when its clause has the same id and quote and
-    it came from the same instructions and model; otherwise the clause is
+    it came from the same instructions, model and effort; otherwise the clause is
     asked again. Raises CheckFailed, with the verdicts so far, if a call fails.
     """
     passages = {chunk["id"]: chunk["text"] for chunk in chunks}
     known = {
         (v["clause_id"], v["quote"]): v
         for v in saved or []
-        if v.get("prompt") == CHECK_PROMPT_ID and v.get("model") == llm.model
+        if v.get("prompt") == CHECK_PROMPT_ID and v.get("model") == llm.model and v.get("effort") == llm.effort
     }
     verdicts = []
     for clause in graph.clauses:
@@ -79,7 +79,7 @@ def check_contract(
         if verdict is None:
             try:
                 answer = check_clause(clause, passages[clause.chunk_id], llm)
-            except ExtractionError as error:
+            except (ExtractionError, RunStopped) as error:
                 raise CheckFailed(error, verdicts) from error
             verdict = {
                 "clause_id": clause.clause_id,
@@ -90,6 +90,7 @@ def check_contract(
                 "reason": answer.reason,
                 "prompt": CHECK_PROMPT_ID,
                 "model": llm.model,
+                "effort": llm.effort,
             }
         verdicts.append(verdict)
     rejected = {str(v["clause_id"]) for v in verdicts if not v["fits"]}
@@ -120,7 +121,7 @@ def check_file(
     """Check one contract: facts_dir/name in, out_dir/name and checks_dir/name
     out; returns the verdicts. If the LLM fails on a clause, the verdicts
     already paid for are saved, no checked graph is written, and the
-    CheckFailed error goes on to the caller."""
+    error goes on to the caller: CheckFailed, or RunStopped as it came."""
     checks = checks_dir / name
     saved = json.loads(checks.read_text(encoding="utf-8")) if checks.exists() else []
     graph = ContractGraph.model_validate_json((facts_dir / name).read_text(encoding="utf-8"))
@@ -131,6 +132,8 @@ def check_file(
         answered = {(v["clause_id"], v["quote"]) for v in failed.verdicts}
         kept = failed.verdicts + [v for v in saved if (v["clause_id"], v["quote"]) not in answered]
         checks.write_text(json.dumps(kept, indent=2), encoding="utf-8")
+        if isinstance(failed.__cause__, RunStopped):
+            raise failed.__cause__ from None
         raise
     checks.write_text(json.dumps(verdicts, indent=2), encoding="utf-8")
     (out_dir / name).write_text(checked.model_dump_json(indent=2), encoding="utf-8")
@@ -170,6 +173,11 @@ def main() -> None:
             failures += 1
             print(f"{Path(name).stem}\n  FAILED: {error}")
             continue
+        except RunStopped as error:
+            raise SystemExit(
+                f"{Path(name).stem}\n  STOPPED: {error}\n"
+                f"Verdicts already given are saved: run it again to go on. {llm.usage}"
+            ) from error
         rejected = [v for v in verdicts if not v["fits"]]
         dropped, total = dropped + len(rejected), total + len(verdicts)
         print(f"{Path(name).stem}: {len(verdicts) - len(rejected)} of {len(verdicts)} clauses kept")

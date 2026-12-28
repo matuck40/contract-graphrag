@@ -21,7 +21,15 @@ from contract_graphrag.config import Effort, Settings, provider
 
 
 class ExtractionError(RuntimeError):
-    """The LLM could not answer for one chunk or clause; the message names it."""
+    """The LLM's answer for one chunk or clause cannot be used; the message
+    names it. Only that contract fails: the run goes on with the next one."""
+
+
+class RunStopped(RuntimeError):
+    """The API gave no answer at all: a wrong key, no credit, a model that does
+    not exist, a service down. The next contract would most likely fail the
+    same way, so the run stops here. Not an ExtractionError on purpose: that one deletes the
+    contract's old graph, and one wrong key would delete them all."""
 
 
 @dataclass
@@ -46,15 +54,23 @@ class StructuredLLM(Protocol):
     def model(self) -> str: ...
 
     @property
+    def effort(self) -> str | None:
+        """How much the model was asked to think; None if it is not told."""
+        ...
+
+    @property
     def usage(self) -> TokenUsage: ...
 
     def parse[T: BaseModel](self, *, instructions: str, text: str, shape: type[T], what: str) -> T:
-        """The answer as a `shape` object. Raises ExtractionError, naming
-        `what` (a chunk or a clause), if there is no complete, valid answer."""
+        """The answer as a `shape` object. Raises, naming `what` (a chunk or a
+        clause): ExtractionError if the answer is not complete and valid,
+        RunStopped if the API gave none."""
         ...
 
 
 class OpenAILLM:
+    effort = None
+
     def __init__(self, client: openai.OpenAI, model: str):
         self._client = client
         self.model = model
@@ -70,7 +86,7 @@ class OpenAILLM:
                 temperature=0,  # same input, same answer, as far as the API allows
             )
         except openai.OpenAIError as error:
-            raise ExtractionError(f"{what}: API error: {error}") from error
+            raise RunStopped(f"{what}: API error: {error}") from error
         except ValidationError as error:
             # The SDK parses the answer with pydantic: a cut-off answer or an
             # impossible value (a date such as 1998-02-30) fails here.
@@ -94,7 +110,7 @@ class ClaudeLLM:
     def __init__(self, client: anthropic.Anthropic, model: str, *, effort: Effort, max_tokens: int):
         self._client = client
         self.model = model
-        self._effort = effort
+        self.effort = effort
         self._max_tokens = max_tokens
         self.usage = TokenUsage()
 
@@ -106,18 +122,22 @@ class ClaudeLLM:
             response = self._client.messages.create(
                 model=self.model,
                 max_tokens=self._max_tokens,
+                # Time for the longest answer allowed, at the SDK's own rate (an
+                # hour for 128,000 tokens). Without it the SDK refuses to send
+                # a call that could last more than ten minutes.
+                timeout=max(600, 3600 * self._max_tokens / 128_000),
                 # The same instructions go with every chunk. Marked for the
                 # cache, they are written once and then read at a tenth of the
                 # price or less.
                 system=[{"type": "text", "text": instructions, "cache_control": {"type": "ephemeral"}}],
                 messages=[{"role": "user", "content": text}],
                 output_config={
-                    "effort": self._effort,
+                    "effort": self.effort,
                     "format": {"type": "json_schema", "schema": anthropic.transform_schema(shape)},
                 },
             )
         except anthropic.AnthropicError as error:
-            raise ExtractionError(f"{what}: API error: {error}") from error
+            raise RunStopped(f"{what}: API error: {error}") from error
         self._count(response.usage)
         # Anything but end_turn is not the whole answer, even if it is valid
         # JSON: max_tokens cut it, or the model refused, or the shape failed.
@@ -140,13 +160,18 @@ class ClaudeLLM:
         self.usage.output_tokens += used.output_tokens
 
 
+# A call that fails after its retries stops the run, so a busy API gets more
+# than the SDKs' two (they wait longer before each one).
+RETRIES = 5
+
+
 def extraction_llm(settings: Settings) -> StructuredLLM:
     """The LLM of EXTRACTION_MODEL, ready to call."""
     model = settings.extraction_model
     if provider(model) == "openai":
-        return OpenAILLM(openai.OpenAI(api_key=settings.openai_api_key.get_secret_value()), model)
+        return OpenAILLM(openai.OpenAI(api_key=settings.openai_api_key.get_secret_value(), max_retries=RETRIES), model)
     # The key goes in by hand: it is read from .env, which the SDK does not
     # read. None lets the SDK find an `ant auth login` sign-in by itself.
     key = settings.anthropic_api_key
-    client = anthropic.Anthropic(api_key=key.get_secret_value() if key else None)
+    client = anthropic.Anthropic(api_key=key.get_secret_value() if key else None, max_retries=RETRIES)
     return ClaudeLLM(client, model, effort=settings.llm_effort, max_tokens=settings.llm_max_tokens)

@@ -18,6 +18,7 @@ from contract_graphrag.ingestion.extraction.structured import (
     ClaudeLLM,
     ExtractionError,
     OpenAILLM,
+    RunStopped,
     TokenUsage,
     extraction_llm,
 )
@@ -82,11 +83,21 @@ def test_an_answer_that_does_not_fit_names_the_chunk(build, reply, text):
 
 
 @BOTH
-def test_an_api_error_names_the_chunk(build, reply):
-    with pytest.raises(ExtractionError, match="chunk c7"):
-        ask(build(Server({"error": {"type": "overloaded_error", "message": "busy"}}, status=529)))
-    with pytest.raises(ExtractionError, match="chunk c7"):
-        ask(build(Server(httpx2.ConnectError("down"))))
+@pytest.mark.parametrize(
+    "server",
+    [
+        Server({"error": {"type": "authentication_error", "message": "bad key"}}, status=401),
+        Server({"error": {"type": "not_found_error", "message": "no such model"}}, status=404),
+        Server({"error": {"type": "overloaded_error", "message": "busy"}}, status=529),
+        Server(httpx2.ConnectError("down")),
+    ],
+    ids=["key", "model", "overloaded", "no network"],
+)
+def test_no_answer_from_the_api_stops_the_run(build, reply, server):
+    # Not an ExtractionError: that one deletes the contract's old graph, and a
+    # wrong key would delete every one of them.
+    with pytest.raises(RunStopped, match="chunk c7"):
+        ask(build(server))
 
 
 def test_a_refusal_names_the_chunk():
@@ -137,6 +148,14 @@ def test_the_claude_request():
     assert body["messages"] == [{"role": "user", "content": "The clause."}]
     assert body["output_config"]["effort"] == "low"
     assert set(body["output_config"]["format"]["schema"]["properties"]) == {"reason", "fits"}
+
+
+def test_claude_can_be_given_more_room_to_answer():
+    # Without a timeout of its own, the SDK refuses a call above 21,333 tokens.
+    server = Server(claude_reply(FITS))
+    client = anthropic.Anthropic(api_key="k", http_client=server.http, max_retries=0)
+    assert ask(ClaudeLLM(client, "claude-haiku-5-5", effort="low", max_tokens=64000)).fits
+    assert server.bodies[0]["max_tokens"] == 64000
 
 
 def test_the_openai_request_is_the_one_of_before():

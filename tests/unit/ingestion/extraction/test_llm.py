@@ -31,6 +31,8 @@ PARTIES = [
 class FakeLLM:
     """Has the interface of structured.py; returns `result`, keeps the calls."""
 
+    effort = None
+
     def __init__(self, result):
         self.model, self.usage = "test-model", TokenUsage()
         self.result, self.calls = result, []
