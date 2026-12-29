@@ -1,5 +1,5 @@
-"""The API (spec 6): POST /ask, GET /conversations/{thread_id} and GET /health,
-and the web page at GET /.
+"""The API (spec 6): POST /ask, GET /conversations/{thread_id}, GET /contracts/{doc_id}
+and GET /health, and the web page at GET /.
 
     uv run uvicorn contract_graphrag.main:app
 
@@ -15,6 +15,7 @@ from fastapi import FastAPI
 from contract_graphrag import clients
 from contract_graphrag.chat.router import router as chat_router
 from contract_graphrag.chat.service import BusyThreads
+from contract_graphrag.contracts.router import router as contracts_router
 from contract_graphrag.conversations.router import router as conversations_router
 from contract_graphrag.exceptions import unexpected_error
 from contract_graphrag.health.router import router as health_router
@@ -36,6 +37,7 @@ def create_app() -> FastAPI:
     app.state.busy = BusyThreads()
     app.include_router(chat_router)
     app.include_router(conversations_router)
+    app.include_router(contracts_router)
     app.include_router(health_router)
     app.include_router(ui_router)
     app.add_exception_handler(Exception, unexpected_error)
