@@ -20,9 +20,16 @@ from langchain_core.exceptions import ModelRefusalError
 
 from contract_graphrag.chat.agent.agent import AgentAnswer, AgentLimitError, IncompleteAnswerError
 from contract_graphrag.chat.agent.sources import check_sources
+from contract_graphrag.config import ListName
 from contract_graphrag.exceptions import SERVICE_ERRORS
 
 DATASET_NAME = "contract-graphrag-golden"
+
+
+def dataset_name(contract_list: ListName) -> str:
+    """The LangSmith dataset of one list's questions."""
+    return DATASET_NAME if contract_list == "dev_first" else f"{DATASET_NAME}-{contract_list}"
+
 
 # How a question can fail without an answer: a limit, a service down or a
 # timeout, an error status of the LLM's API (429 rate limit, 5xx), a refusal,

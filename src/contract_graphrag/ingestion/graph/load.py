@@ -36,7 +36,7 @@ from contract_graphrag.ingestion.graph.neo4j_load import (
     reset_graph,
 )
 from contract_graphrag.ingestion.ingest import CONTRACTS_FOLDER, CUAD_DIR
-from contract_graphrag.ingestion.subset import select_subset
+from contract_graphrag.ingestion.subset import saved_files, select_subset
 from contract_graphrag.neo4j_db.config import get_neo4j_settings
 from contract_graphrag.openarch.client import OpenArchClient, document_name
 from contract_graphrag.openarch.config import get_openarch_settings
@@ -129,20 +129,21 @@ def main() -> None:
 
     # 1. Every checked graph (one JSON per contract), even with --only: names
     #    are made to match across all of them (see load_plan).
-    dirs = run_dirs(get_settings().extraction_model)
-    stale = stale_checks(dirs.facts, dirs.checked)
+    settings = get_settings()
+    dirs = run_dirs(settings.extraction_model)
+    paths = saved_files(dirs.checked, settings.contract_list)
+    stale = stale_checks(dirs.facts, paths)
     if stale:
         raise SystemExit(
             "Nothing loaded: these checked graphs do not match the extraction, "
             "run clause_check again: " + "; ".join(stale)
         )
-    paths = sorted(dirs.checked.glob("*.json"))
     if not paths:
         raise SystemExit(f"No checked contract graphs in {dirs.checked}")
     graphs = {p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8")) for p in paths}
 
     # 2. OpenArch ids for all of them before writing anything.
-    pdf_names = {p.stem: p.name for p in select_subset(CUAD_DIR) if p.stem in graphs}
+    pdf_names = {p.stem: p.name for p in select_subset(CUAD_DIR, settings.contract_list) if p.stem in graphs}
     first_chunks = {key: load_chunks(CHUNKS_DIR / f"{key}.json")[0]["id"] for key in graphs}
     try:
         with open_http_client() as http:

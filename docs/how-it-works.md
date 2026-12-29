@@ -46,9 +46,11 @@ only the facts it can prove and merges them into one graph per contract.
 
 ![Phase 2: the data between the extraction steps](extraction-pipeline.svg)
 
-- **Two passes.** Pass 1 reads the first chunk (the preamble) for the title,
-  dates and parties with their aliases ("Client" is Vitamin Shoppe). Pass 2
-  reads every chunk, given that party list, for clauses (the 33 CUAD
+- **Two passes.** Pass 1 reads the first chunk (the preamble) for the title
+  and the parties with their aliases ("Client" is Vitamin Shoppe); if it
+  proves fewer than two parties, it reads again with more of the opening and
+  the signature pages. A call of its own reads the agreement and effective
+  dates from the same longer text. Pass 2 reads every chunk, given that party list, for clauses (the 33 CUAD
   categories, sent with CUAD's own definitions), the governing law and the
   term. Both use structured output (Claude Haiku 5.5):
   the answer must fit a Pydantic model.
@@ -56,18 +58,19 @@ only the facts it can prove and merges them into one graph per contract.
   The quote must be written in its own chunk, word for word, and the value
   must be named inside the quote, as whole words: a real sentence about Texas
   cannot prove `GOVERNED_BY California`. Dropped facts are listed with the
-  reason, never lost in silence.
+  reason, never lost in silence. When a contract gives several quotes for one
+  clause category, the others are kept in the report for the clause check.
 - **One graph per contract**, validated by the schema as it is built: 4 node
   labels, 6 relationship types, and only the 6 allowed triples. Every edge
   keeps the id of the chunk that proves it.
 
 **Result on the test contract (Vitamin Shoppe).** The hand-written ground
 truth has 4 clauses and 23 relationships. The extraction finds all of it but
-one clause, Uncapped Liability, and its 5 relationships. The model also returns extra clauses;
+whom one clause, Uncapped Liability, binds and benefits (4 relationships). The model also returns extra clauses;
 judged one by one against CUAD's own definitions, several are real clauses
 that CUAD's annotators marked "No", and the rest are wrong, a few per run
 with the current prompt. Precision is measured over all 30 contracts in
-phase 3. A run makes 31 LLM calls and costs about
+phase 3. A run makes 32 LLM calls and costs about
 US$ 0.01.
 
 More diagrams: [the three checks](extraction-flow.svg) and
@@ -85,11 +88,15 @@ reviews the clauses and the names are made to match across contracts.
   for breach as Termination For Convenience, or "nothing in this Agreement
   confers benefits on third parties" as Third Party Beneficiary. A second
   call per clause asks only whether the passage answers its category's CUAD
-  question with yes, and drops it if not (250 clauses in, 175 kept).
+  question with yes, and drops it if not (224 clauses in, 194 kept). Before a
+  clause is dropped, the category's other quotes are tried.
   Why and how it was tuned: [docs/evaluation/clause-check.md](evaluation/clause-check.md).
 - **One name per company and per law.** "Excite, Inc." and "EXCITE INC" are
   one party; "NY", "State of New York" and "the laws of New York" are one
   jurisdiction. Without it, "which contracts is Excite in?" would miss half.
+- **An end date is computed when the term is plain.** "Three years from the
+  Effective Date" becomes a day, in code; a term that hangs on an event, or
+  only sets a limit, gets none.
 - **Each contract takes its OpenArch id**, so the agent can go from a
   contract in the graph to its chunks in OpenArch. Every fact already
   carries the id of the chunk that proves it.
@@ -99,8 +106,8 @@ reviews the clauses and the names are made to match across contracts.
   update a contract in place; nothing is written unless every contract is
   found in OpenArch.
 
-**Result.** Neo4j holds 30 contracts, 31 parties, 175 clauses, 8
-jurisdictions and 727 relationships. Without the clauses, the graph shows
+**Result.** Neo4j holds 30 contracts, 32 parties, 194 clauses, 8
+jurisdictions and 748 relationships. Without the clauses, the graph shows
 who signs which contract and under which law: each law (blue) gathers its
 contracts (light pink) and their parties (dark pink).
 
@@ -115,8 +122,10 @@ OPTIONAL MATCH amends = (c)-[:AMENDS]->(:Contract)
 RETURN party, law, amends
 ```
 
-Against the CUAD annotations
-([full report](evaluation/phase-3-extraction.md)):
+Against the CUAD annotations, as first measured in phase 3
+([full report](evaluation/phase-3-extraction.md); the scores of the extraction
+as it is now, on development and on unseen contracts, are in
+[phase 18](evaluation/phase-18-heldout.md#the-extraction)):
 
 | Field | Precision | Recall |
 |---|---|---|

@@ -116,7 +116,7 @@ def test_list_needs_every_party_and_no_other():
     assert score_answer(golden, "The parties are Bank of America, N.A. and Cardlytics, Inc.").correct is True
     assert score_answer(golden, "Only Cardlytics, Inc.").correct is False
     extra = score_answer(golden, "Bank of America, Cardlytics and Converge.")
-    assert extra.correct is False and "Converge" in extra.reason
+    assert extra.correct is None and "Converge" in extra.reason  # judged: it may be excluded in words
 
 
 def test_list_matches_apostrophes_and_suffixes():
@@ -155,13 +155,14 @@ def test_langsmith_evaluator_shape():
     assert pending["score"] is None  # the subagents' feedback fills it later
 
 
-def test_every_golden_answer_written_plainly_is_scored_correct():
+@pytest.mark.parametrize("name", ["golden-set", "golden-set-heldout"])
+def test_every_golden_answer_written_plainly_is_scored_correct(name):
     # The scorer against the real frozen set: if it cannot read the golden
     # answer itself, it would mark a right agent wrong.
     import json
     from pathlib import Path
 
-    for line in Path("docs/evaluation/golden-set.jsonl").read_text().splitlines():
+    for line in Path(f"docs/evaluation/{name}.jsonl").read_text().splitlines():
         question = json.loads(line)
         golden, kind = question["answer"], question["answer_kind"]
         if kind == "contracts":
@@ -221,3 +222,27 @@ def test_vertical_enterprises_by_its_short_names(text):
     # Review finding 5: only CUAD's full name ("Vertical Enterprises LLC
     # formerly known as Tradeum...") was read, so the company was always missing.
     assert _companies(text) == {"Vertical Enterprises (VerticalNet Solutions)", "Converge"}
+
+
+ESCROW = ["Garman Routing Systems", "Sparkling Spring Water Group", "Telkom South Africa"]
+
+
+def test_list_by_the_names_a_contract_gives_its_parties():
+    """The contracts call them "Garman", "Sparkling" and "TELKOM"; so do the answers."""
+    question = {"answer": ESCROW, "answer_kind": "list"}
+    assert (
+        score_answer(question, "Two contracts: the TELKOM one, and the one between Garman and Sparkling.").correct
+        is True
+    )
+
+
+def test_list_with_every_company_and_one_more_is_for_the_judges():
+    """The extra one may be named only to say that it does not count."""
+    question = {"answer": ESCROW, "answer_kind": "list"}
+    answer = "TELKOM, Garman and Sparkling. The i-Escrow contract is an escrow service, so it is excluded."
+    assert score_answer(question, answer).correct is None
+
+
+def test_list_with_a_company_missing_is_wrong_whatever_else_it_names():
+    question = {"answer": ESCROW, "answer_kind": "list"}
+    assert score_answer(question, "Garman and Sparkling, not i-Escrow.").correct is False

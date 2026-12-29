@@ -24,10 +24,12 @@ from pydantic import ValidationError
 
 from contract_graphrag.config import get_settings
 from contract_graphrag.graph_model.schema import ContractGraph
-from contract_graphrag.ingestion.extraction.build import BuildReport, build_contract_graph, preamble
-from contract_graphrag.ingestion.extraction.llm import extract_chunk, extract_header
+from contract_graphrag.ingestion.extraction.build import BuildReport, build_contract_graph, preamble, proven_parties
+from contract_graphrag.ingestion.extraction.dates import opening_and_signatures, with_dates
+from contract_graphrag.ingestion.extraction.llm import extract_chunk, extract_dates, extract_header
 from contract_graphrag.ingestion.extraction.run_dirs import run_dirs
 from contract_graphrag.ingestion.extraction.structured import ExtractionError, RunStopped, StructuredLLM, extraction_llm
+from contract_graphrag.ingestion.subset import saved_files
 
 CHUNKS_DIR = Path("data/interim/chunks")  # written by phase 1, the same for every model
 
@@ -51,12 +53,21 @@ def extract_contract(chunks_path: Path, llm: StructuredLLM) -> tuple[ContractGra
     # Pass 1: parties, title and dates from the preamble: chunk 0, joined with
     # the next chunks when chunk 0 is only a heading ("# EXHIBIT 10.1").
     pre = preamble(chunks)
-    header_chunk = {"id": pre[0]["id"], "text": "\n\n".join(c["text"] for c in pre)}
-    header = extract_header(header_chunk, llm)
+    header = extract_header(pre, llm)
+    # A contract has at least two parties. With fewer, the preamble was a cover
+    # page or the names are where the parties sign: ask once more, with both.
+    # Not the first choice: the longer text made other headers lose companies.
+    if proven_parties(header, pre) < 2:
+        longer = opening_and_signatures(chunks)
+        second = extract_header(longer, llm)
+        if proven_parties(second, longer) > proven_parties(header, pre):
+            header, pre = second, longer
+    # The two start dates are asked apart, with more text and the signature pages.
+    header = with_dates(header, extract_dates(opening_and_signatures(chunks), llm), chunks)
     # Pass 2: every chunk, the first one included, told who the parties are.
     facts = {chunk["id"]: extract_chunk(chunk, header.parties, llm) for chunk in chunks}
     try:
-        return build_contract_graph(chunks_path.stem, chunks, header, facts)
+        return build_contract_graph(chunks_path.stem, chunks, header, facts, header_chunks=pre)
     except ValidationError as error:
         # ContractGraph rejected the merged facts: this contract fails, named,
         # and a batch run goes on with the next one.
@@ -120,14 +131,14 @@ def main() -> None:
     )
     opts = args.parse_args()
 
-    paths = sorted(CHUNKS_DIR.glob("*.json"))
+    settings = get_settings()
+    paths = saved_files(CHUNKS_DIR, settings.contract_list)
     if opts.only:
         paths = [p for p in paths if opts.only.upper() in p.name.upper()]
     if not paths:
         raise SystemExit(
             f"No chunks match {opts.only!r} in {CHUNKS_DIR}" if opts.only else f"No chunks in {CHUNKS_DIR}"
         )
-    settings = get_settings()
     dirs = run_dirs(settings.extraction_model)
     if opts.skip_existing:
         paths = pending(paths, dirs.facts)

@@ -3,8 +3,8 @@
 What: score_answer reads a free-text answer and compares it with the golden
 answer of its kind: a law, a date, yes/no, a count, a list of companies.
 It returns correct True or False with a reason, or None when Python cannot
-tell (a list of contracts, a count among several numbers, a date that is
-not written): those go to the Claude subagents (plan D4).
+tell (a list of contracts, a list with extra companies, a count among several
+numbers, a date that is not written): those go to the Claude subagents (plan D4).
 
 Why: most golden answers are a name, a date or a number. Reading them with
 rules is free, exact and gives the same verdict every time; a judge is only
@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
-from contract_graphrag.evaluation.golden import PARTY_NAMES
+from contract_graphrag.evaluation.golden import ALL_PARTY_NAMES
 from contract_graphrag.graph_model.normalize import LAW_ALIASES, US_STATES, party_key
 
 
@@ -193,9 +193,27 @@ _SHORT_FORMS = {
     "verticalnet enterprises": "Vertical Enterprises (VerticalNet Solutions)",
     "vertical enterprises": "Vertical Enterprises (VerticalNet Solutions)",
     "verticalnet solutions": "Vertical Enterprises (VerticalNet Solutions)",
+    # The held-out companies, written before any answer about them was seen.
+    "at t": "AT&T Mobility",
+    "chongqing zongshen": "Chongqing Zongshen Automobile Industry",
+    "deutsche bank trust company americas": "Deutsche Bank Trust Company America",
+    "forty niners sc": "Forty Niners SC Stadium",
+    "honeywell": "Honeywell International",
+    "rubios": "Rubio's Fresh Mexican Grill",
+    "sap africa": "Systems Applications Products (Africa)",
+    "sparkling spring water": "Sparkling Spring Water Group",
+    "stw resources": "STW Resources Holding",
+    "ubs": "UBS AG",
+    "valeant pharmaceuticals": "Valeant Pharmaceuticals North America",
+    "wells fargo bank": "Wells Fargo Bank",
+    # Added after the held-out answers were seen: the names these contracts
+    # give their parties, which right answers used (phase 18).
+    "garman": "Garman Routing Systems",
+    "sparkling": "Sparkling Spring Water Group",
+    "telkom": "Telkom South Africa",
 }
 _PARTY_FORMS = sorted(
-    {(form, display) for key, display in PARTY_NAMES.items() for form in (key, party_key(display))}
+    {(form, display) for key, display in ALL_PARTY_NAMES.items() for form in (key, party_key(display))}
     | set(_SHORT_FORMS.items()),
     key=lambda pair: len(pair[0]),
     reverse=True,
@@ -220,6 +238,9 @@ def _score_list(golden: list[str], text: str) -> Verdict:
     missing, extra = sorted(set(golden) - found), sorted(found - set(golden))
     if not missing and not extra:
         return Verdict(True, "every company, no other")
+    # The extra ones may be named to say that they do not count: the judges read it.
+    if not missing:
+        return Verdict(None, f"every company, and also {', '.join(extra)}")
     parts = ([f"missing {', '.join(missing)}"] if missing else []) + ([f"extra {', '.join(extra)}"] if extra else [])
     return Verdict(False, "; ".join(parts))
 

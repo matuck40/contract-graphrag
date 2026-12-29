@@ -24,13 +24,14 @@ import random
 from collections import Counter
 from pathlib import Path
 
-from contract_graphrag.config import get_settings
+from contract_graphrag.config import ListName, get_settings
 from contract_graphrag.evaluation.cuad_truth import truth_for
 from contract_graphrag.evaluation.extraction_eval import cuad_rows
 from contract_graphrag.graph_model.schema import ContractGraph
 from contract_graphrag.ingestion.extraction.extract import CHUNKS_DIR, load_chunks
 from contract_graphrag.ingestion.extraction.prompt import CATEGORY_DEFINITIONS
 from contract_graphrag.ingestion.extraction.run_dirs import RunDirs, run_dirs
+from contract_graphrag.ingestion.subset import match_key, saved_files
 
 # The six categories with the most extras in the first evaluation (Task 6).
 AUDIT_CATEGORIES = [
@@ -93,13 +94,13 @@ def tally(items: list[dict], verdicts: dict[str, str]) -> dict[str, dict[str, di
     return {cat: {label: dict(c) for label, c in labels.items()} for cat, labels in result.items()}
 
 
-def _sample(dirs: RunDirs) -> None:
+def _sample(dirs: RunDirs, contract_list: ListName) -> None:
     graphs = {
         p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8"))
-        for p in sorted(dirs.facts.glob("*.json"))
+        for p in saved_files(dirs.facts, contract_list)
     }
     rows = cuad_rows()
-    truths = {key: truth_for(rows[key.lower()])["clauses"] for key in graphs}
+    truths = {key: truth_for(rows[match_key(key)])["clauses"] for key in graphs}
     passages = {c["id"]: c["text"] for key in graphs for c in load_chunks(CHUNKS_DIR / f"{key}.json")}
     items = audit_items(graphs, truths, passages, AUDIT_CATEGORIES)
     dirs.audit.mkdir(parents=True, exist_ok=True)
@@ -123,9 +124,10 @@ def main() -> None:
     score = sub.add_parser("score", help="cross the judges' verdicts with the labels")
     score.add_argument("verdicts", type=Path, help='JSON object {"A00": "yes" | "no" | "unclear", ...}')
     opts = args.parse_args()
-    dirs = run_dirs(get_settings().extraction_model)
+    settings = get_settings()
+    dirs = run_dirs(settings.extraction_model)
     if opts.command == "sample":
-        _sample(dirs)
+        _sample(dirs, settings.contract_list)
     else:
         _score(dirs, opts.verdicts)
 

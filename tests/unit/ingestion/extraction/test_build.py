@@ -477,3 +477,15 @@ def test_party_named_nowhere_in_the_preamble_is_still_dropped():
     graph, report = _one_party_build(text, party)
     assert graph.parties == []
     assert _party_problems(report) == ["party Invented Corp.: name not in its quote or the preamble"]
+
+
+def test_later_quotes_of_a_category_are_kept_in_the_report():
+    # The graph has one clause per category, the first quote. When the clause
+    # check rejects that one, it needs the others, each with its own parties.
+    own = clause("License Grant", "Client grants to Excite a non-exclusive license", ["Client"], ["Excite"])
+    mutual = clause("License Grant", "Each party hereby grants to the other a license", ["Excite", "Client"], [])
+    graph, report = build({"c2": facts([own]), "c3": facts([mutual])})
+    assert [c.text for c in graph.clauses] == [own.quote]
+    assert report.other_quotes == [
+        {"category": "License Grant", "quote": mutual.quote, "chunk_id": "c3", "binds": [EXCITE, VS], "benefits": []}
+    ]

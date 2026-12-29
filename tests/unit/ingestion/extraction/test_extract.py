@@ -8,6 +8,7 @@ answers reach the graph. The real calls are tested in test_structured.py.
 
 import json
 import sys
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -18,11 +19,13 @@ from contract_graphrag.ingestion.extraction.extract import extract_contract, ext
 from contract_graphrag.ingestion.extraction.facts import (
     ChunkFacts,
     ClauseFact,
+    ContractDates,
     ContractHeader,
     JurisdictionFact,
     PartyFact,
 )
 from contract_graphrag.ingestion.extraction.structured import ExtractionError, RunStopped, TokenUsage
+from contract_graphrag.ingestion.subset import match_key
 
 KEY = "vitaminshoppe-test"
 CHUNKS: list[dict] = [
@@ -76,6 +79,7 @@ class FakeLLM:
     otherwise the facts of the chunk whose text is in the input."""
 
     effort = None
+    dates = ContractDates(agreement_date=None, agreement_quote=None, effective_date=None, effective_quote=None)
 
     def __init__(self, model="m"):
         self.model, self.usage = model, TokenUsage()
@@ -85,6 +89,8 @@ class FakeLLM:
         self.calls.append((shape, text))
         if shape is ContractHeader:
             return HEADER
+        if shape is ContractDates:
+            return self.dates
         return CHUNK_1_FACTS if CHUNKS[1]["text"] in text else NO_FACTS
 
 
@@ -104,12 +110,12 @@ def write_chunks(tmp_path):
     return path
 
 
-def test_header_first_then_every_chunk(tmp_path):
+def test_header_and_dates_first_then_every_chunk(tmp_path):
     llm = FakeLLM()
     extract_contract(write_chunks(tmp_path), llm)
 
     shapes = [shape for shape, _ in llm.calls]
-    assert shapes == [ContractHeader, ChunkFacts, ChunkFacts]  # 1 header + 2 chunks
+    assert shapes == [ContractHeader, ContractDates, ChunkFacts, ChunkFacts]
     assert CHUNKS[0]["text"] in llm.calls[0][1]  # the header reads the first chunk
 
 
@@ -121,6 +127,20 @@ def test_answers_reach_the_graph(tmp_path):
     assert [c.category for c in graph.clauses] == ["Anti-Assignment"]
     assert [j.name for j in graph.jurisdictions] == ["California"]
     assert report.discarded_quotes == [] and report.value_mismatches == []
+
+
+def test_the_dates_read_on_their_own_reach_the_graph(tmp_path):
+    chunks = [*CHUNKS, {"id": "c2", "index": 2, "section": None, "text": "EXCITE, INC.\nBy: ____ Date: 9/23/98"}]
+    path = tmp_path / f"{KEY}.json"
+    path.write_text(json.dumps(chunks), encoding="utf-8")
+    llm = FakeLLM()
+    llm.dates = ContractDates(
+        agreement_date=date(1998, 9, 23), agreement_quote="Date: 9/23/98", effective_date=None, effective_quote=None
+    )
+    graph, _ = extract_contract(path, llm)
+
+    assert graph.contracts[0].agreement_date == date(1998, 9, 23)
+    assert "Date: 9/23/98" in llm.calls[1][1]  # the signature page was read
 
 
 def test_failed_contract_removes_its_old_output(tmp_path):
@@ -147,7 +167,7 @@ def test_successful_contract_writes_its_graph(tmp_path):
 def test_invalid_graph_fails_only_that_contract(tmp_path, monkeypatch):
     # Any graph the schema rejects must become an ExtractionError naming the
     # contract, so the batch run reports it and goes on (findings 1 and 6).
-    def invalid_build(*args):
+    def invalid_build(*args, **kwargs):
         ContractGraph.model_validate({"contracts": "not a list"})
 
     monkeypatch.setattr(extract, "build_contract_graph", invalid_build)
@@ -196,9 +216,57 @@ def test_header_reads_the_whole_preamble(tmp_path):
     assert "# EXHIBIT 10.1" in header_input and CHUNKS[0]["text"] in header_input
 
 
+class CoverPageLLM(FakeLLM):
+    """Sees one party, or none, in a cover page; both once it reads the text that names them."""
+
+    def __init__(self, first: list[PartyFact], second: list[PartyFact]):
+        super().__init__()
+        self.answers = [first, second]
+
+    def parse(self, *, instructions, text, shape, what):
+        answer = super().parse(instructions=instructions, text=text, shape=shape, what=what)
+        return answer.model_copy(update={"parties": self.answers.pop(0)}) if shape is ContractHeader else answer
+
+
+def _cover_page(tmp_path):
+    """A cover long enough to be the whole preamble, then the contract."""
+    cover = {"id": "h0", "index": 0, "section": None, "text": "# EXHIBIT 10.1 " + "Text omitted and filed apart. " * 12}
+    path = tmp_path / f"{KEY}.json"
+    path.write_text(json.dumps([cover, *[{**c, "index": c["index"] + 1} for c in CHUNKS]]), encoding="utf-8")
+    return path
+
+
+def test_a_header_with_fewer_than_two_parties_is_asked_again_with_more_text(tmp_path):
+    # 12 of the 100 development contracts had fewer than two parties: the
+    # preamble was a cover page, or the companies are named where they sign.
+    llm = CoverPageLLM([], HEADER.parties)
+    graph, _ = extract_contract(_cover_page(tmp_path), llm)
+    headers = [text for shape, text in llm.calls if shape is ContractHeader]
+    assert len(headers) == 2
+    assert CHUNKS[0]["text"] not in headers[0] and CHUNKS[0]["text"] in headers[1]
+    assert {p.name for p in graph.parties} == {"Excite, Inc.", "Vitamin Shoppe Industries Inc."}
+    # The chunks are read with the parties of the second answer.
+    assert all("Vitamin Shoppe Industries Inc." in text for shape, text in llm.calls if shape is ChunkFacts)
+
+
+def test_parties_the_checks_would_drop_do_not_count_as_found(tmp_path):
+    # The cover names neither company: two parties returned, none proven.
+    llm = CoverPageLLM(HEADER.parties, HEADER.parties)
+    graph, _ = extract_contract(_cover_page(tmp_path), llm)
+    assert len(graph.parties) == 2
+
+
+def test_the_first_header_stays_when_the_second_finds_no_more_parties(tmp_path):
+    first = [HEADER.parties[0].model_copy(update={"name": "EXHIBIT 10.1", "quote": "# EXHIBIT 10.1"})]
+    graph, _ = extract_contract(_cover_page(tmp_path), CoverPageLLM(first, [HEADER.parties[1]]))
+    assert [p.name for p in graph.parties] == ["EXHIBIT 10.1"]
+
+
 def _run_extract(monkeypatch, llm) -> str | int | None:
     """The extract command for one model, with a fake LLM; its exit code."""
-    settings = SimpleNamespace(extraction_model=llm.model)
+    settings = SimpleNamespace(extraction_model=llm.model, contract_list="dev_first")
+    # The made-up contract of these tests stands for the whole list.
+    monkeypatch.setattr("contract_graphrag.ingestion.subset.list_keys", lambda name: {match_key(KEY)})
     monkeypatch.setattr(extract, "get_settings", lambda: settings)
     monkeypatch.setattr(extract, "extraction_llm", lambda settings: llm)
     monkeypatch.setattr(sys, "argv", ["extract"])

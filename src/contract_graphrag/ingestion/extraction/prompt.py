@@ -38,6 +38,21 @@ You read the first part of a commercial contract and return its header.
 
 {_QUOTE_RULES}"""
 
+DATES_INSTRUCTIONS = f"""\
+You read the opening of a commercial contract, followed by its signature pages, and
+return two dates (YYYY-MM-DD), each with the passage that gives it.
+
+- agreement_date: the date of the agreement, as its opening gives it ("made as of
+  May 1, 2010"). When the opening gives none, the date written beside the signatures;
+  the last one, if they differ.
+- effective_date: the date the agreement takes effect, only if the text speaks of it
+  ("effective as of", "Effective Date", "shall commence on"). If the text says that it
+  is the date of the agreement or of the signatures, give that date. If the text does
+  not speak of it, null: never copy the agreement date.
+- A date with a part left blank or redacted is null. So is its quote.
+
+{_QUOTE_RULES}"""
+
 # What each category means, as CUAD's annotators defined it (CUAD_v1_README.txt,
 # "Category List"; CUAD is CC BY 4.0). Sent with the names because a bare name
 # let the model guess: on the first Vitamin Shoppe run it filed "Client will
@@ -104,6 +119,23 @@ Common near misses, which do NOT belong to the category named:
   exclusive, is not Exclusivity; nor is "subject exclusively to the terms
   of this Agreement"."""
 
+# How CUAD's annotators read three categories. Given to the extraction and to
+# the check: when only the check had it, the extraction never proposed a
+# clause that excludes consequential damages (phase 18: 22 of the 28 liability
+# clauses missed in the 70 new contracts).
+CUAD_READINGS = """\
+How CUAD's annotators read some categories, which a literal reading misses:
+- Cap On Liability includes excluding kinds of damages (e.g. "neither party
+  shall be liable for any indirect, incidental or consequential damages"),
+  not only a maximum amount or a time limit for claims.
+- Uncapped Liability includes an exception to a limitation of liability (e.g.
+  "except for its indemnification obligations or gross negligence") and
+  words that say a liability has no limit. A plain promise to indemnify,
+  with no such words, is not enough.
+- Anti-Assignment includes a ban on assigning the agreement, an assignment
+  in breach of a non-assignment section, and the agreement ending
+  automatically when it is assigned."""
+
 CHUNK_INSTRUCTIONS = f"""\
 You read one passage of a commercial contract and return the facts it states.
 The parties of the contract are listed before the passage.
@@ -116,6 +148,7 @@ answers that question with yes:
 A sentence about a related topic is not enough. If you are not sure a clause
 fits its definition, leave it out.
 {_NOT_A_MATCH}
+{CUAD_READINGS}
 For each clause:
 - binds: the parties the clause imposes an obligation or restriction on.
 - benefits: the parties the clause grants a right or protection to.
@@ -154,7 +187,7 @@ def chunk_input(chunk_text: str, parties: list[PartyFact]) -> str:
 # wrong labels: the extraction, asked for everything at once, took a clause
 # on the same topic for a match. One question on one clause is answered better.
 # The first check read the questions too literally and dropped true clauses
-# (all 8 Uncapped Liability): CUAD's reading of those categories is now given.
+# (all 8 Uncapped Liability): CUAD_READINGS is there since.
 CHECK_INSTRUCTIONS = f"""\
 You check one clause found in a commercial contract. You get its category, the
 question CUAD asks of that category, the clause, and the passage around it.
@@ -167,16 +200,7 @@ reason: one sentence, quoting the decisive words. Write it before deciding.
 
 {_NOT_A_MATCH}
 
-How CUAD's annotators read some categories, which a literal reading misses:
-- Cap On Liability includes excluding kinds of damages (e.g. "neither party
-  shall be liable for any indirect, incidental or consequential damages"),
-  not only a maximum amount or a time limit for claims.
-- Uncapped Liability includes an exception to a limitation of liability (e.g.
-  "except for its indemnification obligations or gross negligence") and an
-  indemnity for a party's breach with no limit stated.
-- Anti-Assignment includes a ban on assigning the agreement, an assignment
-  in breach of a non-assignment section, and the agreement ending
-  automatically when it is assigned."""
+{CUAD_READINGS}"""
 
 
 def check_input(category: str, quote: str, passage: str) -> str:

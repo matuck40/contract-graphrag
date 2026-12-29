@@ -152,14 +152,14 @@ def main() -> None:
     args.add_argument("--only", help="ingest only contracts whose file name contains this text")
     opts = args.parse_args()
 
-    pdfs = select_subset(CUAD_DIR)
+    settings = get_settings()
+    pdfs = select_subset(CUAD_DIR, settings.contract_list)
     if opts.only:
         pdfs = [p for p in pdfs if opts.only.upper() in p.name.upper()]
     if not pdfs:
         raise SystemExit(f"No contract matches {opts.only!r}" if opts.only else f"No contract found in {CUAD_DIR}")
 
     # One set of clients for the whole run, built from .env.
-    settings = get_settings()
     with open_http_client() as http:
         oa = OpenArchClient.from_settings(get_openarch_settings(), http)
         openai_client = OpenAI(api_key=settings.openai_api_key.get_secret_value())

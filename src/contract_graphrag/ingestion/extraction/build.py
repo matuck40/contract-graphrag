@@ -23,7 +23,9 @@ expiration) not shown by the term's quote is dropped, the term itself kept.
 
 Why one Clause per category: spec 4.6 counts clauses by category; when a
 category appears in several chunks, the first verified quote is kept as the
-clause text and the BINDS/BENEFITS edges are the union of all of them.
+clause text and the BINDS/BENEFITS edges are the union of all of them. The
+later quotes go to the report (`other_quotes`): if the clause check rejects
+the first one, it tries them in order (clause_check.py).
 """
 
 import re
@@ -60,6 +62,9 @@ class BuildReport:
     unknown_parties: list[str] = field(default_factory=list)  # mention not in the header
     value_mismatches: list[str] = field(default_factory=list)  # value not in its quote
     weak_quotes: list[str] = field(default_factory=list)  # kept, but its quote does not name it
+    # The verified quotes of a category after its first one: category, quote,
+    # chunk_id, and the names of the parties it binds and benefits.
+    other_quotes: list[dict] = field(default_factory=list)
 
 
 def _plain(text: str) -> str:
@@ -228,6 +233,8 @@ class _Merger:
             self.report.discarded_quotes.append(f"clause {clause.category}: quote too short ({cid})")
             return
         self.report.kept += 1
+        binds = self._proven_parties("BINDS", clause, clause.binds, cid)
+        benefits = self._proven_parties("BENEFITS", clause, clause.benefits, cid)
         if clause.category not in self.clauses:
             self.clauses[clause.category] = ClauseNode(
                 clause_id=clause_id(self.key, clause.category),
@@ -235,27 +242,42 @@ class _Merger:
                 text=clause.quote,
                 chunk_id=cid,
             )
+        else:
+            self.report.other_quotes.append(
+                {
+                    "category": clause.category,
+                    "quote": clause.quote,
+                    "chunk_id": cid,
+                    "binds": binds,
+                    "benefits": benefits,
+                }
+            )
+        # setdefault: the first chunk that proves an edge is its source.
+        for name in binds:
+            self.clause_edges.setdefault(("BINDS", clause.category, name), cid)
+        for name in benefits:
+            self.clause_edges.setdefault(("BENEFITS", clause.category, name), cid)
+
+    def _proven_parties(self, rel_type: str, clause: ClauseFact, mentions: list[str], cid: str) -> list[str]:
+        """The names of the mentioned parties that the clause's quote names."""
+        names: list[str] = []
         mutual = _names_in_quote(clause.quote, MUTUAL_PHRASES)
-        edge_types: tuple[tuple[RelationshipType, list[str]], ...] = (
-            ("BINDS", clause.binds),
-            ("BENEFITS", clause.benefits),
-        )
-        for rel_type, mentions in edge_types:
-            for mention in mentions:
-                if _plain(mention) in self.ambiguous:
-                    self.report.unknown_parties.append(f"{mention} (names more than one party)")
-                    continue
-                party = self.lookup.get(_plain(mention))
-                if party is None:
-                    self.report.unknown_parties.append(mention)
-                    continue
-                if not mutual and not _names_in_quote(clause.quote, [party.name, party.role, *party.aliases]):
-                    self.report.value_mismatches.append(
-                        f"{rel_type} {clause.category} -> {party.name}: party not named in the quote ({cid})"
-                    )
-                    continue
-                # setdefault: the first chunk that proves an edge is its source.
-                self.clause_edges.setdefault((rel_type, clause.category, party.name), cid)
+        for mention in mentions:
+            if _plain(mention) in self.ambiguous:
+                self.report.unknown_parties.append(f"{mention} (names more than one party)")
+                continue
+            party = self.lookup.get(_plain(mention))
+            if party is None:
+                self.report.unknown_parties.append(mention)
+                continue
+            if not mutual and not _names_in_quote(clause.quote, [party.name, party.role, *party.aliases]):
+                self.report.value_mismatches.append(
+                    f"{rel_type} {clause.category} -> {party.name}: party not named in the quote ({cid})"
+                )
+                continue
+            if party.name not in names:
+                names.append(party.name)
+        return names
 
     def graph(self) -> ContractGraph:
         term, _ = self.term if self.term else (None, None)
@@ -296,19 +318,29 @@ class _Merger:
         )
 
 
+def proven_parties(header: ContractHeader, read: list[dict]) -> int:
+    """How many parties of a header read from these chunks pass the checks."""
+    merger = _Merger("", header)
+    merger.add_parties(read)
+    return len(merger.parties)
+
+
 def build_contract_graph(
     contract_key: str,
     chunks: list[dict],
     header: ContractHeader,
     facts: dict[str, ChunkFacts],
+    *,
+    header_chunks: list[dict] | None = None,
 ) -> tuple[ContractGraph, BuildReport]:
     """The checked graph of one contract and a report of what was dropped.
 
-    `chunks` in contract order (the header was read from preamble(chunks));
+    `chunks` in contract order (the header was read from
+    `header_chunks`, by default preamble(chunks));
     `facts` maps each chunk id to what pass 2 returned for it.
     """
     merger = _Merger(contract_key, header)
-    pre = preamble(chunks)
+    pre = header_chunks or preamble(chunks)
     merger.check_header(pre)
     merger.add_parties(pre)
     for chunk in chunks:

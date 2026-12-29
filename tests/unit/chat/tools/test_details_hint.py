@@ -25,3 +25,16 @@ def test_the_hint_names_the_missing_fields_and_sends_to_the_text():
     # Not extracted is not "not in the contract": read the text.
     assert "not that the contract" in hint
     assert "search_chunks" in hint and "doc_id" in hint
+
+
+def test_the_hint_says_when_the_end_date_was_computed():
+    fields = {
+        "agreement_date": "1998-09-23",
+        "effective_date": "1998-09-23",
+        "expiration_date": "1999-09-23",
+        "expiration_computed": True,
+        "jurisdiction": "California",
+    }
+    hint = missing_fields_hint(fields)
+    assert hint is not None and "computed from term_text" in hint
+    assert "Not in the graph" not in hint

@@ -150,7 +150,7 @@ The judges are Claude, and now the agent is too. Report the answers scored by Py
 
 ## Phase 18: Unseen contracts
 
-**On hold (2026-12-28, the user's decision):** for now the project stays on its current 30 contracts. No new contract is drawn, read or ingested until the user says so.
+Resumed on 2026-12-29, after phase 17, with the user's yes.
 
 The 510 CUAD contracts are split once, before any new one is read:
 
@@ -164,31 +164,31 @@ The 510 CUAD contracts are split once, before any new one is read:
 
 ### Task 8: Draw the lists
 
-- [ ] Draw `heldout` first, then the 70 for `dev`, at random with a fixed seed, before reading any of them. Save the lists in the repository.
-- [ ] Replace the single hard-coded subset with these named lists.
+- [x] Draw `heldout` first, then the 70 for `dev`, at random with a fixed seed, before reading any of them. Save the lists in the repository.
+- [x] Replace the single hard-coded subset with these named lists.
 - [ ] **Review:** the user approves the lists.
 
 ### Task 9: Grow the dev set, then freeze the system (paid, ask first)
 
-- [ ] Extract, check and load the 70 new dev contracts. Score the extraction against CUAD: this needs no golden set.
-- [ ] Generate a new golden set for the 100 contracts (the old one is only right for its 30), and measure whether answers, time and cost hold as the corpus grows.
-- [ ] Fix what the errors show, measuring before and after each change.
-- [ ] Tag the commit. From here to the end of Task 11, no change to prompts, tools, rules or models.
-- [ ] **Review:** the user approves the frozen commit.
+- [x] Extract and check the 70 new dev contracts. Score the extraction against CUAD: this needs no golden set. (Not loaded into Neo4j: see the notes.)
+- [ ] **Not done** (see the notes): generate a new golden set for the 100 contracts (the old one is only right for its 30), and measure whether answers, time and cost hold as the corpus grows.
+- [x] Fix what the errors show, measuring before and after each change.
+- [x] Tag the commit (`phase-18-frozen`). From here to the end of Task 11, no change to prompts, tools, rules or models.
+- [x] **Review:** the user approves the frozen commit.
 
 ### Task 10: Golden set and separate data for the test set
 
-- [ ] Generate 20 single-passage and 20 cross-document questions from the CUAD annotations, only about the held-out contracts. The names in `CONTRACT_NAMES` are written by hand: draft them from the contracts and let the user check them.
-- [ ] If the 30 contracts cannot give 20 cross-document questions, report the number they give; do not swap contracts.
-- [ ] Ingest them into a separate Compose project with its own volumes, so the counts cover only these 30 contracts and the current data stays intact.
-- [ ] **Review:** the user checks five answers against the CUAD file.
+- [x] Generate 20 single-passage and 20 cross-document questions from the CUAD annotations, only about the held-out contracts. The names in `CONTRACT_NAMES` are written by hand: draft them from the contracts and let the user check them.
+- [x] If the 30 contracts cannot give 20 cross-document questions, report the number they give; do not swap contracts.
+- [x] Ingest them into a separate Compose project with its own volumes, so the counts cover only these 30 contracts and the current data stays intact.
+- [x] **Review:** the user checks five answers against the CUAD file.
 
 ### Task 11: The honest measure (paid, ask first)
 
-- [ ] Extraction, clause check, load, then three runs of each system.
-- [ ] Write `docs/evaluation/phase-18-heldout.md` with all scores and the cause of each wrong answer.
-- [ ] Update the README: held-out scores first, dev scores labelled as dev.
-- [ ] **Review:** publish the result even if it is lower than the dev score. If something is fixed afterwards, these 30 contracts become dev data too, and the next test set comes from `reserve`.
+- [x] Extraction, clause check, load, then three runs of each system.
+- [x] Write `docs/evaluation/phase-18-heldout.md` with all scores and the cause of each wrong answer.
+- [x] Update the README: held-out scores first, dev scores labelled as dev.
+- [x] **Review:** publish the result even if it is lower than the dev score. If something is fixed afterwards, these 30 contracts become dev data too, and the next test set comes from `reserve`.
 
 ## References
 
@@ -228,3 +228,77 @@ The 510 CUAD contracts are split once, before any new one is read:
   4. The paid extraction test required every ground-truth fact, and Haiku misses the six of one clause. They are listed in the test as known; any other missing fact fails it. Improving that clause is left for later.
   5. Texts and two figures that still named the old default.
   6. The saved files keep the scores from before the correction; the results page says so.
+- Task 8, 2026-12-29: the lists are in `src/contract_graphrag/ingestion/contract_lists.json`, drawn once by `draw_lists.py` with seed 18, from file names and party names only. The plan said "at random"; the draw is by company instead: contracts that share a company, by its name in CUAD, go to the same side, or the test set could hold a sibling of a contract already tuned on. Three contracts share a company with the first 30 and are dev contracts for that reason. `dev` is saved as two lists, `dev_first` (the 30 the golden set is right for) and `dev_new` (70); every command still works on `dev_first`.
+- Found on the way, for Task 9: the reader of CUAD's dates fails on at least one contract outside the first 30, and the extraction evaluation matches contracts by a stricter name than `match_key`.
+- Task 9, 2026-12-29: the 70 `dev_new` contracts were extracted and checked with Haiku; none failed. The date reader and the name matching are fixed, and `CONTRACT_LIST` chooses the list. Cost: US$ 0.50 measured for 54 of them and two checks; the first 16 ran in a session that ended early and its log was lost, estimated at US$ 0.15 to 0.23.
+
+  | Field, precision / recall | first 30 | 70 new |
+  |---|---|---|
+  | parties | 95% / 94% | 87% / 70% |
+  | agreement_date | 84% / 67% | 93% / 66% |
+  | effective_date | 100% / 87% | 97% / 64% |
+  | expiration_date | 100% / 25% | 90% / 22% |
+  | governing_law | 100% / 92% | 89% / 82% |
+  | clauses | 76% / 74% | 77% / 75% |
+
+  The clause prompts were tuned on the first 30 and score the same on contracts they had never seen. Parties and law fall for two reasons. One is the reading of CUAD: a defined term read as a party ("Shareholder and PDMC"), a typo of the table ("Slicon Smelters"), "Ontario" against "Ontario, Canada". The other is real: contracts with many parties lose some of them (10 in the Tallgrass joint filing alone). Effective dates are missed more often, and that is real until each case is read.
+- Task 9, 2026-12-29, the reading of CUAD corrected (`cuad_truth.py`), with tests from real answers: joined defined terms, sentences and blanks are no parties, two companies in one segment are two, an unquoted alias and "and its Affiliates" are not part of a name, "Ontario, Canada" is "Ontario", two laws are split. Typing errors of CUAD stay wrong. Nothing was extracted again. The 70 new: parties 87% / 70% to 90% / 78%, governing_law 89% / 82% to 100% / 90%. The first 30: parties recall 94% to 95%, the rest the same. `draw_lists.py` keeps its own copy of the old reading, so the seed still gives the saved lists; with the corrected reading, too, no company is in both the test and the dev lists.
+- Task 9, 2026-12-29, the missed dates read one by one (70 `dev_new`). Of 32 missed end dates, 28 are given by the contract as a length ("sixty months from the Effective Date"), and the extraction is told to leave those empty. Of 37 missed agreement and effective dates, 21 are in the first chunks and 12 in the second half, often by the signatures, while the header is read from the first 300 characters or a little more.
+- Task 9, 2026-12-29, the end date of a plain term is computed in code (`graph_model/term_end.py`, the item C left for later in phase 3), when the graphs are normalized, so nothing is extracted again. The date is marked `expiration_computed`, and the hint of `get_contract_details` says so. No date when the term hangs on an event, has two possible ends, or names a start date the graph lacks. The 70 new: 90% / 22% to 94% / 39%, seven dates more, all right. The first 30: 100% / 25% to 62% / 42%, two more right and three that differ from CUAD: twice the contract says "the day prior to the anniversary" and CUAD gives the anniversary, and once CUAD is blank though the contract says "twelve months from the date hereof". Neo4j is not reloaded yet.
+- Task 9, 2026-12-29, the start dates are read in a call of their own (`extraction/dates.py`): the first 4,000 characters or more and the last three chunks with signatures, each date with a passage that shows its year. First tried by giving the header this longer text: it found the dates too, but lost companies and copied the agreement date as the effective date, so it was dropped. Two rounds on the 100 dev contracts, precision / recall:
+
+  | Field | first 30: before | after | 70 new: before | after |
+  |---|---|---|---|---|
+  | agreement_date | 84% / 67% | 87% / 83%, 88% / 88% | 93% / 66% | 90% / 87%, 92% / 89% |
+  | effective_date | 100% / 87% | 96% / 96%, 96% / 100% | 97% / 64% | 92% / 76%, 92% / 78% |
+  | expiration_date (computed) | 62% / 42% | 67% / 50% twice | 94% / 39% | 94% / 41% twice |
+
+  Companies do not change. Cost: US$ 0.10 for the version dropped, US$ 0.08 for the one kept. The dates of the first round, not the better one, are now in the saved graphs of the 100 dev contracts, and the local Neo4j is reloaded with the first 30: contracts with an agreement date 19 to 23, an effective date 20 to 23, an end date 3 to 9 (6 computed). The rest of the graph is the same, and the 30 free integration tests pass.
+- Task 9, 2026-12-29, headers with fewer than two parties, and the final code measured whole. In 12 of the 100 development contracts the first text was a cover page, or the companies are named only where they sign. The header is now asked once more with the opening and the signature pages, and the answer with more proven parties is kept. Tried on the 12: two came back right at the first question, six at the second, four stay incomplete (two are templates with a blank side).
+
+  All 100 extracted and checked again with the final code, in a folder apart (`data/interim/phase-18-run/final/`). Precision / recall:
+
+  | Field | first 30, before | first 30, now | 70 new, before | 70 new, now |
+  |---|---|---|---|---|
+  | parties | 95% / 95% | 95% / 95% | 90% / 78% | 90% / 83% |
+  | agreement date | 87% / 83% | 87% / 83% | 90% / 87% | 91% / 87% |
+  | effective date | 96% / 96% | 96% / 100% | 92% / 76% | 92% / 73% |
+  | expiration date | 67% / 50% | 62% / 42% | 94% / 41% | 86% / 44% |
+  | governing law | 100% / 92% | 100% / 100% | 100% / 90% | 98% / 90% |
+  | clauses | 76% / 74% | 77% / 82% | 77% / 75% | 77% / 85% |
+
+  Clauses gain recall at the same precision on both lists; Uncapped Liability goes from 7 found and 4 extra to 22 and 9. The dates move a little both ways: their code did not change, the model's answers vary between runs. These are development contracts, whose errors were read to write the fixes: the held-out 30 give the number to report. Not adopted yet. Cost: US$ 0.94, and US$ 0.01 for the 12 headers.
+- Task 9, 2026-12-29, the 40 questions asked three times on the reloaded graph: 34, 34, 34, the same as before, with the same six wrong (five about clauses, one about a law). The new dates change no verdict: the date questions were already right on the earlier graph. A blind judge marked the NetGrocer end date wrong ("no fixed date, the later of December 15, 1999 or ..."); the judge of the earlier rounds had accepted the same words, so both sets are counted the same way: 34, or 33 for both with the stricter reading. Cost: US$ 0.08 for the three rounds.
+- Task 9, 2026-12-29, why clauses are missed, read on the 70 new contracts. Of 128 missed, 88 were never proposed by the extraction, 36 were rejected by the clause check, 4 had a quote that is not in the text. Two causes with a fix:
+  1. One quote was kept per category, the first in the contract. In 28 of the 36 rejections it was not the passage CUAD marks ("Time is of the essence" as Anti-Assignment). The later quotes are now kept in the extraction's report and checked in order while the ones before them do not fit.
+  2. How CUAD reads the liability categories was written in the check's instructions but not in the extraction's: 22 of the 28 liability clauses missed exclude consequential damages. Both now share one text, `CUAD_READINGS`.
+
+  Left as they are: Volume Restriction (CUAD marks any "up to N", even photo sessions) and most extra Post-Termination Services, which are in the contract but not in CUAD.
+
+  Measured on the 100 development contracts in a folder apart (`data/interim/phase-18-run/`), the current graphs untouched. Clauses, precision / recall:
+
+  | | Before | Both fixes, first wording | Both fixes, narrower wording |
+  |---|---|---|---|
+  | first 30 | 76% / 74% | 74% / 84% | 75% / 81% |
+  | 70 new | 77% / 75% | 74% / 86% | 75% / 84% |
+
+  The first wording took any indemnity for Uncapped Liability (31 extras, from 4). The narrower one asks for an exception to a limit or words that say there is none: 15 extras, and the quotes that match CUAD now show the exception itself, where 14 of the 25 before were plain indemnities. It is the one kept, for a better proof, not for its score (F1 0.79 for both on the 70). The last column was measured with the narrower wording in the check only; the extraction it reads had the first one, so the final code still has to be measured whole.
+
+  Not adopted yet: in this run the header of three contracts came back with one party (MFA: 1 of 19, 15 before), with the same header instructions. Recall of parties on the 70 falls from 78% to 70%. Cost: US$ 0.95 for the extraction and check, US$ 0.15 for the second check.
+- Task 9, 2026-12-29, the final extraction adopted, and the 40 questions asked three times on it. The earlier results are kept in `data/interim/phase-18-run/results-before-clauses/`. The local graph was reloaded: 194 clauses, from 176. Score: 34, 34, 34, the same as before, judged blind for the answers Python cannot score. Two questions are now right (contracts under the law of Pennsylvania, Warranty Duration) and two now wrong (Audit Rights of Federated, Unlimited/All-You-Can-Eat-License): the extraction did not propose those two clauses this time, though earlier runs did. The other four wrong are the same. NetGrocer's end date is counted as right, as before. Cost: US$ 0.085.
+- Task 9, 2026-12-29, two extractions joined, simulated on the saved graphs at no cost: on the 70 new, recall 85% to 87% and precision 77% to 73%. Not worth paying twice. The extraction stays as it is for the held-out test.
+- Task 10, 2026-12-29, the freeze. The extraction, the clause check, the normalization, the agent's prompt and its tools stay as they are at `00e5e3e`, before any held-out answer or name was read. Until Task 11 is measured, only the code that builds the questions and points the commands at the held-out list may change.
+- Task 10, 2026-12-29, the held-out questions: 39, in `docs/evaluation/golden-set-heldout.jsonl` (20 single, 19 cross-document), made with `CONTRACT_LIST=heldout`. No company signs two of these contracts, so two of the four kinds of cross-document question do not exist here: what is left is 11 counts by law and 8 lists of parties by clause. Eight of the 11 laws govern one contract only, so these counts are easier than the ones of the first 30; the two sets are not compared question by question. Rules set before any answer of the agent was seen: a redacted law, a party list with one side blank and a party list of more than 8 names make no question. The names were written from CUAD's table, without opening the contracts.
+- Task 10, 2026-12-29, the first question file stays as it was. Made again today it would swap one question (the corrected reading of CUAD's parties gives one more candidate), and every score so far was measured on the saved file.
+- Task 10, 2026-12-29: the user checked five answers and kept the doubtful Non-Disparagement one. The held-out contracts run in a Compose project of their own (`infra/docker-compose.heldout.yml`); the usual one is stopped, its volumes untouched.
+- Task 11, 2026-12-29, measured once: GraphRAG 29, 29, 29 of 39; plain RAG 28, 29, 29. A tie; the development lead did not carry over. Clauses 81% / 81%, as on the development contracts. US$ 0.70. Results, causes and what to read with care in `docs/evaluation/phase-18-heldout.md`.
+- Task 11, 2026-12-29: two corrections to the scoring after the answers were seen, both in favor of plain RAG (short names; a company named only to be excluded). Like answers judged differently were read again by one new judge. Without either change it is a tie too: 29, 28, 27 against 27, 28, 28.
+- 2026-12-29, review of the branch by a fresh reader: 8 findings (0 critical, 5 important, 3 minor), all handled, after the measure.
+  1. `term_end` gave a day to a mere limit ("not less than two years"), to a length that is not the term, and to "1.5 years". Fixed with tests; the end dates of the 130 contracts are the same.
+  2. The results page did not say that the second judge's changes all went to GraphRAG. It does now.
+  3. "Half the cost" left out the price of building the graph. It is told next to it now.
+  4. Task 9 was left open with no reason given. The golden set of the 100 contracts was not made: the work went to the extraction, and the answers were measured on the first 30 only. So whether answers, time and cost hold as the corpus grows is still unknown. The frozen commit is tagged now, not at the time.
+  5. `how-it-works.md`, `running.md` and the README described the extraction of phase 17.
+  6. A day of the month could prove a two-digit year. Fixed with tests; none of the 288 saved date quotes changes.
+  7. `view_chunks.py` mixed the lists of contracts.
+  8. The judges' instructions did not have the new rule.

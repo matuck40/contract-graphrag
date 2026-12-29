@@ -44,6 +44,15 @@ class ContractHeader(_Fact):
     quote: str  # the sentence that names the agreement and its date
 
 
+class ContractDates(_Fact):
+    """The two start dates, each with the passage that gives it."""
+
+    agreement_date: date | None
+    agreement_quote: str | None
+    effective_date: date | None
+    effective_quote: str | None
+
+
 class ClauseFact(_Fact):
     """One clause of one of the 33 CUAD categories found in a chunk."""
 

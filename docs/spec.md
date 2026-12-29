@@ -75,7 +75,7 @@ layer (Pydantic) rejects anything else before it reaches Neo4j.
 
 | Node | Represents | Properties | CUAD source | Unique key |
 |---|---|---|---|---|
-| `Contract` | One contract document (one PDF) | `doc_id` (OpenArch document ID), `title`, `contract_type`, `agreement_date`, `effective_date`, `expiration_date` (null when the term is not a calendar date), `term_text`, `auto_renew`, `notice_period_days` | Document Name, Agreement Date, Effective Date, Expiration Date, Renewal Term, Notice Period to Terminate Renewal | `doc_id` |
+| `Contract` | One contract document (one PDF) | `doc_id` (OpenArch document ID), `title`, `contract_type`, `agreement_date`, `effective_date`, `expiration_date` (null when the term is neither a calendar date nor a plain length of time), `expiration_computed` (true when the date was counted from `term_text`), `term_text`, `auto_renew`, `notice_period_days` | Document Name, Agreement Date, Effective Date, Expiration Date, Renewal Term, Notice Period to Terminate Renewal | `doc_id` |
 | `Party` | A company or person that signs a contract | `name` (normalized), `aliases` | Parties | `name` |
 | `Clause` | One rule inside a contract | `clause_id`, `category` (one of the 33 CUAD clause categories), `text` (verbatim quote), `chunk_id` | The 33 clause categories (Non-Compete, Exclusivity, License Grant, Cap on Liability, ...) | `clause_id` |
 | `Jurisdiction` | The law that governs the contract | `name` (normalized, e.g. "New York") | Governing Law | `name` |
@@ -118,7 +118,7 @@ uniqueness constraints in 4.2.
 | 8 | Aliases | Resolved inside each contract | "Client" or "the Company" means a different party in each contract | Global alias table |
 | 9 | Provenance | `chunk_id` on every relationship and clause | Citations in answers, verbatim-quote check at ingestion, link between RAG chunks and graph facts | None |
 | 10 | Versions | `AMENDS` between contracts | Real case in CUAD (Federated: agreement, amendment, second amendment) | Treat amendments as unrelated contracts |
-| 11 | Expiration | `term_text` always, `expiration_date` only when computable | Most CUAD expirations are relative ("ten years from the Effective Date") or event-based | Force a date |
+| 11 | Expiration | `term_text` always; `expiration_date` as written, or computed in code when the term is a plain length counted from a known date (`graph_model/term_end.py`), and then marked | Most CUAD expirations are relative ("ten years from the Effective Date") or event-based | Force a date |
 | 12 | Coverage | Only what CUAD annotates | Every extracted fact can be scored against ground truth | Products, territories, amounts: no ground truth in v1 |
 
 ### 4.6 Worked example
@@ -315,6 +315,7 @@ Keys never appear in code or in the repository.
 |---|---|
 | `LLM_MODEL` | Chat model of the agent; a `claude-*` model is called at Anthropic, any other at OpenAI |
 | `EXTRACTION_MODEL` | Model of the extraction and the clause check; also names the folder of the graphs |
+| `CONTRACT_LIST` | The list of contracts the ingestion works on (`ingestion/contract_lists.json`); `dev_first`, the 30 of the golden set, by default |
 | `LLM_EFFORT`, `LLM_MAX_TOKENS` | Claude only: how much it thinks, and the longest answer |
 | `ANTHROPIC_API_KEY` | Claude only; without it, the SDK uses an `ant auth login` sign-in |
 | `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` (1024), `OPENAI_API_KEY` | Embedding model for chunks (ingestion) and questions (query time); must be the same in both |

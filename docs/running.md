@@ -32,7 +32,7 @@ docker compose -f infra/docker-compose.yml --env-file .env up -d
 **3. Data.** Download `CUAD_v1.zip` from the
 [CUAD page](https://www.atticusprojectai.org/cuad) and unzip it into
 `data/raw/`, so that `data/raw/CUAD_v1/` exists. The 30 contracts used are
-chosen by `src/contract_graphrag/ingestion/subset.py`.
+the list `dev_first` of `src/contract_graphrag/ingestion/contract_lists.json`.
 
 **4. Ingest.**
 
@@ -176,14 +176,15 @@ and names the command for its logs. To remove everything:
 ### Reproducing the numbers
 
 The LLM is used twice, in steps 6 and 7. Step 6 writes the facts: one call
-per chunk, all 33 clause categories at once. Step 7 checks each extracted
+per chunk, all 33 clause categories at once, and two or three per contract (the
+parties, the dates, the parties again when fewer than two are proven). Step 7 checks each extracted
 clause: one call per clause, with one category and one passage. Everything
 else is plain code.
 
 | Step | LLM calls (30 contracts) | Cost |
 |---|---|---|
-| 6. Extract | about 650, one per chunk plus one per contract | about US$ 0.22 with step 7 |
-| 7. Check | about 250, one per clause | in the line above |
+| 6. Extract | about 680 | about US$ 0.24 with step 7 |
+| 7. Check | about 240, one per clause, more when a quote is rejected | in the line above |
 | 8, 9 | none | free |
 
 Both LLM steps save their output, so a rerun is cheap. `extract --skip-existing`
@@ -195,7 +196,7 @@ fresh run should land near the published numbers, not on them.
 ## Looking at the results
 
 **The chunks, before they are sent.** A local page shows every chunk of the
-30 contracts with its section title and size:
+contracts of `CONTRACT_LIST` (30 by default) with its section title and size:
 
 ```bash
 uv run python scripts/preview_chunks.py --all --save   # writes data/interim/chunks/*.json
