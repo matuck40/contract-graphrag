@@ -33,6 +33,10 @@ def end(text, effective=EFFECTIVE, agreement=AGREEMENT):
          date(2017, 12, 11)),
         # The contract says the day before, so it is the day before.
         ("the Effective Date through the day prior to the second anniversary of the Effective Date", date(2014, 11, 1)),
+        ("until the day before the second anniversary of the Effective Date", date(2014, 11, 1)),
+        # The same end, said twice; a right to end it earlier does not move it.
+        ("five years from the Effective Date (the fifth anniversary of the Effective Date)", date(2017, 11, 2)),
+        ("shall, unless terminated earlier, continue for five (5) years from the Effective Date", date(2017, 11, 2)),
     ],
 )  # fmt: skip
 def test_a_plain_term_has_an_end_date(text, expected):
@@ -51,6 +55,17 @@ def test_a_plain_term_has_an_end_date(text, expected):
         # Two possible ends.
         "shall expire on the later of (i) five (5) years from the date hereof, or (ii) the completion of the Services",
         "shall expire upon the earlier of (i) the first anniversary of the Effective Date and (ii) the sale of Shares",
+        # Only a limit (written by hand, from the review of phase 18).
+        "for not less than two years from the Effective Date",
+        "for no less than two years from the Effective Date",
+        "for a minimum of three years from the Effective Date",
+        "ten years after the Effective Date or upon FDA approval, whichever is later",
+        # A length that is not the term.
+        "Either party may terminate after two years from the Effective Date",
+        "no termination may occur prior to the first anniversary of the Effective Date",
+        "six (6) months after the Effective Date, the parties meet; the term is five years from the Effective Date",
+        # Not a whole number.
+        "1.5 years from the Effective Date",
         # No start, no number, no length.
         "Agreement Term: 1 Year",
         "shall commence on the Effective Date and shall continue for an initial term of year",

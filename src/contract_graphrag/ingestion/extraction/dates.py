@@ -34,12 +34,20 @@ def opening_and_signatures(chunks: list[dict]) -> list[dict]:
     return chunks[:end] + signatures[-SIGNATURE_CHUNKS:]
 
 
+def _shows_year(year: int, quote: str) -> bool:
+    """True if the quote has the year, in full ("2012") or in two digits
+    where a year is written ("5/17/12", "17-May-12", "'98", "May 17, 12"):
+    the 12 of "December 12, 1998" is a day."""
+    short = f"{year % 100:02d}"
+    written = rf"(?:\d[/.-]\d{{1,2}}[/.-]|[a-z][-/]|['’]|[a-z]\.?\s\d{{1,2}},\s?){short}"  # noqa: RUF001 (curly apostrophe)
+    return re.search(rf"(?<!\d){year}(?!\d)|{written}(?!\d)", quote, re.I) is not None
+
+
 def _proven(day: date | None, quote: str | None, read: list[dict]) -> bool:
-    """True if the quote is in the text read and shows the year of the date,
-    in full ("2012") or in two digits ("5/17/12", "'98")."""
+    """True if the quote is in the text read and shows the year of the date."""
     if day is None or not quote or not any(quote_in_chunk(quote, chunk["text"]) for chunk in read):
         return False
-    return re.search(rf"(?<!\d)(?:{day.year}|{day.year % 100:02d})(?!\d)", quote) is not None
+    return _shows_year(day.year, quote)
 
 
 def with_dates(header: ContractHeader, dates: ContractDates, chunks: list[dict]) -> ContractHeader:

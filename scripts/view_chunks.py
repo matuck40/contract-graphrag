@@ -1,6 +1,7 @@
 """Build a local HTML page to review the saved chunks by eye.
 
-Reads the JSON files written by `preview_chunks.py --save` (one per contract)
+Reads the JSON files written by `preview_chunks.py --save` (one per contract
+of CONTRACT_LIST)
 and writes data/interim/chunks.html: a list of contracts, then each contract's
 chunks as cards with index, section, size and full text. The part of a chunk
 that repeats the end of the previous one (the overlap) is highlighted.
@@ -15,6 +16,9 @@ Usage (from the repository root):
 import json
 from html import escape
 from pathlib import Path
+
+from contract_graphrag.config import get_settings
+from contract_graphrag.ingestion.subset import saved_files
 
 CHUNKS_DIR = Path("data/interim/chunks")
 OUTPUT = Path("data/interim/chunks.html")
@@ -62,7 +66,7 @@ def chunk_card(chunk: dict, previous: dict | None) -> str:
 
 
 def main() -> None:
-    files = sorted(CHUNKS_DIR.glob("*.json"))
+    files = saved_files(CHUNKS_DIR, get_settings().contract_list)
     if not files:
         raise SystemExit(f"No chunks in {CHUNKS_DIR}; run preview_chunks.py --all --save first")
 

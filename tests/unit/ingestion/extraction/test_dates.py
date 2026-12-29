@@ -53,3 +53,26 @@ def test_a_date_without_proof_leaves_the_headers_own():
     assert result(DAY, "Date: May 17, 2012", own=own) == (own, own)  # not in the text
     assert result(date(2010, 5, 17), "Date: 5/17/12", own=own) == (own, own)  # another year
     assert result(DAY, None, own=own) == (own, own)
+
+
+def test_a_day_of_the_month_does_not_prove_a_year():
+    text = "made as of December 12, 1998"
+    chunks = [{"id": "o", "text": text}]
+    own = date(1998, 12, 12)
+    header = ContractHeader(
+        title="T", contract_type=None, agreement_date=own, effective_date=None, parties=[], quote="T"
+    )
+    wrong = ContractDates(
+        agreement_date=date(2012, 12, 12), agreement_quote=text, effective_date=None, effective_quote=None
+    )
+    assert with_dates(header, wrong, chunks).agreement_date == own
+
+
+def test_a_year_in_two_digits_is_read_where_a_year_is_written():
+    for text in ("Date: 5/17/12", "Date: 5-17-12", "Date: 5.17.12", "May '12", "May ’12", "17-May-12", "May 17, 12"):  # noqa: RUF001 (curly apostrophe)
+        chunks = [{"id": "o", "text": text}]
+        header = ContractHeader(
+            title="T", contract_type=None, agreement_date=None, effective_date=None, parties=[], quote="T"
+        )
+        dates = ContractDates(agreement_date=DAY, agreement_quote=text, effective_date=None, effective_quote=None)
+        assert with_dates(header, dates, chunks).agreement_date == DAY, text
