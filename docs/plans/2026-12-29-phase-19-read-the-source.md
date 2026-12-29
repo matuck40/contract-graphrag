@@ -49,15 +49,15 @@ contracts/ router ─► service ─► OpenArch: file name + every chunk of the
 
 ### Task 2: The two endpoints
 
-- [ ] Test first: `GET /contracts/{doc_id}/passage` returns the three parts; a quote whose spaces differ from the text is found; 404 for an unknown contract or a quote that is not there; 422 for an id that is not a UUID; 503 with OpenArch down.
-- [ ] `GET /contracts/{doc_id}/pdf` returns the file under its own name.
-- [ ] **Review:** both endpoints called on a real contract.
+- [x] Test first: `GET /contracts/{doc_id}/passage` returns the three parts; a quote whose spaces differ from the text is found; 404 for an unknown contract or a quote that is not there; 422 for an id that is not a UUID; 503 with OpenArch down.
+- [x] `GET /contracts/{doc_id}/pdf` returns the file under its own name.
+- [x] **Review:** both endpoints called on a real contract.
 
 ### Task 3: The panel
 
-- [ ] Each source becomes a button that opens the panel; the quote is highlighted and scrolled into view; Escape and a close button close it; it fills the screen on a phone.
-- [ ] The ids leave the card for the panel's footer.
-- [ ] **Review:** in headless Chrome with a fake agent: open, close, a second source, an error, contract text holding `<img onerror>`, a narrow screen, keyboard only.
+- [x] Each source becomes a button that opens the panel; the quote is highlighted and scrolled into view; Escape and a close button close it; it fills the screen on a phone.
+- [x] The ids leave the card for the panel's footer.
+- [x] **Review:** in headless Chrome with a fake agent: open, close, a second source, an error, contract text holding `<img onerror>`, a narrow screen, keyboard only.
 
 ### Task 4: Docs and PR
 

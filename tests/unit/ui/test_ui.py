@@ -33,3 +33,12 @@ def test_the_page_names_the_contract_of_each_source():
     page = client().get("/").text
     assert "source.title" in page
     assert "source.parties" in page
+
+
+def test_a_source_opens_its_contract():
+    page = client().get("/").text
+    assert "/passage?" in page
+    assert "/pdf" in page
+    # The routes the page calls exist, by these names.
+    paths = client().get("/openapi.json").json()["paths"]
+    assert {"/contracts/{doc_id}/passage", "/contracts/{doc_id}/pdf"} <= set(paths)
