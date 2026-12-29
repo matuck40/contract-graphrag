@@ -1,0 +1,10 @@
+# The held-out contracts of phase 18, in containers and volumes of their own.
+# The ports are the same, so the usual project has to be stopped first (its
+# data stays in its volumes). Run from the repository root:
+#   docker compose -f infra/docker-compose.yml --env-file .env stop
+#   docker compose -p heldout -f infra/docker-compose.yml -f infra/docker-compose.heldout.yml --env-file .env up -d
+# To go back: the same command with `stop`, then `up -d` on the usual project.
+
+services:
+  openarch-app:
+    container_name: openarch-app-heldout  # a stopped container keeps its name
