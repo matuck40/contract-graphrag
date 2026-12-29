@@ -34,6 +34,6 @@ def get_names(clients: Annotated[Clients, Depends(get_clients)]) -> Names:
     """The lookup of contract names, on the app's Neo4j driver."""
 
     def names(doc_ids: set[str]) -> dict[str, ContractName]:
-        return contract_names(doc_ids, driver=clients.driver) if doc_ids else {}
+        return contract_names(doc_ids, driver=clients.driver)
 
     return names

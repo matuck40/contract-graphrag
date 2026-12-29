@@ -8,6 +8,7 @@ stays the same. The title alone is not enough: four of the 30 contracts are call
 """
 
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 
 import structlog
 from neo4j import Driver, Query
@@ -37,21 +38,34 @@ MATCH (c:Contract) WHERE c.doc_id IN $doc_ids
 RETURN c.doc_id AS doc_id, c.title AS title,
   COLLECT { MATCH (p:Party)-[:PARTY_TO]->(c) RETURN p.name ORDER BY p.name } AS parties
 """,
-    timeout=5,
+    timeout=5,  # kept by the server: a slow query is stopped there
 )
+
+# The longest the reader waits for the names. Kept on our side, because a
+# frozen Neo4j keeps no limit: the driver would wait a minute or more. The
+# query runs in a thread we can stop waiting for; the pool is small, so a
+# frozen server cannot pile threads up.
+WAIT_S = 5
+_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="contract-names")
 
 
 def contract_names(doc_ids: set[str], *, driver: Driver) -> dict[str, ContractName]:
-    """The names, or none of them if Neo4j fails: the answer is ready and
+    """The names, or none of them if Neo4j fails or takes too long: the answer is ready and
     paid for by now, so it goes out with the ids alone."""
     if not doc_ids:
         return {}
-    try:
+
+    def read() -> list:
         # session.run, not execute_query: that one tries again for up to 30
-        # seconds when Neo4j is down, and the reader would wait for it.
+        # seconds when Neo4j refuses the connection.
         with driver.session() as session:
-            rows = list(session.run(_NAMES, doc_ids=sorted(doc_ids)))
-    except (DriverError, Neo4jError) as error:
+            return list(session.run(_NAMES, doc_ids=sorted(doc_ids)))
+
+    reading = _pool.submit(read)
+    try:
+        rows = reading.result(timeout=WAIT_S)
+    except (DriverError, Neo4jError, TimeoutError) as error:
+        reading.cancel()  # if it had not started yet, it never will
         log.warning("contract_names_missing", error=type(error).__name__)
         return {}
     return {row["doc_id"]: ContractName(title=row["title"], parties=row["parties"]) for row in rows}

@@ -239,9 +239,10 @@ Response `200`:
 
 - `sources` lists every chunk the answer relies on, with the verbatim quote.
   An answer with no sources says so explicitly.
-- `title` and `parties` name the contract for a reader: titles repeat, the two
-  together do not. They are read from Neo4j after the source check; if that
-  read fails, the answer still comes, with `title: null` and `parties: []`.
+- `title` and `parties` name the contract for a reader: titles repeat, and the
+  parties nearly always tell them apart; `doc_id` is the identifier. They are
+  read from Neo4j after the source check; if that read fails or takes over 5
+  seconds, the answer still comes, with `title: null` and `parties: []`.
 
 ### 6.3 `GET /health`
 
