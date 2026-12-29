@@ -13,7 +13,7 @@ import anthropic
 import httpx2
 import openai
 from deepagents import HarnessProfile, create_deep_agent, register_harness_profile
-from langchain.agents.middleware import ModelRequest, ModelResponse, ModelRetryMiddleware, wrap_model_call
+from langchain.agents.middleware import ModelRequest, ModelResponse, wrap_model_call
 from langchain.agents.structured_output import ProviderStrategy
 from langchain_anthropic import ChatAnthropic
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -108,16 +108,23 @@ def complete_answers_only(request: ModelRequest, handler: Callable[[ModelRequest
     return response
 
 
-def connection_dropped(error: Exception) -> bool:
-    """A call that failed at once because its connection was gone, often one
-    kept open that the server had closed. A timeout is also a connection
-    error for both SDKs, but it has already used the question's time."""
-    dropped = isinstance(error, (openai.APIConnectionError, anthropic.APIConnectionError))
-    return dropped and not isinstance(error, (openai.APITimeoutError, anthropic.APITimeoutError))
+RETRY_WINDOW_S = 5
 
 
-# One more call after a dropped connection, with no wait; then the error goes on (503).
-retry_dropped = ModelRetryMiddleware(max_retries=1, retry_on=connection_dropped, on_failure="error", initial_delay=0)
+@wrap_model_call
+def retry_dropped(request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]) -> ModelResponse:
+    """One more call when the connection drops in the first seconds; then the
+    error goes on (503). The second call has a whole time limit of its own, so
+    after a late drop it could make the step last twice the limit."""
+    start = time.monotonic()
+    try:
+        return handler(request)
+    except (openai.APITimeoutError, anthropic.APITimeoutError):
+        raise  # also a connection error for both SDKs, but not a drop
+    except (openai.APIConnectionError, anthropic.APIConnectionError):
+        if time.monotonic() - start > RETRY_WINDOW_S:
+            raise
+    return handler(request)
 
 
 def build_agent(

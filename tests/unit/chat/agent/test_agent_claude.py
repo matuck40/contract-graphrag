@@ -139,6 +139,17 @@ def test_a_service_down_fails_after_two_calls_and_a_timeout_after_one(error, cal
     assert len(server.bodies) == calls
 
 
+def test_a_connection_that_drops_late_is_not_tried_again(monkeypatch):
+    # Review finding 3: the second call has a whole time limit of its own, so
+    # a drop near the end made one step last almost twice the limit. With the
+    # window at 0 seconds, any drop is a late one.
+    monkeypatch.setattr("contract_graphrag.chat.agent.agent.RETRY_WINDOW_S", 0, raising=False)
+    server = Server(httpx2.RemoteProtocolError("Server disconnected without sending a response."))
+    with pytest.raises(anthropic.APIConnectionError):
+        ask(agent_on(server), "How many?", "t1", DEFAULT_LIMITS)
+    assert len(server.bodies) == 1
+
+
 @pytest.mark.parametrize("stop", ["max_tokens", "schema_enforcement_failed", "model_context_window_exceeded"])
 def test_an_answer_claude_did_not_finish_is_neither_given_nor_saved(stop):
     # The JSON is valid: only stop_reason tells that it is not the whole answer.
