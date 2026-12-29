@@ -1,4 +1,5 @@
-"""Normalize party and jurisdiction names across contracts.
+"""Normalize party and jurisdiction names across contracts, and fill in the
+end date of a contract whose term is plain (term_end.py).
 
 What: before the load, every party and jurisdiction name gets one canonical
 spelling, shared by all contracts, and the relationships are rewritten to use
@@ -15,7 +16,8 @@ the same between contracts (decisions D1 and D2 of the phase 3 plan).
 import re
 from collections import Counter
 
-from contract_graphrag.graph_model.schema import ContractGraph
+from contract_graphrag.graph_model.schema import ContractGraph, ContractNode
+from contract_graphrag.graph_model.term_end import term_end
 
 # Trailing legal suffixes ignored when matching party names (D1). Only at the
 # end, and only these words: "Federated Securities Corp." and "Federated
@@ -160,6 +162,15 @@ def _canonical_parties(graphs: dict[str, ContractGraph]) -> dict[str, tuple[str,
     return result
 
 
+def _with_end_date(contract: ContractNode) -> ContractNode:
+    """The contract with its end date computed, when the text gives none and
+    the term is a plain length of time. The mark tells it from a written date."""
+    if contract.expiration_date is not None:
+        return contract
+    end = term_end(contract.term_text, effective_date=contract.effective_date, agreement_date=contract.agreement_date)
+    return contract.model_copy(update={"expiration_date": end, "expiration_computed": True}) if end else contract
+
+
 def _normalize_one(graph: ContractGraph, parties: dict[str, tuple[str, list[str]]]) -> ContractGraph:
     """Rewrite one contract's parties, jurisdictions and edges with the shared names."""
     # Old name -> new name, for the two node labels whose keys change.
@@ -187,7 +198,7 @@ def _normalize_one(graph: ContractGraph, parties: dict[str, tuple[str, list[str]
     # Validate again: the renamed graph must still follow the schema (spec 4.4).
     return ContractGraph.model_validate(
         {
-            "contracts": [c.model_dump() for c in graph.contracts],
+            "contracts": [_with_end_date(c).model_dump() for c in graph.contracts],
             "parties": list(new_parties.values()),
             "clauses": [c.model_dump() for c in graph.clauses],
             "jurisdictions": list(new_laws.values()),

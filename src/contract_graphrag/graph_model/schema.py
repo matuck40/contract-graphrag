@@ -93,8 +93,9 @@ class _Strict(BaseModel):
 
 
 class ContractNode(_Strict):
-    """One contract document. expiration_date stays None unless the text
-    gives a calendar date; term_text then holds the term clause (spec 4.5 #11)."""
+    """One contract document. expiration_date is the date the text gives, or
+    the one term_end.py computes from term_text when the term is plain
+    (expiration_computed is then True); otherwise None (spec 4.5 #11)."""
 
     doc_id: str
     title: str
@@ -102,6 +103,7 @@ class ContractNode(_Strict):
     agreement_date: date | None = None
     effective_date: date | None = None
     expiration_date: date | None = None
+    expiration_computed: bool | None = None
     term_text: str | None = None
     auto_renew: bool | None = None
     notice_period_days: int | None = None

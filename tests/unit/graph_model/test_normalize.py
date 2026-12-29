@@ -106,3 +106,18 @@ def test_jurisdiction_name_keeps_short_acronyms_and_drops_a_leading_the():
     assert jurisdiction_name("USA") == "USA"
     assert jurisdiction_name("the laws of the UK") == "UK"
     assert jurisdiction_name("NEW YORK") == "New York"  # shouting, not an acronym
+
+
+def test_the_end_of_a_plain_term_is_computed_and_marked():
+    def contract(**fields):
+        node = {"doc_id": "A", "title": "A", "effective_date": "2012-11-02"} | fields
+        return normalize_graphs({"A": ContractGraph.model_validate({"contracts": [node]})})["A"].contracts[0]
+
+    computed = contract(term_text="three (3) years from the Effective Date")
+    assert (str(computed.expiration_date), computed.expiration_computed) == ("2015-11-02", True)
+    # A date the contract writes is never replaced, and has no mark.
+    written = contract(term_text="three (3) years from the Effective Date", expiration_date="2015-12-31")
+    assert (str(written.expiration_date), written.expiration_computed) == ("2015-12-31", None)
+    # Nothing to compute from: still empty.
+    empty = contract(term_text="until the project is complete")
+    assert (empty.expiration_date, empty.expiration_computed) == (None, None)

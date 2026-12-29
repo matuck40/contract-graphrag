@@ -59,6 +59,7 @@ class ContractDetails(BaseModel):
     agreement_date: date | None = None
     effective_date: date | None = None
     expiration_date: date | None = None
+    expiration_computed: bool | None = None  # True: counted from term_text, not written in the contract
     term_text: str | None = None
     auto_renew: bool | None = None
     notice_period_days: int | None = None
@@ -67,7 +68,7 @@ class ContractDetails(BaseModel):
     clauses: list[ClauseFacts]
     amends: list[ContractRef]  # older contracts this one changes
     amended_by: list[ContractRef]  # newer contracts that change this one
-    hint: str | None = None  # the fields the graph lacks (missing_fields_hint)
+    hint: str | None = None  # the fields the graph lacks, or computed (missing_fields_hint)
 
 
 # The fields a question most often asks for. One the extraction missed is
@@ -77,20 +78,27 @@ _CHECKED_FIELDS = ("agreement_date", "effective_date", "expiration_date", "juris
 
 
 def missing_fields_hint(fields: dict) -> str | None:
-    """Name the fields the graph lacks, and say that this is not an answer.
+    """Name the fields the graph lacks, and say that this is not an answer;
+    say also when the end date was computed, so the answer can say it too.
 
     Phase 6, run 1: given an empty date, the agent answered "not stated"
     three times; the contract text had each date. An empty field means the
     extraction did not find it, so the text is the place to look.
     """
     missing = [name for name in _CHECKED_FIELDS if fields.get(name) is None]
-    if not missing:
-        return None
-    return (
-        f"Not in the graph: {', '.join(missing)}. This means the extraction did not find them, "
-        "not that the contract lacks them: to answer about one, search_chunks with this doc_id "
-        "and read the text."
-    )
+    hints = []
+    if fields.get("expiration_computed"):
+        hints.append(
+            "expiration_date is not written in the contract: it was computed from term_text and the start date. "
+            "Say so when you give it."
+        )
+    if missing:
+        hints.append(
+            f"Not in the graph: {', '.join(missing)}. This means the extraction did not find them, "
+            "not that the contract lacks them: to answer about one, search_chunks with this doc_id "
+            "and read the text."
+        )
+    return " ".join(hints) or None
 
 
 # One query: the contract node, then each list from its own COLLECT { }
