@@ -1,4 +1,4 @@
-"""What GET /contracts/{doc_id}/passage sends back (spec 6.5)."""
+"""What GET /contracts/{doc_id}/passage sends back (spec 6.7)."""
 
 from pydantic import BaseModel
 

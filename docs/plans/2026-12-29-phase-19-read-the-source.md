@@ -61,8 +61,11 @@ contracts/ router ─► service ─► OpenArch: file name + every chunk of the
 
 ### Task 4: Docs and PR
 
-- [ ] README and `how-it-works.md` with a screenshot; the spec lists the endpoints.
+- [x] README and `how-it-works.md` with a screenshot; the spec lists the endpoints.
 - [ ] `dev-com-lucca:revisor`, then the findings go to the user.
 - [ ] Push and PR, only with a yes.
 
 ## Deviations and review notes
+
+- 2026-12-29, tasks 1 to 3: the 618 chunks of the 30 contracts each in their place; the quotes of the graph's 194 clauses all found. In the browser everything listed in Task 3 holds. The text of the panel was first a live region: a screen reader would have read the whole contract aloud. It is not one now.
+- The quote goes in the query string. The API's log line holds the path only, so no contract text reaches the logs.

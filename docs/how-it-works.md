@@ -24,6 +24,7 @@ has the summary, the results and how to run it.
 | 13. Lean image | API-only Docker image, CI updated | **Done** |
 | 14. UI | A small web page to ask questions | **Done** |
 | 15. Presentation | Results table, final README | **Done** |
+| 19. Read the source | A click on a source opens its contract at the quote | **Done** |
 
 ![Development phases](phases.svg)
 
@@ -513,6 +514,41 @@ tags shows as text. The screenshot above replays a real conversation saved
 in phase 5 through the page, the two answers and six quotes as the agent
 gave them. The API image serves the page and still answers `/health` on
 Docker Compose. `make check` passes with 444 offline tests.
+
+## How phase 19 works
+
+A click on a source opens its contract beside the answer, at the quote, with
+a link to the original PDF. Before, the page gave a reader the quote and two
+ids; checking it meant finding the PDF and searching it by hand.
+
+![The page: an answer, and the contract behind one of its sources open at the quote](ui-source-panel.png)
+
+```
+click ─► GET /contracts/{doc_id}/passage?chunk_id&quote
+            │  OpenArch: the file name and every chunk, in no order
+            ▼
+         join_chunks   the chunks in order, repeated text dropped
+            ▼
+         find_passage  the quote, inside its own chunk
+            ▼
+         {before, quote, after} ─► the panel, scrolled to the quote
+```
+
+- **The text is the one the quote was checked against,** so the highlight is
+  exact. The PDF is a click away; we do not know the page a chunk is on.
+- **Nothing was ingested again.** OpenArch gives the chunks back in no useful
+  order, but a chunk's id is computed from the file name and the position
+  (`chunks.py`, shared with the ingestion), so the order can be worked out. A
+  missing chunk is an error, not a silent gap.
+- **The server finds the quote,** not the page: the page's JavaScript has no
+  unit tests, and Python's logic does.
+
+**Result.** The 618 chunks of the 30 contracts each fall in their place, and
+the quotes of the graph's 194 clauses are all found. In headless Chrome, with
+a fake agent and the real contracts: open, close with Escape, a second source,
+a passage that is not there, a phone's width, the keyboard alone, and HTML
+planted in a contract, shown as text. The screenshot shows a real answer, saved by
+a round of phase 18, through the page.
 
 ## Design notes
 
