@@ -15,9 +15,9 @@ key and the passwords you choose). `.env` is ignored by Git.
 cp .env.example .env
 ```
 
-The OpenAI key is always needed, for the embeddings. To run the agent
-(`LLM_MODEL`) or the extraction (`EXTRACTION_MODEL`) on a `claude-*` model,
-sign in to Anthropic too: `ant auth login` on your own machine
+The OpenAI key is always needed, for the embeddings. The agent runs on Claude
+by default (`LLM_MODEL`), so sign in to Anthropic too, as for any `claude-*`
+model in `EXTRACTION_MODEL`: `ant auth login` on your own machine
 ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)),
 or `ANTHROPIC_API_KEY` in `.env` for containers and Kubernetes. On Kubernetes
 the two model names are set in `k8s/config.yaml`, which wins over `.env`.

@@ -17,7 +17,7 @@ from contract_graphrag.chat.config import DEFAULT_LIMITS
 from contract_graphrag.chat.tools import TOOLS
 from contract_graphrag.config import Settings
 
-SETTINGS = Settings(_env_file=None, openai_api_key="k")
+SETTINGS = Settings(_env_file=None, openai_api_key="k", llm_model="gpt-5.4-mini")
 DEPS = unused_clients(SETTINGS)
 OTHER_TOOLS = [f.__name__ for f in TOOLS if f.__name__ != "search_chunks"]
 

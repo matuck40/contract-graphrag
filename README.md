@@ -179,9 +179,11 @@ docs/              spec, how-it-works, running, results, plans, figures
 ## Status and limits
 
 All 15 phases of [the plan](docs/spec.md#9-development-phases) are done. Since
-then the agent and the extraction can also run on Claude, chosen by model name
-([phase 16](docs/plans/2026-12-28-phase-16-18-claude-and-more-contracts.md));
-the default and every score here are still `gpt-5.4-mini`. What it does not do, or not yet:
+then the project is moving to Claude
+([phases 16 to 18](docs/plans/2026-12-28-phase-16-18-claude-and-more-contracts.md)):
+the agent runs on Claude Haiku 5.5 by default, and its scores are in
+[phase 17](docs/evaluation/phase-17-claude.md). The scores on this page are
+those of phase 6, measured with `gpt-5.4-mini`. What it does not do, or not yet:
 
 - **The scores come from a dev set.** The fixes of run 2 were chosen on the
   same 40 questions; an honest next measure needs questions on contracts the

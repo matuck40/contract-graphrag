@@ -43,7 +43,8 @@ def test_the_model_name_chooses_the_chat_model():
     assert isinstance(claude, ChatAnthropic)
     assert claude._client._client is http  # the shared HTTP client
     assert (claude._client.timeout, claude._client.max_retries) == (7, 0)
-    assert isinstance(chat_model(Settings(_env_file=None, openai_api_key="k"), 7, http), ChatOpenAI)
+    gpt = Settings(_env_file=None, openai_api_key="k", llm_model="gpt-5.4-mini")
+    assert isinstance(chat_model(gpt, 7, http), ChatOpenAI)
 
 
 def test_without_a_key_the_sdk_uses_the_sign_in(monkeypatch):

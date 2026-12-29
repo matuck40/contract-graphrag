@@ -19,7 +19,7 @@ from contract_graphrag.http_client import CALLS_PER_QUESTION, LIMITS, open_http_
 from contract_graphrag.neo4j_db.config import Neo4jSettings
 from contract_graphrag.openarch.config import OpenArchSettings
 
-SETTINGS = Settings(_env_file=None, openai_api_key="k")
+SETTINGS = Settings(_env_file=None, openai_api_key="k", llm_model="gpt-5.4-mini")
 
 
 def test_the_client_closes_when_the_block_ends():

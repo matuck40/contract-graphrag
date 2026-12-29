@@ -181,9 +181,9 @@ the answer leaves the API.
 ![Phase 5: the steps from a question to an answer with checked sources, on a real run](agent-pipeline.svg)
 
 - **Deep Agents builds the loop; we give it what runs inside.** The model
-  (`gpt-5.4-mini`, `temperature=0`), the system prompt, the four phase 4
+  (Claude Haiku 5.5), the system prompt, the four phase 4
   functions as tools, and the answer's shape: `{answer, sources: [{chunk_id,
-  quote}]}`, enforced by OpenAI's structured output. Deep Agents' own tools
+  quote}]}`, enforced by the provider's structured output. Deep Agents' own tools
   (files, to-do list, sub-agents) are switched off: the LLM sees only ours.
 - **A source is kept only if it can be checked.** Its quote must be written,
   word for word, in a tool result of the conversation with the same
