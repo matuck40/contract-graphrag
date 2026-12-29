@@ -171,7 +171,8 @@
   // phase 20). The input comes from the model: any part may be missing.
   function stepText({ tool, input }) {
     if (tool === "search_chunks") {
-      return `Searching the text${input.doc_id ? " of one contract" : ""}: “${input.query}”`;
+      const where = `Searching the text${input.doc_id ? " of one contract" : ""}`;
+      return input.query ? `${where}: “${input.query}”` : where;
     }
     if (tool === "filter_contracts") {
       const side = { BINDS: "bound by it", BENEFITS: "benefits from it" }[input.side];

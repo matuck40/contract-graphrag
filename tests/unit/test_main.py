@@ -1,6 +1,8 @@
 """The app as a whole: start-up (lifespan), the dependencies, the 500 handler,
 the wiring of the tools."""
 
+import threading
+import time
 from contextlib import contextmanager
 from types import SimpleNamespace
 from typing import cast
@@ -74,6 +76,32 @@ def test_the_lifespan_opens_the_clients_and_closes_them(monkeypatch):
         assert events == ["opened"]
         assert app.state.clients is opened
     assert events == ["opened", "closed"]
+
+
+def test_a_shutdown_waits_for_the_question_of_a_reader_who_left(monkeypatch):
+    # Review of phase 20: the server does not wait for a stream nobody reads,
+    # so the clients were closed, and the process ended, in the middle of it.
+    events = []
+
+    @contextmanager
+    def fake_open_clients():
+        yield object()
+        events.append("closed")
+
+    monkeypatch.setattr(clients, "open_clients", fake_open_clients)
+    app = create_app()
+    asking = threading.Event()
+
+    def question():
+        with app.state.busy.hold("abc"):
+            asking.set()
+            time.sleep(0.2)
+            events.append("saved")
+
+    with TestClient(app):
+        threading.Thread(target=question).start()
+        assert asking.wait(5)
+    assert events == ["saved", "closed"]
 
 
 class FakePool:

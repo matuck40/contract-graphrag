@@ -1,4 +1,4 @@
-"""The API (spec 6): POST /ask, GET /conversations/{thread_id}, GET /contracts/{doc_id}
+"""The API (spec 6): POST /ask and /ask/stream, GET /conversations/{thread_id}, GET /contracts/{doc_id}
 and GET /health, and the web page at GET /.
 
     uv run uvicorn contract_graphrag.main:app
@@ -8,11 +8,13 @@ endpoint gets what it needs through `Depends`, and tests replace those with
 `app.dependency_overrides`.
 """
 
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
 from contract_graphrag import clients
+from contract_graphrag.chat.config import get_chat_settings
 from contract_graphrag.chat.router import router as chat_router
 from contract_graphrag.chat.service import BusyThreads
 from contract_graphrag.contracts.router import router as contracts_router
@@ -29,6 +31,9 @@ async def lifespan(app: FastAPI):
     with clients.open_clients() as opened:
         app.state.clients = opened
         yield
+        # A question whose reader left still has to end and be saved, and the
+        # server waits only for open requests.
+        await asyncio.to_thread(app.state.busy.wait_all, get_chat_settings().agent_timeout_s)
 
 
 def create_app() -> FastAPI:

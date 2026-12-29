@@ -372,7 +372,8 @@ object per line, sent as it happens.
   cut. An invalid request is still a `422`.
 - The answer is not sent word by word: its sources are checked first.
 - A client that leaves does not stop the question: it ends and is saved, and
-  until then the conversation answers `409`.
+  until then the conversation answers `409`. A shutdown of the API waits for
+  it, up to `AGENT_TIMEOUT_S`, unless the platform kills the process first.
 
 ## 7. Deployment
 

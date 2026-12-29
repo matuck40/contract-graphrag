@@ -60,7 +60,7 @@ browser ── POST /ask/stream ──► worker thread: the same agent, the sam
 ### Task 4: Docs and PR
 
 - [x] README, `how-it-works.md`, spec.
-- [ ] `dev-com-lucca:revisor`, then the findings go to the user.
+- [x] `dev-com-lucca:revisor`, then the findings go to the user.
 - [ ] One real question, push and PR: each only with a yes.
 
 ## Deviations and review notes
@@ -68,3 +68,9 @@ browser ── POST /ask/stream ──► worker thread: the same agent, the sam
 - 2026-12-29, Task 2: FastAPI sends a route that yields as JSON Lines by itself, so nothing was written by hand for D3; the media type is `application/jsonl`.
 - Task 2: the `request` log line of a stream is written when the stream starts, so its time says nothing. `ask_answered` now has `duration_ms`.
 - Task 3: from the second question on, the steps appeared behind the question bar. The last question now has room to scroll to the top of the screen.
+- 2026-12-29, review of the branch by a fresh reader: 5 findings (0 critical, 1 important, 4 minor), all fixed.
+  1. **Important.** If the page was closed and the API then stopped, the question was lost: the server waits only for open requests. The shutdown now waits for the questions still being answered, before it closes the clients.
+  2. A search step with no `query` showed "undefined".
+  3. The test of the reader who leaves did not check that the conversation is freed; it does.
+  4. The docs did not say that the `request` log line of a stream is always a 200.
+  5. Two sentences still said that the page asks through `POST /ask`, or left the new endpoint out.

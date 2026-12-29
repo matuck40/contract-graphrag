@@ -482,7 +482,7 @@ imports the pipeline. `make check` passes with 440 offline tests.
 
 ## How phase 14 works
 
-A small web page, served by the API at `/`, asks through `POST /ask` and
+A small web page, served by the API at `/`, asks a question and
 shows each answer with its sources: the contract's title and parties, and the
 quote, which the API has already checked against the contract's text.
 
@@ -574,11 +574,13 @@ browser ── POST /ask/stream ──► a thread of its own: the agent, then t
   function, which now also takes `on_step`.
 - **The agent does not depend on the reader.** It runs in its own thread: if
   the page is closed, the question ends, is saved and frees its conversation.
+  A shutdown of the API waits for it, up to the time limit of a question.
 - **An error after the first byte is a line,** because the status is already
   sent: `{"type": "error", "status": 504, "detail": "..."}`.
 - **The logs hold no tool input:** it may repeat the question. The `request`
-  line of a stream is written when it starts, so `ask_answered` carries the
-  time the answer took.
+  line of a stream is written when it starts, so it always says 200, and
+  `ask_answered` carries the time the answer took. Count the failures by
+  their events: `agent_stopped`, `service_down`, `ask_failed`.
 
 **Result.** In headless Chrome, with a slow fake agent: each step shows while
 its tool still runs, then the answer; an error after a step, a connection lost

@@ -37,19 +37,25 @@ class BusyThreads:
 
     def __init__(self) -> None:
         self._busy: set[str] = set()
-        self._lock = threading.Lock()
+        self._changed = threading.Condition()  # a lock that can also wait for a change
 
     @contextmanager
     def hold(self, thread_id: str) -> Generator[None]:
-        with self._lock:
+        with self._changed:
             if thread_id in self._busy:
                 raise ConversationBusy()
             self._busy.add(thread_id)
         try:
             yield
         finally:
-            with self._lock:
+            with self._changed:
                 self._busy.discard(thread_id)
+                self._changed.notify_all()
+
+    def wait_all(self, timeout_s: float) -> bool:
+        """Wait until no question is being answered; False if time runs out."""
+        with self._changed:
+            return self._changed.wait_for(lambda: not self._busy, timeout_s)
 
 
 def answer_question(
@@ -121,7 +127,8 @@ def stream_answer(ask: Ask, busy: BusyThreads, names: Names, question: str, thre
             log.exception("unexpected_error")
             events.put(ErrorEvent(status=500, detail=INTERNAL_ERROR))
 
-    # A copy of the context: the log lines keep their request_id.
+    # A copy of the context: the log lines keep their request_id. A daemon
+    # cannot hold the process at its end: the shutdown waits for it (main.py).
     threading.Thread(target=copy_context().run, args=(work,), daemon=True).start()
     while True:
         event = events.get()

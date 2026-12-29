@@ -85,7 +85,8 @@ def _request_id(sent: str | None) -> str:
 async def log_requests(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
     """HTTP middleware: bind a request id to every line the request writes,
     send it back as a header, and write one `request` line at the end with
-    the status and the time it took. FastAPI copies the bound values into
+    the status and the time it took. A stream (POST /ask/stream) gets its line when it
+    starts, always a 200: its end is in ask_answered or in the error's event. FastAPI copies the bound values into
     the worker thread of a sync route (contextvars), so its lines carry them."""
     # A new request starts clean: nothing left from the previous one.
     structlog.contextvars.clear_contextvars()

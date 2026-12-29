@@ -74,12 +74,11 @@ def test_a_step_is_sent_while_the_agent_still_works():
 
 
 def test_a_reader_who_leaves_does_not_stop_the_question():
-    release, done, busy = threading.Event(), threading.Event(), BusyThreads()
+    release, busy = threading.Event(), BusyThreads()
 
     def ask(question, thread_id, on_step):
         on_step(FILTER)
         assert release.wait(5)
-        done.set()
         return answer()
 
     def names(ids):
@@ -91,8 +90,10 @@ def test_a_reader_who_leaves_does_not_stop_the_question():
     # Still answering: a second question waits, as with POST /ask.
     [refused] = service.stream_answer(ask, busy, names, "q", "abc")
     assert isinstance(refused, ErrorEvent) and refused.status == 409
+    assert not busy.wait_all(timeout_s=0.05)
     release.set()
-    assert done.wait(5)
+    assert busy.wait_all(timeout_s=5)  # it ended, and freed its conversation
+    assert [e.type for e in service.stream_answer(ask, busy, names, "q", "abc")] == ["step", "answer"]
 
 
 def test_the_schema_describes_the_lines():

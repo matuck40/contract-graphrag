@@ -31,7 +31,7 @@
 
 | Unseen contracts | Cost and wait | Every quote checked | Delivery |
 |---|---|---|---|
-| **29 of 39** questions right, level with plain RAG (28 to 29) | **US$ 0.03** for the 39 questions and 2.9 s for a typical one, against US$ 0.06 and 5.6 s for plain RAG; the graph itself cost US$ 0.42 to build | a quote not copied word for word from a tool result is dropped; 95% of the kept ones support their claim | CI on every push, 642 offline tests, API image 495 MB, runs on local Kubernetes |
+| **29 of 39** questions right, level with plain RAG (28 to 29) | **US$ 0.03** for the 39 questions and 2.9 s for a typical one, against US$ 0.06 and 5.6 s for plain RAG; the graph itself cost US$ 0.42 to build | a quote not copied word for word from a tool result is dropped; 95% of the kept ones support their claim | CI on every push, 643 offline tests, API image 495 MB, runs on local Kubernetes |
 
 ## Results
 
