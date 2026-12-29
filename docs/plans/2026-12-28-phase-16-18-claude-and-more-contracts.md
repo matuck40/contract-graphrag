@@ -255,3 +255,19 @@ The 510 CUAD contracts are split once, before any new one is read:
 
   Companies do not change. Cost: US$ 0.10 for the version dropped, US$ 0.08 for the one kept. The dates of the first round, not the better one, are now in the saved graphs of the 100 dev contracts, and the local Neo4j is reloaded with the first 30: contracts with an agreement date 19 to 23, an effective date 20 to 23, an end date 3 to 9 (6 computed). The rest of the graph is the same, and the 30 free integration tests pass.
 - Task 9, 2026-12-29, the 40 questions asked three times on the reloaded graph: 34, 34, 34, the same as before, with the same six wrong (five about clauses, one about a law). The new dates change no verdict: the date questions were already right on the earlier graph. A blind judge marked the NetGrocer end date wrong ("no fixed date, the later of December 15, 1999 or ..."); the judge of the earlier rounds had accepted the same words, so both sets are counted the same way: 34, or 33 for both with the stricter reading. Cost: US$ 0.08 for the three rounds.
+- Task 9, 2026-12-29, why clauses are missed, read on the 70 new contracts. Of 128 missed, 88 were never proposed by the extraction, 36 were rejected by the clause check, 4 had a quote that is not in the text. Two causes with a fix:
+  1. One quote was kept per category, the first in the contract. In 28 of the 36 rejections it was not the passage CUAD marks ("Time is of the essence" as Anti-Assignment). The later quotes are now kept in the extraction's report and checked in order while the ones before them do not fit.
+  2. How CUAD reads the liability categories was written in the check's instructions but not in the extraction's: 22 of the 28 liability clauses missed exclude consequential damages. Both now share one text, `CUAD_READINGS`.
+
+  Left as they are: Volume Restriction (CUAD marks any "up to N", even photo sessions) and most extra Post-Termination Services, which are in the contract but not in CUAD.
+
+  Measured on the 100 development contracts in a folder apart (`data/interim/phase-18-run/`), the current graphs untouched. Clauses, precision / recall:
+
+  | | Before | Both fixes, first wording | Both fixes, narrower wording |
+  |---|---|---|---|
+  | first 30 | 76% / 74% | 74% / 84% | 75% / 81% |
+  | 70 new | 77% / 75% | 74% / 86% | 75% / 84% |
+
+  The first wording took any indemnity for Uncapped Liability (31 extras, from 4). The narrower one asks for an exception to a limit or words that say there is none: 15 extras, and the quotes that match CUAD now show the exception itself, where 14 of the 25 before were plain indemnities. It is the one kept, for a better proof, not for its score (F1 0.79 for both on the 70). The last column was measured with the narrower wording in the check only; the extraction it reads had the first one, so the final code still has to be measured whole.
+
+  Not adopted yet: in this run the header of three contracts came back with one party (MFA: 1 of 19, 15 before), with the same header instructions. Recall of parties on the 70 falls from 78% to 70%. Cost: US$ 0.95 for the extraction and check, US$ 0.15 for the second check.
