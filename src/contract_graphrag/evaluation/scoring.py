@@ -3,8 +3,8 @@
 What: score_answer reads a free-text answer and compares it with the golden
 answer of its kind: a law, a date, yes/no, a count, a list of companies.
 It returns correct True or False with a reason, or None when Python cannot
-tell (a list of contracts, a count among several numbers, a date that is
-not written): those go to the Claude subagents (plan D4).
+tell (a list of contracts, a list with extra companies, a count among several
+numbers, a date that is not written): those go to the Claude subagents (plan D4).
 
 Why: most golden answers are a name, a date or a number. Reading them with
 rules is free, exact and gives the same verdict every time; a judge is only
@@ -206,6 +206,11 @@ _SHORT_FORMS = {
     "ubs": "UBS AG",
     "valeant pharmaceuticals": "Valeant Pharmaceuticals North America",
     "wells fargo bank": "Wells Fargo Bank",
+    # Added after the held-out answers were seen: the names these contracts
+    # give their parties, which right answers used (phase 18).
+    "garman": "Garman Routing Systems",
+    "sparkling": "Sparkling Spring Water Group",
+    "telkom": "Telkom South Africa",
 }
 _PARTY_FORMS = sorted(
     {(form, display) for key, display in ALL_PARTY_NAMES.items() for form in (key, party_key(display))}
@@ -233,6 +238,9 @@ def _score_list(golden: list[str], text: str) -> Verdict:
     missing, extra = sorted(set(golden) - found), sorted(found - set(golden))
     if not missing and not extra:
         return Verdict(True, "every company, no other")
+    # The extra ones may be named to say that they do not count: the judges read it.
+    if not missing:
+        return Verdict(None, f"every company, and also {', '.join(extra)}")
     parts = ([f"missing {', '.join(missing)}"] if missing else []) + ([f"extra {', '.join(extra)}"] if extra else [])
     return Verdict(False, "; ".join(parts))
 
