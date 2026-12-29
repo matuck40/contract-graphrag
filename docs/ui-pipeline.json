@@ -10,7 +10,7 @@
     {"kind": "step", "name": "chat/router.py · post_ask()", "what": "the agent answers; each quote checked (phases 5-12, unchanged)",
      "uses": ["chat/service.py · answer_question()"]},
     {"kind": "data", "type": "api", "title": "AskResponse · {answer, sources, thread_id}", "example": "\"2 contracts are governed by New York law.\" · 2 sources"},
-    {"kind": "step", "name": "ui/index.html · showSources()", "what": "answer and each source as text: doc_id · chunk_id, then the quote",
+    {"kind": "step", "name": "ui/index.html · showSources()", "what": "answer and each source as text: title, parties, then the quote",
      "note": "textContent only: a tag in a quote is shown, never run"},
     {"kind": "end", "type": "str", "title": "the page · one turn per question", "example": "the thread_id is kept: the next question continues the conversation"}
   ],
