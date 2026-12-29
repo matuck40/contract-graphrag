@@ -9,7 +9,8 @@ calls stay out: the client never saw them.
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 
 from contract_graphrag.chat.agent.agent import FinalAnswer, ToolResult
-from contract_graphrag.chat.agent.sources import check_sources, shown_answer
+from contract_graphrag.chat.agent.sources import CheckedSource, check_sources, shown_answer
+from contract_graphrag.chat.contract_names import Names, with_names
 from contract_graphrag.conversations.schemas import Turn
 
 
@@ -34,9 +35,9 @@ def _final_answer(after: list[AnyMessage]) -> FinalAnswer | None:
     return None
 
 
-def turns(messages: list[AnyMessage]) -> list[Turn]:
+def turns(messages: list[AnyMessage], names: Names) -> list[Turn]:
     """The saved messages of one thread as turns, in the order they were asked."""
-    found: list[Turn] = []
+    found: list[tuple[str, str | None, list[CheckedSource]]] = []
     tool_results: list[ToolResult] = []
     for question, after in _split(messages):
         # As in /ask: a source may quote anything the tools returned in the
@@ -44,8 +45,10 @@ def turns(messages: list[AnyMessage]) -> list[Turn]:
         tool_results += [ToolResult(tool=m.name or "", content=m.text) for m in after if isinstance(m, ToolMessage)]
         final = _final_answer(after)
         if final is None:
-            found.append(Turn(question=question.text, answer=None, sources=[]))
+            found.append((question.text, None, []))
             continue
         kept, _ = check_sources(final.sources, tool_results)
-        found.append(Turn(question=question.text, answer=shown_answer(final.answer, final.sources, kept), sources=kept))
-    return found
+        found.append((question.text, shown_answer(final.answer, final.sources, kept), kept))
+    # One lookup for the whole conversation.
+    known = names({s.doc_id for _, _, kept in found for s in kept})
+    return [Turn(question=q, answer=a, sources=with_names(kept, known)) for q, a, kept in found]

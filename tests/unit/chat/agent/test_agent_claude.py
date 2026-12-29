@@ -107,7 +107,7 @@ def test_a_tool_round_and_a_second_question_keep_the_history_unchanged():
 
     # GET /conversations reads the saved answers past the thinking blocks.
     saved = agent.get_state({"configurable": {"thread_id": "t1"}}).values["messages"]
-    assert [t.answer for t in turns(saved)] == ["Three contracts.", "Three contracts."]
+    assert [t.answer for t in turns(saved, lambda doc_ids: {})] == ["Three contracts.", "Three contracts."]
 
 
 @pytest.mark.parametrize(

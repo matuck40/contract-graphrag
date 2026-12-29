@@ -8,11 +8,19 @@ from fake_llm import final
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from contract_graphrag.chat.agent.sources import UNVERIFIED
-from contract_graphrag.conversations.service import turns
+from contract_graphrag.chat.contract_names import ContractName
+from contract_graphrag.conversations.service import turns as turns_with_names
 
 CHUNK = "c1"
 CLAUSE = "Neither party may assign this Agreement without the other party's written consent."
 QUOTE = "Neither party may assign this Agreement"
+
+
+NAMES = {"doc-1": ContractName(title="Sponsorship Agreement", parties=["Excite, Inc."])}
+
+
+def turns(messages):
+    return turns_with_names(messages, lambda doc_ids: NAMES)
 
 
 def tool_round(call_id: str) -> list:
@@ -29,6 +37,7 @@ def test_one_question_with_its_answer_and_checked_source():
     assert turn.question == "How many?"
     assert turn.answer == "One contract."
     assert [(s.doc_id, s.chunk_id, s.quote) for s in turn.sources] == [("doc-1", CHUNK, QUOTE)]
+    assert turn.sources[0].title == "Sponsorship Agreement"  # as POST /ask gave it
 
 
 def test_turns_come_in_the_order_they_were_asked():

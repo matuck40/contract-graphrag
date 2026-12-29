@@ -192,8 +192,6 @@ the default and every score here are still `gpt-5.4-mini`. What it does not do, 
   check proves the text exists in the contract; whether it supports the
   answer was judged by Claude subagents (83% in run 1, 84% in run 2), not by
   people.
-- **Sources name the contract by its id,** not its title, on the page and in
-  the API.
 - **Local only.** One API replica on a local kind cluster; the images are not
   pushed to a registry, and a conversation's busy lock (409) lives in one
   process.

@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from contract_graphrag.chat.agent.agent import AgentAnswer, ask
+from contract_graphrag.chat.contract_names import ContractName, Names, contract_names
 from contract_graphrag.chat.service import Ask, BusyThreads
 from contract_graphrag.clients import Clients
 from contract_graphrag.dependencies import get_clients
@@ -27,3 +28,12 @@ def get_ask(clients: Annotated[Clients, Depends(get_clients)]) -> Ask:
         return ask(clients.agent, question, thread_id, clients.limits)
 
     return ask_with_memory
+
+
+def get_names(clients: Annotated[Clients, Depends(get_clients)]) -> Names:
+    """The lookup of contract names, on the app's Neo4j driver."""
+
+    def names(doc_ids: set[str]) -> dict[str, ContractName]:
+        return contract_names(doc_ids, driver=clients.driver) if doc_ids else {}
+
+    return names

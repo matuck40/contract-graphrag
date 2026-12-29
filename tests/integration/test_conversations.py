@@ -32,7 +32,7 @@ def filter_contracts(party: str) -> str:
     return json.dumps({"count": 1, "contracts": [{"doc_id": "doc-1", "quotes": [{"chunk_id": "c1", "text": CLAUSE}]}]})
 
 
-def test_a_client_reads_back_the_thread_it_wrote():
+def test_a_client_reads_back_the_thread_it_wrote(driver):
     thread = f"test-{uuid.uuid4()}"
     llm = ScriptedLLM(
         script=[
@@ -45,7 +45,7 @@ def test_a_client_reads_back_the_thread_it_wrote():
     with open_checkpointer(get_postgres_settings()) as saver:
         agent = build_agent([filter_contracts], get_settings(), model=llm, checkpointer=saver)
         app = create_app()
-        clients = cast(Clients, SimpleNamespace(agent=agent, saver=saver, limits=DEFAULT_LIMITS))
+        clients = cast(Clients, SimpleNamespace(driver=driver, agent=agent, saver=saver, limits=DEFAULT_LIMITS))
         app.dependency_overrides[get_clients] = lambda: clients
         api = TestClient(app)
         try:

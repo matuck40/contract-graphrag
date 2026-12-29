@@ -14,6 +14,7 @@ import structlog
 
 from contract_graphrag.chat.agent.agent import AgentAnswer, AgentLimitError
 from contract_graphrag.chat.agent.sources import check_sources, shown_answer
+from contract_graphrag.chat.contract_names import Names, with_names
 from contract_graphrag.chat.exceptions import AgentStopped, ConversationBusy
 from contract_graphrag.chat.schemas import AskResponse
 from contract_graphrag.exceptions import SERVICE_ERRORS, ServiceDown
@@ -47,8 +48,9 @@ class BusyThreads:
                 self._busy.discard(thread_id)
 
 
-def answer_question(ask: Ask, busy: BusyThreads, question: str, thread_id: str) -> AskResponse:
-    """Run the agent on the thread, then keep only the sources it can prove."""
+def answer_question(ask: Ask, busy: BusyThreads, names: Names, question: str, thread_id: str) -> AskResponse:
+    """Run the agent on the thread, keep only the sources it can prove, and
+    name the contract of each one."""
     # Every line written from here on, in this request, names the thread.
     structlog.contextvars.bind_contextvars(thread_id=thread_id)
     log.info("ask_received", question_chars=len(question))  # its length only: it may hold client data
@@ -76,4 +78,5 @@ def answer_question(ask: Ask, busy: BusyThreads, question: str, thread_id: str) 
     for reason in dropped:
         log.warning("source_dropped", reason=reason)
     log.info("ask_answered", tool_calls=result.tool_calls, sources_kept=len(kept), sources_dropped=len(dropped))
-    return AskResponse(answer=shown_answer(result.answer, result.sources, kept), sources=kept, thread_id=thread_id)
+    sources = with_names(kept, names({s.doc_id for s in kept}))
+    return AskResponse(answer=shown_answer(result.answer, result.sources, kept), sources=sources, thread_id=thread_id)

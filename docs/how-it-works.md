@@ -472,8 +472,8 @@ imports the pipeline. `make check` passes with 440 offline tests.
 ## How phase 14 works
 
 A small web page, served by the API at `/`, asks through `POST /ask` and
-shows each answer with its sources: the contract (`doc_id`), the chunk, and
-the quote, which the API has already checked against the contract's text.
+shows each answer with its sources: the contract's title and parties, and the
+quote, which the API has already checked against the contract's text.
 
 ![The page: a question, a follow-up on the same conversation, and the checked quotes](ui-screenshot.png)
 

@@ -225,7 +225,13 @@ Response `200`:
 {
   "answer": "Three contracts: the sponsorship agreements with Vitamin Shoppe, NetGrocer and GSV.",
   "sources": [
-    {"doc_id": "vitaminshoppe_1999", "chunk_id": "vs_c077", "quote": "Neither party may assign this Agreement..."}
+    {
+      "doc_id": "vitaminshoppe_1999",
+      "chunk_id": "vs_c077",
+      "quote": "Neither party may assign this Agreement...",
+      "title": "Sponsorship Agreement",
+      "parties": ["Excite, Inc.", "Vitamin Shoppe Industries Inc."]
+    }
   ],
   "thread_id": "abc123"
 }
@@ -233,6 +239,9 @@ Response `200`:
 
 - `sources` lists every chunk the answer relies on, with the verbatim quote.
   An answer with no sources says so explicitly.
+- `title` and `parties` name the contract for a reader: titles repeat, the two
+  together do not. They are read from Neo4j after the source check; if that
+  read fails, the answer still comes, with `title: null` and `parties: []`.
 
 ### 6.3 `GET /health`
 
@@ -262,7 +271,13 @@ Response `200`, the turns in the order they were asked:
       "question": "How many contracts bind Excite to an anti-assignment clause?",
       "answer": "Three contracts: the sponsorship agreements with Vitamin Shoppe, NetGrocer and GSV.",
       "sources": [
-        {"doc_id": "vitaminshoppe_1999", "chunk_id": "vs_c077", "quote": "Neither party may assign this Agreement..."}
+        {
+          "doc_id": "vitaminshoppe_1999",
+          "chunk_id": "vs_c077",
+          "quote": "Neither party may assign this Agreement...",
+          "title": "Sponsorship Agreement",
+          "parties": ["Excite, Inc.", "Vitamin Shoppe Industries Inc."]
+        }
       ]
     },
     {"question": "And under New York law?", "answer": null, "sources": []}

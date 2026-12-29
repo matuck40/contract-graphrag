@@ -26,9 +26,24 @@ def test_ask_returns_the_spec_shape_with_checked_sources():
     assert response.json() == {
         "answer": "One contract.",
         "thread_id": "abc",
-        "sources": [{"doc_id": "doc-1", "chunk_id": "c1", "quote": "Neither party may assign"}],
+        "sources": [
+            {
+                "doc_id": "doc-1",
+                "chunk_id": "c1",
+                "quote": "Neither party may assign",
+                "title": "Sponsorship Agreement",
+                "parties": ["Excite, Inc.", "N2K Inc."],
+            }
+        ],
     }
     assert seen == {"question": "Which contracts?", "thread_id": "abc"}
+
+
+def test_a_source_without_a_known_name_is_still_given():
+    # The answer is already paid for: a name that cannot be read must not lose it.
+    ask = lambda question, thread_id: answer(Source(chunk_id="c1", quote="Neither party may assign"))  # noqa: E731
+    [source] = client(ask, names=lambda ids: {}).post("/ask", json={"question": "Which?"}).json()["sources"]
+    assert (source["doc_id"], source["title"], source["parties"]) == ("doc-1", None, [])
 
 
 def test_a_new_thread_id_when_none_is_sent():
