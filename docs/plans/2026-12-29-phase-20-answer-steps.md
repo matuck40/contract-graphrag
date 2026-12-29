@@ -53,14 +53,18 @@ browser ── POST /ask/stream ──► worker thread: the same agent, the sam
 
 ### Task 3: The page
 
-- [ ] The steps appear under the question as they happen, the current one marked; with the answer they fold into "How it was found: 2 steps".
-- [ ] A connection lost in the middle says so.
-- [ ] **Review:** in headless Chrome with a slow fake agent: steps in order, an error after a step, a lost connection, HTML in a tool's input, a phone's width, a second question.
+- [x] The steps appear under the question as they happen, the current one marked; with the answer they fold into "How it was found: 2 steps".
+- [x] A connection lost in the middle says so.
+- [x] **Review:** in headless Chrome with a slow fake agent: steps in order, an error after a step, a lost connection, HTML in a tool's input, a phone's width, a second question.
 
 ### Task 4: Docs and PR
 
-- [ ] README, `how-it-works.md`, spec.
+- [x] README, `how-it-works.md`, spec.
 - [ ] `dev-com-lucca:revisor`, then the findings go to the user.
 - [ ] One real question, push and PR: each only with a yes.
 
 ## Deviations and review notes
+
+- 2026-12-29, Task 2: FastAPI sends a route that yields as JSON Lines by itself, so nothing was written by hand for D3; the media type is `application/jsonl`.
+- Task 2: the `request` log line of a stream is written when the stream starts, so its time says nothing. `ask_answered` now has `duration_ms`.
+- Task 3: from the second question on, the steps appeared behind the question bar. The last question now has room to scroll to the top of the screen.

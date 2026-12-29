@@ -31,7 +31,7 @@
 
 | Unseen contracts | Cost and wait | Every quote checked | Delivery |
 |---|---|---|---|
-| **29 of 39** questions right, level with plain RAG (28 to 29) | **US$ 0.03** for the 39 questions and 2.9 s for a typical one, against US$ 0.06 and 5.6 s for plain RAG; the graph itself cost US$ 0.42 to build | a quote not copied word for word from a tool result is dropped; 95% of the kept ones support their claim | CI on every push, 629 offline tests, API image 495 MB, runs on local Kubernetes |
+| **29 of 39** questions right, level with plain RAG (28 to 29) | **US$ 0.03** for the 39 questions and 2.9 s for a typical one, against US$ 0.06 and 5.6 s for plain RAG; the graph itself cost US$ 0.42 to build | a quote not copied word for word from a tool result is dropped; 95% of the kept ones support their claim | CI on every push, 642 offline tests, API image 495 MB, runs on local Kubernetes |
 
 ## Results
 
@@ -81,9 +81,9 @@ chunks and indexed in OpenArch for hybrid search, and an LLM extracts the
 parties, governing laws and 33 kinds of clauses into Neo4j, each fact tied to
 the chunk that proves it. At question time a Deep Agents agent combines four
 tools, chunk search and three fixed graph queries, and the API keeps only the
-quotes it can find word for word in what the tools returned. On the web page, a
-click on a quote opens its contract at that passage. Conversations are
-saved in Postgres, every step is traced in LangSmith, and the API logs one
+quotes it can find word for word in what the tools returned. The web page
+shows each tool call as it happens, and a click on a quote opens its contract
+at that passage. Conversations are saved in Postgres, every step is traced in LangSmith, and the API logs one
 JSON line per event.
 
 The design is in [docs/spec.md](docs/spec.md); how each part was built, phase
@@ -168,13 +168,13 @@ src/contract_graphrag/        one folder per domain; shared pieces at the top
   vector_store.py  the VectorStore interface the search depends on
   chunks.py        chunk ids and overlap, shared with the ingestion
   embeddings.py    embedding vectors from the OpenAI API
-  chat/            POST /ask: router, service, schemas
+  chat/            POST /ask and /ask/stream: router, service, schemas
     agent/         the agent, its prompt, the source check
     tools/         the four agent tools, argument checks, chunk search
   contracts/       GET /contracts/{doc_id}: a contract read back, cut at a quote
   conversations/   GET /conversations/{thread_id}: repository, service, router
   health/          GET /health: one check per service
-  ui/              GET /: the web page (one HTML file) that asks through /ask
+  ui/              GET /: the web page (one HTML file) that asks through /ask/stream
   graph_model/     graph schema, name normalization, quote check
   neo4j_db/        Neo4j client with a time limit on every query
   openarch/        OpenArch REST client and its VectorStore
