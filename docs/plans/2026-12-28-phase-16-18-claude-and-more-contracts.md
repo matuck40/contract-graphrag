@@ -253,4 +253,4 @@ The 510 CUAD contracts are split once, before any new one is read:
   | effective_date | 100% / 87% | 96% / 96%, 96% / 100% | 97% / 64% | 92% / 76%, 92% / 78% |
   | expiration_date (computed) | 62% / 42% | 67% / 50% twice | 94% / 39% | 94% / 41% twice |
 
-  Companies do not change. Cost: US$ 0.10 for the version dropped, US$ 0.08 for the one kept. The saved graphs still have the old dates.
+  Companies do not change. Cost: US$ 0.10 for the version dropped, US$ 0.08 for the one kept. The dates of the first round, not the better one, are now in the saved graphs of the 100 dev contracts, and the local Neo4j is reloaded with the first 30: contracts with an agreement date 19 to 23, an effective date 20 to 23, an end date 3 to 9 (6 computed). The rest of the graph is the same, and the 30 free integration tests pass. The 40 questions have not been asked again yet.
