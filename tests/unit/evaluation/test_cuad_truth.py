@@ -5,9 +5,10 @@ evaluation turns a row and a graph into the same shape, a set of facts per
 field, so they can be compared as sets.
 """
 
+import pytest
 from paths import VITAMIN_FIXTURE as FIXTURE
 
-from contract_graphrag.evaluation.cuad_truth import facts_for, truth_for
+from contract_graphrag.evaluation.cuad_truth import cuad_parties, facts_for, truth_for
 from contract_graphrag.graph_model.schema import ContractGraph
 
 # The real Vitamin Shoppe row, only the columns the evaluation reads; every
@@ -88,3 +89,46 @@ def test_ground_truth_graph_matches_its_cuad_row():
 def test_a_date_that_does_not_exist_is_no_date():
     # One of the 510 rows of CUAD holds one: it must not stop the evaluation.
     assert truth_for({"Agreement Date-Answer": "31/31/2005"})["agreement_date"] == set()
+
+
+# Real answers of the 70 new dev contracts (phase 18, Task 9): each one was
+# read with a "party" that is no company.
+@pytest.mark.parametrize(
+    "answer, parties",
+    [
+        # Two defined terms together are the parties already named.
+        ('SutroVax, Inc. ("SutroVax"); Sutro Biopharma, Inc. ("Sutro"); SutroVax and Sutro (each a “Party”)',
+         {"sutrovax", "sutro biopharma"}),
+        ('ChipMOS TECHNOLOGIES INC. ("ChipMOS"); Tsinghua Unigroup Ltd. ("Tsinghua Unigroup"); ChipMOS and Tsinghua '
+         "Unigroup shall collectively be referred to as the “Parties”", {"chipmos technologies", "tsinghua unigroup"}),
+        ('Otis Worldwide Corporation ("Otis"); each a "Party", and together, the "Parties"', {"otis worldwide"}),
+        # Two companies in one segment are two parties.
+        ('Dundee Securities Ltd.("Lead Agent"); Kes 7 Capital Inc. and Bloom Burton & Co. Ltd. (the "Agents")',
+         {"dundee securities", "kes 7 capital", "bloom burton"}),
+        # A name left blank is no name.
+        ('Tribute Pharmaceuticals Inc. ("Corporation"); [] ("Agent"); [ * * * ] ("Provider")',
+         {"tribute pharmaceuticals"}),
+        # An alias without quotes, and words that are not part of the name.
+        ('Geno Auriemma (Auriemma); Berkshire Bank (Berkshire)("Party" or "Parties")',
+         {"geno auriemma", "berkshire bank"}),
+        ('Qualigen, Inc. and its Affiliates ("Qualigen")', {"qualigen"}),
+        # What must stay: an "and" and a parenthesis inside a name.
+        ('Fonterra (USA) Inc. ("Fonterra"); Johnson and Johnson ("J&J")', {"fonterra usa", "johnson and johnson"}),
+    ],
+)  # fmt: skip
+def test_only_companies_are_parties(answer, parties):
+    assert cuad_parties(answer) == parties
+
+
+def test_a_typo_of_cuad_is_not_corrected():
+    # Fitting the key to what the model answered would only make the score better.
+    assert cuad_parties('Slicon Smelters (Pty.), Ltd. ("SiliconPty")') == {"slicon smelters pty"}
+
+
+def test_laws_are_split_and_a_canadian_province_needs_no_country():
+    def law(answer):
+        return truth_for({"Governing Law-Answer": answer})["governing_law"]
+
+    assert law("Ontario, Canada") == law("Ontario") == {"Ontario"}
+    assert law("British Columbia,Canada") == {"British Columbia"}
+    assert law("Massachusetts; Netherlands") == {"Massachusetts", "Netherlands"}

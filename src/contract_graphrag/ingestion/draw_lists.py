@@ -18,7 +18,7 @@ import random
 import re
 from collections import defaultdict
 
-from contract_graphrag.evaluation.cuad_truth import cuad_parties
+from contract_graphrag.graph_model.normalize import party_key
 from contract_graphrag.ingestion.ingest import CUAD_DIR
 from contract_graphrag.ingestion.subset import LISTS_PATH, match_key, pdfs_by_key
 
@@ -57,11 +57,26 @@ def _filer(file_name: str) -> str:
     return match_key(re.split(r"_\d|\s-\s", file_name)[0])
 
 
+# How CUAD's party answers were read on the day of the draw. A copy on purpose:
+# evaluation/cuad_truth.py reads them better since then, and with it the same
+# seed would give other lists.
+_DEFINED_TERM = re.compile(r'\([^()]*["“”][^()]*(?:\)|$)')
+_BARE_TERM = re.compile(r'["“][^"“”]*["”]')
+_TERM_LIST = re.compile(r"^(?:party\s+\w+[\s,]*(?:and\s+)?)+$", re.I)
+
+
+def _parties_as_drawn(text: str) -> set[str]:
+    while (stripped := _DEFINED_TERM.sub("", text)) != text:
+        text = stripped
+    names = (part.strip(" ,") for part in _BARE_TERM.sub("", text).split(";"))
+    return {party_key(name) for name in names if name and not _TERM_LIST.match(name)}
+
+
 def company_groups(rows: list[dict[str, str]]) -> list[list[str]]:
     """The contracts' keys, grouped so that no company is in two groups."""
     companies = {
         match_key(row["Filename"]): {f"filer {_filer(row['Filename'])}"}
-        | {f"party {party}" for party in cuad_parties(row["Parties-Answer"]) if re.search("[a-z]", party)}
+        | {f"party {party}" for party in _parties_as_drawn(row["Parties-Answer"]) if re.search("[a-z]", party)}
         for row in rows
     }
     contracts_of = defaultdict(set)
