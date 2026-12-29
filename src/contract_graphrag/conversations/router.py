@@ -5,6 +5,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from langchain_core.messages import AnyMessage
 
+from contract_graphrag.chat.contract_names import Names
+from contract_graphrag.chat.dependencies import get_names
 from contract_graphrag.conversations import service
 from contract_graphrag.conversations.dependencies import valid_conversation
 from contract_graphrag.conversations.schemas import Conversation
@@ -25,5 +27,6 @@ router = APIRouter()
 def get_conversation(
     thread_id: str,
     saved: Annotated[list[AnyMessage], Depends(valid_conversation)],  # already read; 404 or 503 raised there
+    names: Annotated[Names, Depends(get_names)],
 ) -> Conversation:
-    return Conversation(thread_id=thread_id, turns=service.turns(saved))
+    return Conversation(thread_id=thread_id, turns=service.turns(saved, names))

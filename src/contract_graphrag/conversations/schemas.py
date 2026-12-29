@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel
 
-from contract_graphrag.chat.agent.sources import CheckedSource
+from contract_graphrag.chat.contract_names import NamedSource
 
 
 class Turn(BaseModel):
@@ -10,7 +10,7 @@ class Turn(BaseModel):
 
     question: str
     answer: str | None  # None: /ask gave no answer (504, 503 or 500); the question is saved first
-    sources: list[CheckedSource]
+    sources: list[NamedSource]
 
 
 class Conversation(BaseModel):

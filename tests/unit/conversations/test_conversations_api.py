@@ -32,7 +32,9 @@ class FakeSaver:
 
 def client_for(agent, saver=None) -> TestClient:
     app = create_app()
-    clients = cast(Clients, SimpleNamespace(agent=agent, saver=saver or FakeSaver(), limits=DEFAULT_LIMITS))
+    clients = cast(
+        Clients, SimpleNamespace(driver=None, agent=agent, saver=saver or FakeSaver(), limits=DEFAULT_LIMITS)
+    )
     app.dependency_overrides[get_clients] = lambda: clients
     return TestClient(app, raise_server_exceptions=False)
 

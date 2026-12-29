@@ -37,7 +37,9 @@
   .error { color: var(--error); }
   .sources { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
   .source { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
-  .where { font: 12px/1.4 Menlo, Consolas, monospace; color: var(--muted); }
+  .contract { font-weight: 600; }
+  .parties { color: var(--muted); font-size: 14px; }
+  .where { font: 11px/1.4 Menlo, Consolas, monospace; color: var(--muted); margin-top: 8px; overflow-wrap: anywhere; }
   blockquote { margin: 6px 0 0; padding-left: 10px; border-left: 3px solid var(--quote); }
   .none { color: var(--muted); margin: 12px 0 0; font-size: 14px; }
   form {
@@ -123,8 +125,11 @@
     const list = el("ol", "sources");
     for (const source of sources) {
       const item = el("li", "source");
-      item.append(el("div", "where", `${source.doc_id} · ${source.chunk_id}`));
+      // Several contracts share a title, so the parties are shown with it.
+      if (source.title) item.append(el("div", "contract", source.title));
+      if (source.parties.length) item.append(el("div", "parties", source.parties.join(" · ")));
       item.append(el("blockquote", "", source.quote));
+      item.append(el("div", "where", `${source.doc_id} · ${source.chunk_id}`));
       list.append(item);
     }
     turn.append(list);

@@ -6,6 +6,7 @@ import uuid
 import pytest
 from conftest import prefixed
 
+from contract_graphrag.chat.contract_names import ContractName, contract_names
 from contract_graphrag.chat.tools import graph_tools
 from contract_graphrag.chat.tools.graph_tools import filter_contracts, get_contract_details, get_graph_context
 from contract_graphrag.chat.tools.inputs import ToolInputError
@@ -44,6 +45,15 @@ def test_contract_details_of_vitamin_shoppe(driver, tool_graph):
         sorted(anti.binds) == sorted(anti.benefits) == sorted([n("Excite, Inc."), n("Vitamin Shoppe Industries Inc.")])
     )
     assert details.amends == [] and details.amended_by == []
+
+
+def test_contract_names_for_the_sources(driver, tool_graph):
+    n = tool_graph.name
+    assert contract_names({tool_graph.vitamin_id, "no-such-contract"}, driver=driver) == {
+        tool_graph.vitamin_id: ContractName(
+            title="Sponsorship Agreement", parties=[n("Excite, Inc."), n("Vitamin Shoppe Industries Inc.")]
+        )
+    }
 
 
 def test_contract_details_one_sided_clause(driver, tool_graph):

@@ -27,3 +27,9 @@ def test_the_page_never_writes_markup_from_the_answer():
 def test_the_page_is_not_part_of_the_api_schema():
     paths = client().get("/openapi.json").json()["paths"]
     assert "/" not in paths
+
+
+def test_the_page_names_the_contract_of_each_source():
+    page = client().get("/").text
+    assert "source.title" in page
+    assert "source.parties" in page

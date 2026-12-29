@@ -5,7 +5,8 @@ import json
 from fastapi.testclient import TestClient
 
 from contract_graphrag.chat.agent.agent import AgentAnswer, Source, ToolResult
-from contract_graphrag.chat.dependencies import get_ask
+from contract_graphrag.chat.contract_names import ContractName
+from contract_graphrag.chat.dependencies import get_ask, get_names
 from contract_graphrag.health.dependencies import get_checks
 from contract_graphrag.main import create_app
 
@@ -28,10 +29,14 @@ def ok():
     return None
 
 
-def client(ask=None, **checks) -> TestClient:
+NAMES = {"doc-1": ContractName(title="Sponsorship Agreement", parties=["Excite, Inc.", "N2K Inc."])}
+
+
+def client(ask=None, names=lambda doc_ids: NAMES, **checks) -> TestClient:
     """The app with its dependencies replaced; the lifespan does not run (no
     `with`), so no connection is opened."""
     app = create_app()
     app.dependency_overrides[get_ask] = lambda: ask or (lambda question, thread_id: answer())
+    app.dependency_overrides[get_names] = lambda: names
     app.dependency_overrides[get_checks] = lambda: checks or {"neo4j": ok, "openarch": ok, "postgres": ok}
     return TestClient(app, raise_server_exceptions=False)
