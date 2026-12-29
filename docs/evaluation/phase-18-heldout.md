@@ -2,7 +2,7 @@
 
 The honest measure: 30 CUAD contracts drawn before any tuning, kept sealed until the extraction, the prompts and the tools were frozen, and measured once, on 2026-12-29. Everything runs on Claude Haiku 5.5 and is scored against the CUAD answer key.
 
-**Result: plain RAG and GraphRAG tie, at about 29 of 39.** The lead GraphRAG had on the development questions (34 against 29 of 40) did not appear here. What stays is its price and speed: half the cost, half the waiting time.
+**Result: plain RAG and GraphRAG tie, at about 29 of 39.** The lead GraphRAG had on the development questions (34 against 29 of 40) did not appear here. What stays is the price and speed of a question: half the cost, half the waiting time. The graph has a price of its own, paid once: US$ 0.42 for these 30 contracts, which the cheaper answers pay back after about 500 questions.
 
 ## The agents
 
@@ -82,12 +82,19 @@ Eight of the ten come from the graph; the last two are open to argument, and cou
 ## Read with care
 
 - **The scoring was corrected after the answers were seen, in favor of plain RAG.** It did not know "Garman", "Sparkling" and "TELKOM", the names the contracts themselves use, and it counted a company named only to be excluded as part of the answer. Both are fixed for both systems, with tests: a list that has every company and others too now goes to the judges. On the saved development runs of phases 17 and 18 this changes no score: every extra company there is named as an answer.
-- **The judges disagreed on like answers.** Two questions got different verdicts from different judges for answers that say the same. One new judge, who was not told which system wrote what, read all the answers to those two together, and to three more whose verdicts were mixed or missing; those verdicts count. The rule was set before the verdicts were seen.
-- **Before both changes** the scores were 27, 28, 28 for plain RAG and 29, 28, 27 for GraphRAG: a tie as well.
+- **The judges disagreed on like answers.** Two questions got different verdicts from different judges for answers that say the same. One new judge, who was not told which system wrote what, read all the answers to those two together, and to three more whose verdicts were mixed or missing; those verdicts count. The rule was set before the verdicts were seen. They turned three answers from wrong to right, all three of GraphRAG: Ashworth's agreement date in round 3 and Rubio's effective date in rounds 2 and 3. Plain RAG's answers to both were already right.
+- **It is a tie at every step,** but the steady 29 of GraphRAG comes from the second judge:
+
+  | | Plain RAG | GraphRAG |
+  |---|---|---|
+  | First scores | 27, 28, 28 | 29, 28, 27 |
+  | After both changes | 28, 29, 29 | 29, 29, 29 |
+
 - **Six right answers of each system are lenient.** On the agreement date of Ashworth and the effective date of Rubio's, the answers give the date in the key under another label. A strict reading takes two points from every round of both systems.
 - **The judges are Claude, and so is the agent.** No person has checked these verdicts.
 - **39 questions are few:** a difference of one or two says nothing. The rounds repeat the same questions, so they show the noise of the agent, not of the choice of questions.
 - **The questions were drawn from CUAD's table by rule, not picked.** One law is redacted in its contract and gave no question. The user checked five answers against CUAD's passages; the doubtful Non-Disparagement one was kept.
+- **The code measured is the one tagged `phase-18-frozen`.** A review of the code, after the measure, found two flaws in how dates are read (an end date computed from a mere limit, a day of the month taken for a year). They are fixed; on the saved data of the 130 contracts neither changes a date, so the scores stand.
 - **These 30 contracts are used up.** If anything is changed because of this page, they become development data, and the next honest measure needs contracts from the `reserve` list, which has not been opened.
 
 Cost of the whole measure: US$ 0.70 (extraction and check 0.42, plain RAG 0.18, GraphRAG 0.08, embeddings 0.01).

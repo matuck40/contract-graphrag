@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Ask questions across 30 commercial contracts and get answers that quote the contract text.</b><br>
-  On contracts it had never seen, a knowledge graph built from them answers as well as plain RAG, for half the cost and half the wait.
+  On contracts it had never seen, a knowledge graph built from them answers as well as plain RAG, for half the cost per question and half the wait.
 </p>
 
 <p align="center">
@@ -31,7 +31,7 @@
 
 | Unseen contracts | Cost and wait | Every quote checked | Delivery |
 |---|---|---|---|
-| **29 of 39** questions right, level with plain RAG (28 to 29) | **US$ 0.03** for the 39 questions and 2.9 s for a typical one, against US$ 0.06 and 5.6 s for plain RAG | a quote not copied word for word from a tool result is dropped; 95% of the kept ones support their claim | CI on every push, 592 offline tests, API image 495 MB, runs on local Kubernetes |
+| **29 of 39** questions right, level with plain RAG (28 to 29) | **US$ 0.03** for the 39 questions and 2.9 s for a typical one, against US$ 0.06 and 5.6 s for plain RAG; the graph itself cost US$ 0.42 to build | a quote not copied word for word from a tool result is dropped; 95% of the kept ones support their claim | CI on every push, 605 offline tests, API image 495 MB, runs on local Kubernetes |
 
 ## Results
 
@@ -95,7 +95,7 @@ Requirements: [uv](https://docs.astral.sh/uv/), Docker, an OpenAI API
 key (the embeddings) and access to the Claude API: sign in with
 `ant auth login` ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart))
 or put an `ANTHROPIC_API_KEY` in `.env`. Building the graph costs about
-US$ 0.22 of Claude calls, plus a little for the embeddings; a question then
+US$ 0.24 of Claude calls, plus a little for the embeddings; a question then
 costs about a tenth of a cent (US$ 0.03 for the 40 of the evaluation).
 
 ```bash
@@ -142,7 +142,7 @@ The unit tests use fake OpenAI, Claude and OpenArch clients. The integration tes
 run the real pipeline on a few contracts, check that a rerun changes nothing,
 and that a search filtered by one contract never returns another's chunks.
 The ingestion ones cost a fraction of a cent, since embeddings come from the
-cache; the extraction one makes 31 LLM calls (about US$ 0.01) and fails if
+cache; the extraction one makes 32 LLM calls (about US$ 0.01) and fails if
 a fact of the Vitamin Shoppe ground truth is missing, other than those of the
 one clause the extraction is known to miss.
 
@@ -198,7 +198,8 @@ is the move to Claude and to unseen contracts
 What it does not do, or not yet:
 
 - **The graph does not beat plain RAG on unseen contracts.** It ties, for half
-  the cost. 39 questions are few, and none of them joins several contracts of
+  the cost per question, and building the graph costs what about 500 questions
+  save. 39 questions are few, and none of them joins several contracts of
   one company.
 - **The extraction is the main source of error.** Eight of GraphRAG's ten wrong
   answers are laws or clauses the graph lacks, has wrong or has in excess.

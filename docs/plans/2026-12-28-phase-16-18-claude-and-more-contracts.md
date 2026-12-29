@@ -170,11 +170,11 @@ The 510 CUAD contracts are split once, before any new one is read:
 
 ### Task 9: Grow the dev set, then freeze the system (paid, ask first)
 
-- [ ] Extract, check and load the 70 new dev contracts. Score the extraction against CUAD: this needs no golden set.
-- [ ] Generate a new golden set for the 100 contracts (the old one is only right for its 30), and measure whether answers, time and cost hold as the corpus grows.
-- [ ] Fix what the errors show, measuring before and after each change.
-- [ ] Tag the commit. From here to the end of Task 11, no change to prompts, tools, rules or models.
-- [ ] **Review:** the user approves the frozen commit.
+- [x] Extract and check the 70 new dev contracts. Score the extraction against CUAD: this needs no golden set. (Not loaded into Neo4j: see the notes.)
+- [ ] **Not done** (see the notes): generate a new golden set for the 100 contracts (the old one is only right for its 30), and measure whether answers, time and cost hold as the corpus grows.
+- [x] Fix what the errors show, measuring before and after each change.
+- [x] Tag the commit (`phase-18-frozen`). From here to the end of Task 11, no change to prompts, tools, rules or models.
+- [x] **Review:** the user approves the frozen commit.
 
 ### Task 10: Golden set and separate data for the test set
 
@@ -293,3 +293,12 @@ The 510 CUAD contracts are split once, before any new one is read:
 - Task 10, 2026-12-29: the user checked five answers and kept the doubtful Non-Disparagement one. The held-out contracts run in a Compose project of their own (`infra/docker-compose.heldout.yml`); the usual one is stopped, its volumes untouched.
 - Task 11, 2026-12-29, measured once: GraphRAG 29, 29, 29 of 39; plain RAG 28, 29, 29. A tie; the development lead did not carry over. Clauses 81% / 81%, as on the development contracts. US$ 0.70. Results, causes and what to read with care in `docs/evaluation/phase-18-heldout.md`.
 - Task 11, 2026-12-29: two corrections to the scoring after the answers were seen, both in favor of plain RAG (short names; a company named only to be excluded). Like answers judged differently were read again by one new judge. Without either change it is a tie too: 29, 28, 27 against 27, 28, 28.
+- 2026-12-29, review of the branch by a fresh reader: 8 findings (0 critical, 5 important, 3 minor), all handled, after the measure.
+  1. `term_end` gave a day to a mere limit ("not less than two years"), to a length that is not the term, and to "1.5 years". Fixed with tests; the end dates of the 130 contracts are the same.
+  2. The results page did not say that the second judge's changes all went to GraphRAG. It does now.
+  3. "Half the cost" left out the price of building the graph. It is told next to it now.
+  4. Task 9 was left open with no reason given. The golden set of the 100 contracts was not made: the work went to the extraction, and the answers were measured on the first 30 only. So whether answers, time and cost hold as the corpus grows is still unknown. The frozen commit is tagged now, not at the time.
+  5. `how-it-works.md`, `running.md` and the README described the extraction of phase 17.
+  6. A day of the month could prove a two-digit year. Fixed with tests; none of the 288 saved date quotes changes.
+  7. `view_chunks.py` mixed the lists of contracts.
+  8. The judges' instructions did not have the new rule.

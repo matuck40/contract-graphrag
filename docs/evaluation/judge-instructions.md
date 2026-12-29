@@ -1,6 +1,6 @@
 # Instructions for the subagent judges (phase 6)
 
-The phase 6 evaluation scores most answers in Python (`evaluation/scoring.py`). Python cannot tell in two cases, and Claude subagents judge them. These instructions are given to every subagent word for word, so the verdicts follow the same rules from one run to the next.
+The phase 6 evaluation scores most answers in Python (`evaluation/scoring.py`). Python cannot tell in some cases (an answer it cannot read, a list that has every company and others too, whether a source supports the claim), and Claude subagents judge them. These instructions are given to every subagent word for word, so the verdicts follow the same rules from one run to the next.
 
 ## Who reads these instructions
 
@@ -24,7 +24,7 @@ A JSON file with one item per answer:
 Compare the answer with the golden answer:
 
 - **Correct** means the answer gives the golden answer. Different wording is fine: "the laws of the State of New York" for "New York", or a contract title for its name in words.
-- **Counts and lists must match exactly.** One item missing or one item extra makes the answer incorrect.
+- **Counts and lists must match exactly.** One item missing or one item extra makes the answer incorrect. An item named only to say that it does not count is not extra (added in phase 18).
 - **"Not found"** is incorrect when the golden answer has a value. For a golden count of 0, an answer saying no contract matches is correct.
 - **An answer that gives the right value and also a wrong one is incorrect.** For example, "governed by New York or California law" when the golden answer is New York.
 - **Do not use your own knowledge** of the contracts or the companies. The golden answer is the reference.
