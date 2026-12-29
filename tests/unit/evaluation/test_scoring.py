@@ -206,7 +206,17 @@ def test_none_next_to_a_total_goes_to_the_judges():
     assert verdict.correct is None
 
 
-@pytest.mark.parametrize("text", ["VerticalNet Solutions and Converge", "Vertical Enterprises LLC and Converge, Inc."])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "VerticalNet Solutions and Converge",
+        "Vertical Enterprises LLC and Converge, Inc.",
+        # The name in the contract itself; CUAD misspells it (phase 17).
+        "VerticalNet Enterprises LLC and Converge, Inc.",
+        # One company under two of its names, as the contract introduces it.
+        "VerticalNet Enterprises LLC (d/b/a VerticalNet Solutions) and Converge, Inc.",
+    ],
+)
 def test_vertical_enterprises_by_its_short_names(text):
     # Review finding 5: only CUAD's full name ("Vertical Enterprises LLC
     # formerly known as Tradeum...") was read, so the company was always missing.

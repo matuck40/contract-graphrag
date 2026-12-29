@@ -23,7 +23,7 @@ test: ## Run the offline tests
 	uv run pytest
 
 test-integration: ## Run the integration tests: paid API calls, needs Docker Compose
-	@echo "These tests call the OpenAI API (paid) and need Docker Compose running."
+	@echo "These tests call the OpenAI and Claude APIs (paid) and need Docker Compose running."
 	uv run pytest -m integration
 
 check: lint typecheck test ## Everything CI runs: lint, format check, types, tests

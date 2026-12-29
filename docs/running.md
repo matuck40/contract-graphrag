@@ -6,7 +6,7 @@ pages that show the data.
 
 ## The steps
 
-Requirements: [uv](https://docs.astral.sh/uv/), Docker, and an OpenAI API key.
+Requirements: [uv](https://docs.astral.sh/uv/), Docker, an OpenAI API key and access to the Claude API.
 
 **1. Settings.** Copy the template and fill in the empty values (the OpenAI
 key and the passwords you choose). `.env` is ignored by Git.
@@ -15,9 +15,9 @@ key and the passwords you choose). `.env` is ignored by Git.
 cp .env.example .env
 ```
 
-The OpenAI key is always needed, for the embeddings. To run the agent
-(`LLM_MODEL`) or the extraction (`EXTRACTION_MODEL`) on a `claude-*` model,
-sign in to Anthropic too: `ant auth login` on your own machine
+The OpenAI key is always needed, for the embeddings. The agent
+(`LLM_MODEL`) and the extraction (`EXTRACTION_MODEL`) run on Claude by default,
+so sign in to Anthropic too: `ant auth login` on your own machine
 ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)),
 or `ANTHROPIC_API_KEY` in `.env` for containers and Kubernetes. On Kubernetes
 the two model names are set in `k8s/config.yaml`, which wins over `.env`.
@@ -99,7 +99,7 @@ uv run python -m contract_graphrag.ingestion.extraction.clause_check
 Why a second pass: [docs/evaluation/clause-check.md](evaluation/clause-check.md).
 
 **8. Evaluate against CUAD.** No LLM call. Writes `evaluation.md` in the
-model's folder; the one of `gpt-5.4-mini` is published as
+model's folder; the one of phase 3 is published as
 [docs/evaluation/phase-3-extraction.md](evaluation/phase-3-extraction.md):
 
 ```bash
@@ -131,7 +131,7 @@ uv run python -m contract_graphrag.chat.tools.check
 
 **11. Ask the agent.** Starts the API on port 8000: open
 `http://localhost:8000/` to ask from the browser, or
-`http://localhost:8000/docs` for Swagger. Each question costs a fraction of a cent (US$ 0.09 for the 40 of the evaluation):
+`http://localhost:8000/docs` for Swagger. Each question costs a fraction of a cent (US$ 0.03 for the 40 of the evaluation):
 
 ```bash
 uv run uvicorn contract_graphrag.main:app --env-file .env
@@ -182,14 +182,14 @@ else is plain code.
 
 | Step | LLM calls (30 contracts) | Cost |
 |---|---|---|
-| 6. Extract | about 650, one per chunk plus one per contract | about US$ 2.25 (US$ 0.075 per contract) |
-| 7. Check | about 250, one per clause | far less: about 290k input and 13k output tokens |
+| 6. Extract | about 650, one per chunk plus one per contract | about US$ 0.22 with step 7 |
+| 7. Check | about 250, one per clause | in the line above |
 | 8, 9 | none | free |
 
 Both LLM steps save their output, so a rerun is cheap. `extract --skip-existing`
 leaves out contracts that already have a graph. `clause_check` reuses a
 verdict while the quote and the check prompt are unchanged, so a rerun makes
-no call. Answers vary a little between runs even at `temperature=0`, so a
+no call. Answers vary a little between runs, so a
 fresh run should land near the published numbers, not on them.
 
 ## Looking at the results

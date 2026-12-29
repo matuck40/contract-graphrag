@@ -29,8 +29,8 @@ def test_the_provider_follows_from_the_model_name(model, expected):
 def test_the_agent_and_the_extraction_have_their_own_model():
     # No fallback: EXTRACTION_MODEL also names the folder of the graphs, so a
     # new model for the agent must not change which graphs are read.
-    changed = settings(llm_model="claude-haiku-5-5")
-    assert changed.extraction_model == "gpt-5.4-mini"
+    changed = settings(llm_model="gpt-5.4-mini")
+    assert changed.extraction_model == "claude-haiku-5-5"
 
 
 def test_the_anthropic_key_is_read_when_set(monkeypatch):

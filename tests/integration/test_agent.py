@@ -1,6 +1,6 @@
 """The agent with the real LLM, on the full graph and OpenArch of phases 1-3.
 
-Costs a few LLM calls per run (about US$ 0.02 with gpt-5.4-mini). The
+Costs a few LLM calls per run (under US$ 0.01). The
 answers vary a little between runs, so the tests check the path and the
 shape, not the wording.
 """

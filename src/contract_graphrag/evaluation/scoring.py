@@ -187,8 +187,10 @@ def _plain(text: str) -> str:
 # readable name ("bank of america n a", "bank of america").
 # Short names CUAD's key does not hold (review finding 5): its key for this
 # company is "vertical enterprises llc formerly known as tradeum inc which
-# d b a verticalnet solutions", which no answer writes out.
+# d b a verticalnet solutions", which no answer writes out. The contract itself
+# says "VerticalNet Enterprises LLC": CUAD misspells it (phase 17).
 _SHORT_FORMS = {
+    "verticalnet enterprises": "Vertical Enterprises (VerticalNet Solutions)",
     "vertical enterprises": "Vertical Enterprises (VerticalNet Solutions)",
     "verticalnet solutions": "Vertical Enterprises (VerticalNet Solutions)",
 }

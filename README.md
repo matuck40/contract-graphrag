@@ -81,15 +81,18 @@ by phase, with a figure for each, is in
 
 ## Get started
 
-Requirements: [uv](https://docs.astral.sh/uv/), Docker, and an OpenAI API
-key. Building the graph costs about US$ 2.25 of OpenAI calls for the
-extraction, plus a little for the clause check and the embeddings; a question
-then costs a fraction of a cent (US$ 0.09 for the 40 of the evaluation).
+Requirements: [uv](https://docs.astral.sh/uv/), Docker, an OpenAI API
+key (the embeddings) and access to the Claude API: sign in with
+`ant auth login` ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart))
+or put an `ANTHROPIC_API_KEY` in `.env`. Building the graph costs about
+US$ 0.22 of Claude calls, plus a little for the embeddings; a question then
+costs about a tenth of a cent (US$ 0.03 for the 40 of the evaluation).
 
 ```bash
 git clone https://github.com/matuck40/contract-graphrag && cd contract-graphrag
 make install                                                   # dependencies and dev tools
 cp .env.example .env                                           # then fill in the OpenAI key and the passwords
+ant auth login                                                 # or set ANTHROPIC_API_KEY in .env
 docker compose -f infra/docker-compose.yml --env-file .env up -d   # OpenArch, Neo4j, Postgres
 # Download CUAD_v1.zip from https://www.atticusprojectai.org/cuad and unzip it into data/raw/
 uv run python -m contract_graphrag.ingestion.ingest                # 30 contracts -> chunks in OpenArch
@@ -125,12 +128,13 @@ make test               # unit tests: no network, no key, about ten seconds
 make test-integration   # needs Docker running, .env and the CUAD data; paid API calls
 ```
 
-The unit tests use fake OpenAI and OpenArch clients. The integration tests
+The unit tests use fake OpenAI, Claude and OpenArch clients. The integration tests
 run the real pipeline on a few contracts, check that a rerun changes nothing,
 and that a search filtered by one contract never returns another's chunks.
 The ingestion ones cost a fraction of a cent, since embeddings come from the
-cache; the extraction one makes 31 LLM calls (about US$ 0.075) and fails if
-any fact of the Vitamin Shoppe ground truth is missing.
+cache; the extraction one makes 31 LLM calls (about US$ 0.01) and fails if
+a fact of the Vitamin Shoppe ground truth is missing, other than those of the
+one clause the extraction is known to miss.
 
 One unit test is a safety net for the extraction rules: it rebuilds the
 ground truth from the facts a perfect LLM would return, on the real chunks,
@@ -179,9 +183,11 @@ docs/              spec, how-it-works, running, results, plans, figures
 ## Status and limits
 
 All 15 phases of [the plan](docs/spec.md#9-development-phases) are done. Since
-then the agent and the extraction can also run on Claude, chosen by model name
-([phase 16](docs/plans/2026-12-28-phase-16-18-claude-and-more-contracts.md));
-the default and every score here are still `gpt-5.4-mini`. What it does not do, or not yet:
+then the project is moving to Claude
+([phases 16 to 18](docs/plans/2026-12-28-phase-16-18-claude-and-more-contracts.md)):
+the agent and the extraction run on Claude Haiku 5.5, and their scores are in
+[phase 17](docs/evaluation/phase-17-claude.md). The scores on this page are
+those of phase 6, measured with `gpt-5.4-mini`. What it does not do, or not yet:
 
 - **The scores come from a dev set.** The fixes of run 2 were chosen on the
   same 40 questions; an honest next measure needs questions on contracts the

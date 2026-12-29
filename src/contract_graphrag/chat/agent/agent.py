@@ -9,7 +9,9 @@ graph once for one question and returns what the API needs.
 import time
 from collections.abc import Callable
 
+import anthropic
 import httpx2
+import openai
 from deepagents import HarnessProfile, create_deep_agent, register_harness_profile
 from langchain.agents.middleware import ModelRequest, ModelResponse, wrap_model_call
 from langchain.agents.structured_output import ProviderStrategy
@@ -70,7 +72,7 @@ def chat_model(settings: Settings, timeout_s: float, http: httpx2.Client) -> Cha
     """The chat model of LLM_MODEL, on the shared HTTP client `http`: OpenAI
     or Claude, by the model's name. One call may last at most the time limit
     (`timeout_s`): the client's own retries (two by default) would make a hung
-    call last three times as long, so there are none."""
+    call last three times as long, so there are none (see retry_dropped)."""
     if provider(settings.llm_model) == "openai":
         return ChatOpenAI(
             model=settings.llm_model,
@@ -106,6 +108,25 @@ def complete_answers_only(request: ModelRequest, handler: Callable[[ModelRequest
     return response
 
 
+RETRY_WINDOW_S = 5
+
+
+@wrap_model_call
+def retry_dropped(request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]) -> ModelResponse:
+    """One more call when the connection drops in the first seconds; then the
+    error goes on (503). The second call has a whole time limit of its own, so
+    after a late drop it could make the step last twice the limit."""
+    start = time.monotonic()
+    try:
+        return handler(request)
+    except (openai.APITimeoutError, anthropic.APITimeoutError):
+        raise  # also a connection error for both SDKs, but not a drop
+    except (openai.APIConnectionError, anthropic.APIConnectionError):
+        if time.monotonic() - start > RETRY_WINDOW_S:
+            raise
+    return handler(request)
+
+
 def build_agent(
     tools: list[BaseTool],
     settings: Settings,
@@ -128,7 +149,7 @@ def build_agent(
         system_prompt=system_prompt,
         # The last reply must be JSON in this shape, enforced by the provider itself.
         response_format=ProviderStrategy(FinalAnswer),
-        middleware=[complete_answers_only],
+        middleware=[retry_dropped, complete_answers_only],
         checkpointer=checkpointer,
     )
 

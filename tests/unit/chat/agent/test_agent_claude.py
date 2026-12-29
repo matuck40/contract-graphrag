@@ -4,6 +4,7 @@ HTTP transport, so the requests checked here are the ones it really sends."""
 import json
 from itertools import pairwise
 
+import anthropic
 import httpx2
 import pytest
 from api_fakes import client
@@ -42,7 +43,8 @@ def test_the_model_name_chooses_the_chat_model():
     assert isinstance(claude, ChatAnthropic)
     assert claude._client._client is http  # the shared HTTP client
     assert (claude._client.timeout, claude._client.max_retries) == (7, 0)
-    assert isinstance(chat_model(Settings(_env_file=None, openai_api_key="k"), 7, http), ChatOpenAI)
+    gpt = Settings(_env_file=None, openai_api_key="k", llm_model="gpt-5.4-mini")
+    assert isinstance(chat_model(gpt, 7, http), ChatOpenAI)
 
 
 def test_without_a_key_the_sdk_uses_the_sign_in(monkeypatch):
@@ -117,6 +119,35 @@ def test_a_claude_timeout_is_504_and_a_lost_connection_503(error, status):
     agent = agent_on(Server(error))
     api = client(lambda question, thread_id: ask(agent, question, thread_id, DEFAULT_LIMITS))
     assert api.post("/ask", json={"question": "Which contracts?"}).status_code == status
+
+
+def test_a_dropped_connection_is_tried_once_more():
+    # A reused connection the server had already closed: 3 of 240 questions
+    # were lost to it in the first Haiku rounds (phase 17).
+    dropped = httpx2.RemoteProtocolError("Server disconnected without sending a response.")
+    server = Server(dropped, claude_reply(ANSWER))
+    assert ask(agent_on(server), "How many?", "t1", DEFAULT_LIMITS).answer == "Three contracts."
+    assert len(server.bodies) == 2
+
+
+@pytest.mark.parametrize("error, calls", [(httpx2.ConnectError("down"), 2), (httpx2.ReadTimeout("slow"), 1)])
+def test_a_service_down_fails_after_two_calls_and_a_timeout_after_one(error, calls):
+    # A timeout tried again would last twice the time limit.
+    server = Server(error)
+    with pytest.raises(anthropic.APIConnectionError):
+        ask(agent_on(server), "How many?", "t1", DEFAULT_LIMITS)
+    assert len(server.bodies) == calls
+
+
+def test_a_connection_that_drops_late_is_not_tried_again(monkeypatch):
+    # Review finding 3: the second call has a whole time limit of its own, so
+    # a drop near the end made one step last almost twice the limit. With the
+    # window at 0 seconds, any drop is a late one.
+    monkeypatch.setattr("contract_graphrag.chat.agent.agent.RETRY_WINDOW_S", 0, raising=False)
+    server = Server(httpx2.RemoteProtocolError("Server disconnected without sending a response."))
+    with pytest.raises(anthropic.APIConnectionError):
+        ask(agent_on(server), "How many?", "t1", DEFAULT_LIMITS)
+    assert len(server.bodies) == 1
 
 
 @pytest.mark.parametrize("stop", ["max_tokens", "schema_enforcement_failed", "model_context_window_exceeded"])

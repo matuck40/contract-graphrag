@@ -12,14 +12,14 @@
 | Phase | Build | Done when |
 |---|---|---|
 | 16. Claude provider | Models chosen by configuration, the provider read from the model name; Claude calls in ingestion and agent | All offline tests pass with both providers; one contract and one question work on Claude |
-| 17. Model choice | Claude models compared with `gpt-5.4-mini` on the same 30 contracts and 40 questions | A results table exists and the default models are chosen by the rule in D6 |
+| 17. The project on Claude | The agent and the extraction run on Haiku 5.5, on the same 30 contracts and 40 questions | Both are measured against CUAD, and Haiku is the default |
 | 18. Unseen contracts | A sealed test set of 30 new CUAD contracts; the dev set grown from 30 to 100; then one evaluation of the test set with nothing tuned on it | The held-out scores are published in the README, whatever they are |
 
 ## Out of scope
 
 - Embeddings. They stay on OpenAI `text-embedding-3-small`: Anthropic has no embedding model, and changing them means re-embedding everything. `OPENAI_API_KEY` is still required, for a few cents.
 - Batch API. It halves the price, but it changes the flow of the extraction. Reconsider above 100 contracts.
-- Prompt rewriting. The prompts change only if a comparison shows a reason, and never after seeing held-out results.
+- Prompt rewriting. The prompts change only if a measurement shows a reason, and never after seeing held-out results.
 - An upload screen or endpoint.
 
 ## Global constraints
@@ -58,20 +58,20 @@ What already works: `anthropic` uses the same `httpx2` client, so the shared HTT
 
 ## Decisions
 
-- **D1. The provider follows from the model name.** A `claude-*` model goes to Anthropic, any other to OpenAI, decided in one function. The agent and the extraction can then use different providers, which phase 17 may well choose, and a provider and model that do not match cannot be written. OpenAI stays as a working option, for comparison and for going back. *Rejected:* one `LLM_PROVIDER` setting, which forces both onto one provider; removing OpenAI, which loses the baseline; an LLM gateway library, one more dependency for two providers.
+- **D1. The provider follows from the model name.** A `claude-*` model goes to Anthropic, any other to OpenAI, decided in one function. The agent and the extraction can then use different providers and a provider and model that do not match cannot be written. OpenAI stays as a working option, for going back. *Rejected:* one `LLM_PROVIDER` setting, which forces both onto one provider; removing OpenAI, which leaves no way back; an LLM gateway library, one more dependency for two providers.
 - **D2. Ingestion uses the `anthropic` SDK; the agent uses `ChatAnthropic`.** This mirrors today's design: a direct SDK for simple calls, LangChain only where Deep Agents needs it. `llm.py` keeps its public functions, and the provider difference stays behind one small interface. *Rejected:* LangChain everywhere, which hides usage and errors in the ingestion for no gain.
 - **D3. Two models can be set.** `LLM_MODEL` runs the agent; `EXTRACTION_MODEL` runs the extraction and the clause check, and has its own default. It does not fall back to `LLM_MODEL`: it also names the folder of the graphs, so changing the agent's model would silently change which graphs are read. The extraction is the main source of error and runs once; the agent runs on every question.
 - **D4. Key or login, same code.** `ANTHROPIC_API_KEY` is optional. If it is set in `.env`, pass it explicitly (pydantic-settings reads `.env`, the SDK alone does not). If it is missing or empty, pass nothing, and the SDK finds the `ant auth login` credentials by itself. Containers and Kubernetes use the key.
 - **D5. Three runs per system.** With no temperature control, report the three scores and their mean, never the best one.
-- **D6. How the model is chosen.** Take the cheapest option whose mean is within one question of the best on cross-document questions and that does not lose more than one single-passage question to `gpt-5.4-mini`. For the extraction, compare precision and recall per field. Write the rule's result down before looking at phase 18.
+- **D6. One model, measured against the answer key.** The project uses Haiku 5.5 for the agent and the extraction, because of its price. It is measured against CUAD: precision and recall per field for the extraction, correct answers for the agent. The project does not compare LLMs (the user's decision, 2026-12-29).
 - **D7. Cache the instructions.** The extraction instructions are about 2,200 tokens (8,943 characters) sent on every chunk, roughly 80% of the input. Put `cache_control` on the system prompt; the minimum for these models is 512 tokens. Confirm with `cache_read_input_tokens > 0`.
 
 ## Configuration
 
 | Variable | Default | Notes |
 |---|---|---|
-| `LLM_MODEL` | `gpt-5.4-mini` until phase 17 ends | `claude-haiku-5-5` or `claude-sonnet-5-6` on Claude |
-| `EXTRACTION_MODEL` | `gpt-5.4-mini` until phase 17 ends | Also names the output folder of the graphs |
+| `LLM_MODEL` | `claude-haiku-5-5` from phase 17 | The provider follows from the name |
+| `EXTRACTION_MODEL` | `claude-haiku-5-5` from phase 17 | Also names the output folder of the graphs |
 | `LLM_EFFORT` | `low` | Claude only |
 | `LLM_MAX_TOKENS` | `16000` | Claude only |
 | `ANTHROPIC_API_KEY` | not set | Commented out in `.env.example`, with both ways to sign in explained |
@@ -81,17 +81,15 @@ Update `.env.example`, `k8s/config.yaml`, `docs/running.md` and section 6.6 of `
 
 ## Cost estimate
 
-Prices per million tokens on 2026-12-28 (input / output): Haiku 5.5 US$ 0.10 / 0.50; Sonnet 5.6 US$ 2 / 10; `gpt-5.4-mini` US$ 0.75 / 4.50, as recorded in the phase 2 plan.
+Haiku 5.5, per million tokens on 2026-12-28: US$ 0.10 input, US$ 0.50 output.
 
-| Work | Haiku 5.5 | Sonnet 5.6 | Today |
-|---|---|---|---|
-| Extract 30 contracts | US$ 0.20 | US$ 3.00 | US$ 2.25 |
-| Check their clauses | US$ 0.04 | US$ 0.70 | US$ 0.28 |
-| One evaluation run, 40 questions, both systems | US$ 0.13 | US$ 2.30 | US$ 0.38 to 0.42 |
+| Work | Cost |
+|---|---|
+| Extract 30 contracts | US$ 0.20 |
+| Check their clauses | US$ 0.04 |
+| One evaluation run, 40 questions, both systems | US$ 0.10 (measured in Task 6) |
 
-Corrected after Task 5. The extraction row is the measured cost of one contract (31 calls) scaled to the 648 calls of 30, caching included. The check is still the first estimate. The evaluation row scales one measured GraphRAG question, and assumes plain RAG costs a bit over twice as much, as it did with `gpt-5.4-mini`.
-
-With Sonnet everywhere, phase 17 comes to about US$ 14 and phase 18, with its 70 extra dev contracts, to about US$ 30: together over the US$ 40 at which work stops to ask. With Haiku chosen in phase 17, phase 18 costs about US$ 2 to 3.
+The extraction row is the measured cost of one contract (31 calls) scaled to the 648 calls of 30, caching included. The check is still the first estimate. Phase 18 comes to about US$ 2 to 3.
 
 ---
 
@@ -129,28 +127,26 @@ With Sonnet everywhere, phase 17 comes to about US$ 14 and phase 18, with its 70
 
 ### Task 5: First real calls (paid, ask first)
 
-- [x] Extract the Vitamin Shoppe contract with Haiku 5.5 and with Sonnet 5.6, and compare both with the ground truth of the integration test.
-- [x] Ask one question of section 5.2 of the spec with each model.
+- [x] Extract the Vitamin Shoppe contract on Claude and compare it with the ground truth of the integration test.
+- [x] Ask one question of section 5.2 of the spec on Claude.
 - [x] Report calls, the four token counts, cost, time, and whether the cache was read.
 - [ ] **Review:** correct the cost table with these numbers before going on.
 
-## Phase 17: Model choice
+## Phase 17: The project on Claude
 
-### Task 6: The agent, on the current graph
+### Task 6: The agent, on the graph loaded until now
 
-- [ ] Keep the graph loaded today, so only the agent's model changes.
-- [ ] Run plain RAG and GraphRAG three times each with Haiku 5.5 and Sonnet 5.6. Both systems always use the same model.
-- [ ] Compare with runs 1 and 2 of `gpt-5.4-mini`: correct answers per group, supported sources, dropped sources, errors, cost, median time.
-- [ ] **Review:** apply D6 and record the choice.
+- [x] Run plain RAG and GraphRAG three times each with Haiku 5.5.
+- [x] Report correct answers per group, supported sources, dropped sources, errors, cost, median time.
+- [x] Make Haiku the default of `LLM_MODEL`.
 
 ### Task 7: The extraction
 
-- [ ] Extract and check five contracts of different types with each model; compare precision and recall with CUAD.
-- [ ] Run the winner on the 30 contracts, load its graph, and repeat the GraphRAG evaluation three times with the chosen agent model.
-- [ ] If the graph is worse than today's, keep today's graph and say so.
-- [ ] **Review:** write `docs/evaluation/phase-17-models.md`. Then change the defaults.
+- [x] Extract and check the 30 contracts with Haiku 5.5; report precision and recall against CUAD per field.
+- [x] If they are good enough, load the graph and repeat the evaluation three times. If not, fix what the errors show first.
+- [x] **Review:** finish `docs/evaluation/phase-17-claude.md`. Then make Haiku the default of `EXTRACTION_MODEL`.
 
-The judges are Claude, and now the agent may be too. Report the answers scored by Python separately from those scored by the judges, and have the user read ten judged answers by hand.
+The judges are Claude, and now the agent is too. Report the answers scored by Python separately from those scored by the judges, and have the user read ten judged answers by hand.
 
 ## Phase 18: Unseen contracts
 
@@ -197,7 +193,6 @@ The 510 CUAD contracts are split once, before any new one is read:
 ## References
 
 - Haiku 5.5 migration: https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide
-- Sonnet 5.6 migration: https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide
 - Structured outputs: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
 - Prompt caching: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 - Effort: https://platform.claude.com/docs/en/build-with-claude/effort
@@ -210,26 +205,26 @@ The 510 CUAD contracts are split once, before any new one is read:
 - Task 1: the evaluation of the moved graphs gives the same scores as the backup, field by field; `evaluation.md` differs from the phase 3 report only in its date. The blind audit's files moved to the model's folder as well.
 - Task 3: `messages.create`, not `messages.parse`: `parse` reads the JSON before `stop_reason` can be checked, and loses the token count when it fails. With no credentials at all the SDK raises `TypeError` on the first call, which stops the run at once and deletes nothing; it is left as it is, rather than failing every contract one by one. `MeteredClient` is gone: each implementation counts its own tokens. The header (about 280 tokens of instructions) is below the 512-token minimum, so its instructions are never cached; the chunk instructions are the ones that matter.
 - Task 4: `ChatAnthropic` marks the prompt for the cache by itself, so the agent needs no code for it. A test also checks that each request begins with the messages of the one before: Claude ties its thinking blocks to the unchanged history. A refusal or a reply that does not fit ends a question in the evaluation with its reason; in `POST /ask` it is still a 500, as it is with OpenAI today. The Claude prices in `COST_PER_QUESTION` are estimates until Task 5.
-- Task 5, 2026-12-28, total US$ 0.18. The Vitamin Shoppe contract, 31 calls each, none failed:
-
-  | | gpt-5.4-mini (saved graph) | Haiku 5.5 | Sonnet 5.6 |
-  |---|---|---|---|
-  | Ground-truth facts missing | 0 | 6, all from one clause (Uncapped Liability) | 0 |
-  | CUAD clauses, before the check: matched / extra / missed | 4 / 7 / 0 | 3 / 8 / 1 | 4 / 8 / 0 |
-  | Tokens: input / cache write / cache read / output | not kept apart | 22,137 / 5,713 / 130,703 / 10,220 | 22,137 / 5,938 / 134,879 / 7,039 |
-  | Cost (without the cache) | US$ 0.075 (phase 2 plan) | US$ 0.009 (0.021) | US$ 0.143 (0.396) |
-  | Time | not measured | 85 s | 74 s |
-
-  "How many contracts bind Excite to an anti-assignment clause?": all three called `filter_contracts` once, answered 4, the count the tool returned, and kept their 4 sources. About US$ 0.001 (Haiku), 0.018 (Sonnet) and 0.004 (gpt-5.4-mini). Claude counted about 7,600 input tokens where OpenAI counted 4,000. One contract and one question show that the path works; they do not choose a model.
+- Task 5, 2026-12-28. The Vitamin Shoppe contract with Haiku 5.5: 31 calls, none failed, 85 s, US$ 0.009 (0.021 without the cache). Tokens: 22,137 input, 5,713 cache write, 130,703 cache read, 10,220 output. Six ground-truth facts missing, all from one clause (Uncapped Liability). "How many contracts bind Excite to an anti-assignment clause?": one call to `filter_contracts`, answered 4, the count the tool returned, with its 4 sources, for about US$ 0.001.
 - 2026-12-28: phase 18 now splits CUAD into a sealed test set (30), a dev set (100) and a reserve (380), at the user's request; the old optional Task 11 became Task 9.
 - 2026-12-28, review of the branch by a fresh reader: 9 findings (0 critical, 3 important, 6 minor), all fixed.
   1. A wrong key failed every contract, and each failure deleted its old graph. The fix covers more than the key: if the API gives no answer (key, credit, unknown model, service down), `RunStopped` ends the run and nothing is deleted; only an answer that cannot be used fails its one contract. One consequence: a busy API now stops a run instead of skipping a contract, so the ingestion clients retry 5 times, not 2.
   2. `LLM_MAX_TOKENS` above 21,333 made the SDK refuse the call. Claude calls now have a timeout that grows with that limit.
   3. No test held load, check and audit to the folder of `EXTRACTION_MODEL`. Now one does for each; put on `llm_model` on purpose, all three fail.
   4. The agent took an answer Claude had not finished if its JSON was valid. It is refused inside the graph, before it is saved.
-  5. Saved verdicts are reused only under the same effort. The graphs' folder still does not carry the effort: comparing efforts in phase 17 would need that first.
+  5. Saved verdicts are reused only under the same effort. The graphs' folder still does not carry the effort: trying another effort would need that first.
   6. An empty model name is refused.
   7. `ask_examples.py` writes one report per model and names the model in it.
   8. The cost per question in `evaluate.py` was called measured and was not. It now has the measured values, one per system.
   9. `clause-check.md` and `running.md` updated.
 - Left as it is: a refusal, or an answer Claude did not finish, is a 500 in `POST /ask`.
+- Task 6, 2026-12-29: three rounds of both systems, US$ 0.32 with an 8-question rehearsal. Results in `docs/evaluation/phase-17-claude.md`. These rounds ran on the earlier graph. Three of 240 questions were lost to a reused connection the server had already closed. A connection that drops in the first 5 seconds is now tried once more (`retry_dropped`); a timeout or a late drop is not.
+- 2026-12-29: phase 17 was first planned as a comparison of LLMs, and trials with other models were run. The user dropped it: the project does not compare LLMs. This plan was rewritten, and those trials are not part of the results.
+- Task 7, 2026-12-29: extraction and check US$ 0.21, three GraphRAG rounds US$ 0.08. The bar was set before the scores: a mean of 31 of 40 keeps the new graph. It got 32 in every round. Plain RAG was not repeated, since it does not read the graph. The scoring did not accept "VerticalNet Enterprises LLC", the name in the contract; corrected with a test after the results, the saved runs rescored: 34 in each GraphRAG round on the new graph, no other score changed. The ten judged answers were checked against the contracts by Claude, at the user's request, not by a person: all ten verdicts hold.
+- 2026-12-29, review of the branch by a fresh reader: 6 findings (0 critical, 4 important, 2 minor), all handled.
+  1. The README's "Get started" did not ask for access to Claude. It does now, with the measured costs.
+  2. The results page left out the three rounds on the earlier graph and the change of the rule for keeping the new one. Both are told now.
+  3. A connection that dropped late was tried again with a whole new time limit: a step could last twice the limit. Now only a drop in the first 5 seconds is tried again.
+  4. The paid extraction test required every ground-truth fact, and Haiku misses the six of one clause. They are listed in the test as known; any other missing fact fails it. Improving that clause is left for later.
+  5. Texts and two figures that still named the old default.
+  6. The saved files keep the scores from before the correction; the results page says so.

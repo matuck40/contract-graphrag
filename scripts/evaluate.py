@@ -58,13 +58,9 @@ from contract_graphrag.openarch.vector_store import OpenArchVectorStore
 
 OUT_DIR = Path("data/interim/phase6")
 REPORT_PATH = Path("docs/evaluation/phase-6-results.md")
-# US$ a question, to announce a run before it is paid for. gpt-5.4-mini: run 1
-# of phase 6 (phase-6-results.md). Claude: one GraphRAG question measured in
-# phase 16; plain RAG is an estimate from it.
+# US$ a question, to announce a run before it is paid for (three runs of phase 17).
 COST_PER_QUESTION = {
-    "gpt-5.4-mini": {"graphrag": 0.0023, "rag": 0.0083},
-    "claude-haiku-5-5": {"graphrag": 0.001, "rag": 0.0023},
-    "claude-sonnet-5-6": {"graphrag": 0.018, "rag": 0.04},
+    "claude-haiku-5-5": {"graphrag": 0.0008, "rag": 0.0018},
 }
 RUN_TITLES = {"run1": "Run 1: before any fix", "run2": "Run 2: after the fixes"}
 

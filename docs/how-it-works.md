@@ -50,7 +50,7 @@ only the facts it can prove and merges them into one graph per contract.
   dates and parties with their aliases ("Client" is Vitamin Shoppe). Pass 2
   reads every chunk, given that party list, for clauses (the 33 CUAD
   categories, sent with CUAD's own definitions), the governing law and the
-  term. Both use OpenAI structured output (`gpt-5.4-mini`, `temperature=0`):
+  term. Both use structured output (Claude Haiku 5.5):
   the answer must fit a Pydantic model.
 - **Every fact carries a quote, and is kept only if the quote proves it.**
   The quote must be written in its own chunk, word for word, and the value
@@ -61,14 +61,14 @@ only the facts it can prove and merges them into one graph per contract.
   labels, 6 relationship types, and only the 6 allowed triples. Every edge
   keeps the id of the chunk that proves it.
 
-**Result on the test contract (Vitamin Shoppe).** Every fact of the
-hand-written ground truth is found (4 clauses, 23 relationships) in each of
-the three integration-test runs. The model also returns extra clauses;
+**Result on the test contract (Vitamin Shoppe).** The hand-written ground
+truth has 4 clauses and 23 relationships. The extraction finds all of it but
+one clause, Uncapped Liability, and its 5 relationships. The model also returns extra clauses;
 judged one by one against CUAD's own definitions, several are real clauses
 that CUAD's annotators marked "No", and the rest are wrong, a few per run
 with the current prompt. Precision is measured over all 30 contracts in
 phase 3. A run makes 31 LLM calls and costs about
-US$ 0.075 per contract.
+US$ 0.01.
 
 More diagrams: [the three checks](extraction-flow.svg) and
 [what each fact becomes, on real data](build-example.svg).
@@ -181,9 +181,9 @@ the answer leaves the API.
 ![Phase 5: the steps from a question to an answer with checked sources, on a real run](agent-pipeline.svg)
 
 - **Deep Agents builds the loop; we give it what runs inside.** The model
-  (`gpt-5.4-mini`, `temperature=0`), the system prompt, the four phase 4
+  (Claude Haiku 5.5), the system prompt, the four phase 4
   functions as tools, and the answer's shape: `{answer, sources: [{chunk_id,
-  quote}]}`, enforced by OpenAI's structured output. Deep Agents' own tools
+  quote}]}`, enforced by the provider's structured output. Deep Agents' own tools
   (files, to-do list, sub-agents) are switched off: the LLM sees only ours.
 - **A source is kept only if it can be checked.** Its quote must be written,
   word for word, in a tool result of the conversation with the same

@@ -106,6 +106,5 @@ def test_every_category_is_sent_with_its_cuad_definition():
 
 
 def test_extraction_model_setting_has_a_default():
-    # EXTRACTION_MODEL may be left out of .env; the default is the model
-    # chosen at the Task 4 review of phase 2.
-    assert Settings.model_fields["extraction_model"].default == "gpt-5.4-mini"
+    # EXTRACTION_MODEL may be left out of .env.
+    assert Settings.model_fields["extraction_model"].default == "claude-haiku-5-5"

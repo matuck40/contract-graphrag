@@ -15,7 +15,7 @@ from contract_graphrag.chat.agent.tools import as_json
 from contract_graphrag.chat.config import ChatSettings
 from contract_graphrag.config import Settings
 
-SETTINGS = Settings(_env_file=None, openai_api_key="k")
+SETTINGS = Settings(_env_file=None, openai_api_key="k", llm_model="gpt-5.4-mini")
 
 
 def limits(**values) -> ChatSettings:
