@@ -32,7 +32,7 @@ docker compose -f infra/docker-compose.yml --env-file .env up -d
 **3. Data.** Download `CUAD_v1.zip` from the
 [CUAD page](https://www.atticusprojectai.org/cuad) and unzip it into
 `data/raw/`, so that `data/raw/CUAD_v1/` exists. The 30 contracts used are
-chosen by `src/contract_graphrag/ingestion/subset.py`.
+the list `dev_first` of `src/contract_graphrag/ingestion/contract_lists.json`.
 
 **4. Ingest.**
 

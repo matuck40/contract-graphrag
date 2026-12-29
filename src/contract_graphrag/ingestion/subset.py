@@ -1,64 +1,60 @@
-"""Select the CUAD contracts used by the project.
+"""Select the CUAD contracts used by the project, by the name of a list.
 
-The subset groups companies that appear in several contracts, so that
-cross-document questions (shared parties, repeated clauses) have answers.
+The 510 contracts of CUAD are split once, in contract_lists.json (drawn by
+draw_lists.py): the test set, the contracts the project may read and tune on,
+and a reserve. Without a list name, everything works on the first 30.
 """
 
-import csv
+import json
+import re
+import unicodedata
 from pathlib import Path
+from typing import Literal
 
-# Companies that appear in more than one CUAD contract. A contract joins the
-# subset when any of these names shows up in its parties or its file name.
-# Lower case, because matching is case-insensitive.
-SUBSET_PARTIES: tuple[str, ...] = (
-    "bellring",
-    "premier nutrition",
-    "cardlytics",
-    "verticalnet",
-    "federated",
-    "excite",
-    "bravatek",
-    "leju",
-    "yisheng",
-)
+# heldout: the test set, measured once and never tuned on. dev_first: the 30
+# contracts of phases 1 to 17. dev_new: 70 more to read and tune on. reserve:
+# not touched, a second test set for when this one is spent.
+ListName = Literal["heldout", "dev_first", "dev_new", "reserve"]
 
+LISTS_PATH = Path(__file__).with_name("contract_lists.json")
 
-def _matches(row: dict[str, str]) -> bool:
-    """Tell whether a row of master_clauses.csv belongs to the subset."""
-    # Search the parties and the file name together, in lower case: some
-    # companies are only named in one of the two columns.
-    haystack = f"{row['Parties']} {row['Filename']}".lower()
-    return any(party in haystack for party in SUBSET_PARTIES)
+# One file whose name in CUAD's table lacks its last words.
+_OTHER_NAMES = {
+    "harpoontherapeuticsinc 20200312 10 k ex 10 18 12051356 ex 10 18 development agreement option agreement": (
+        "harpoontherapeuticsinc 20200312 10 k ex 10 18 12051356 ex 10 18 development agreement"
+    ),
+}
 
 
-def select_subset(cuad_dir: Path) -> list[Path]:
-    """Return the sorted PDF paths of the contracts in the subset.
+def match_key(file_name: str) -> str:
+    """One key for a contract, from its name in master_clauses.csv or in the
+    PDF folder: the two differ in case, in extension and in the signs a file
+    name cannot hold ("MACY'S" in the table, "MACY_S" in the folder)."""
+    stem = re.sub(r"\.pdf'?$", "", file_name.strip(), flags=re.I)
+    plain = unicodedata.normalize("NFKC", stem).lower()
+    key = " ".join(re.sub(r"[^a-z0-9]+", " ", plain).split())
+    return _OTHER_NAMES.get(key, key)
 
-    The CSV and the PDF folder differ in case and extension, and the PDFs sit
-    in nested folders (Part_*/<contract type>/), so files are matched by
-    lower-cased stem.
-    """
-    # Index every PDF under full_contract_pdf/ by its lower-cased name without
-    # extension. rglob walks the nested folders; the suffix check accepts both
-    # ".pdf" and ".PDF".
-    pdfs_by_stem = {
-        p.stem.lower(): p for p in (cuad_dir / "full_contract_pdf").rglob("*") if p.suffix.lower() == ".pdf"
-    }
 
-    # Read the CUAD annotations table and keep the rows of the subset.
-    # "utf-8-sig" drops the byte-order mark at the start of the file, which
-    # would otherwise end up glued to the first column name.
-    with open(cuad_dir / "master_clauses.csv", encoding="utf-8-sig", newline="") as f:
-        rows = [row for row in csv.DictReader(f) if _matches(row)]
+def list_keys(name: ListName) -> set[str]:
+    """The keys of the contracts in one list."""
+    lists = json.loads(LISTS_PATH.read_text(encoding="utf-8"))["lists"]
+    return {match_key(file_name) for file_name in lists[name]}
 
-    # Map each selected row to its PDF. A set removes duplicates; a missing
-    # PDF is an error, because a silently skipped contract would go unnoticed.
-    selected = set()
-    for row in rows:
-        stem = Path(row["Filename"]).stem.lower()
-        if stem not in pdfs_by_stem:
-            raise FileNotFoundError(f"No PDF found for {row['Filename']}")
-        selected.add(pdfs_by_stem[stem])
 
-    # Sorted, so every run ingests the contracts in the same order.
-    return sorted(selected)
+def pdfs_by_key(cuad_dir: Path) -> dict[str, Path]:
+    """Every PDF of CUAD by its key. They sit in nested folders
+    (Part_*/<contract type>/), with the extension as ".pdf" or ".PDF"."""
+    pdfs = (p for p in (cuad_dir / "full_contract_pdf").rglob("*") if p.suffix.lower() == ".pdf")
+    return {match_key(p.name): p for p in pdfs}
+
+
+def select_subset(cuad_dir: Path, name: ListName = "dev_first") -> list[Path]:
+    """The PDF paths of the contracts in one list, sorted, so every run
+    ingests them in the same order."""
+    pdfs = pdfs_by_key(cuad_dir)
+    keys = list_keys(name)
+    # A silently skipped contract would go unnoticed.
+    if missing := sorted(keys - pdfs.keys()):
+        raise FileNotFoundError(f"No PDF found for {'; '.join(missing)}")
+    return sorted(pdfs[key] for key in keys)

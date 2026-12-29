@@ -150,7 +150,7 @@ The judges are Claude, and now the agent is too. Report the answers scored by Py
 
 ## Phase 18: Unseen contracts
 
-**On hold (2026-12-28, the user's decision):** for now the project stays on its current 30 contracts. No new contract is drawn, read or ingested until the user says so.
+Resumed on 2026-12-29, after phase 17, with the user's yes.
 
 The 510 CUAD contracts are split once, before any new one is read:
 
@@ -164,8 +164,8 @@ The 510 CUAD contracts are split once, before any new one is read:
 
 ### Task 8: Draw the lists
 
-- [ ] Draw `heldout` first, then the 70 for `dev`, at random with a fixed seed, before reading any of them. Save the lists in the repository.
-- [ ] Replace the single hard-coded subset with these named lists.
+- [x] Draw `heldout` first, then the 70 for `dev`, at random with a fixed seed, before reading any of them. Save the lists in the repository.
+- [x] Replace the single hard-coded subset with these named lists.
 - [ ] **Review:** the user approves the lists.
 
 ### Task 9: Grow the dev set, then freeze the system (paid, ask first)
@@ -228,3 +228,5 @@ The 510 CUAD contracts are split once, before any new one is read:
   4. The paid extraction test required every ground-truth fact, and Haiku misses the six of one clause. They are listed in the test as known; any other missing fact fails it. Improving that clause is left for later.
   5. Texts and two figures that still named the old default.
   6. The saved files keep the scores from before the correction; the results page says so.
+- Task 8, 2026-12-29: the lists are in `src/contract_graphrag/ingestion/contract_lists.json`, drawn once by `draw_lists.py` with seed 18, from file names and party names only. The plan said "at random"; the draw is by company instead: contracts that share a company, by its name in CUAD, go to the same side, or the test set could hold a sibling of a contract already tuned on. Three contracts share a company with the first 30 and are dev contracts for that reason. `dev` is saved as two lists, `dev_first` (the 30 the golden set is right for) and `dev_new` (70); every command still works on `dev_first`.
+- Found on the way, for Task 9: the reader of CUAD's dates fails on at least one contract outside the first 30, and the extraction evaluation matches contracts by a stricter name than `match_key`.

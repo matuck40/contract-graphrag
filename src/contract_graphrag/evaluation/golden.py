@@ -23,7 +23,7 @@ from typing import Literal
 
 from contract_graphrag.evaluation.cuad_truth import truth_for
 from contract_graphrag.graph_model.schema import CLAUSE_CATEGORIES
-from contract_graphrag.ingestion.subset import _matches
+from contract_graphrag.ingestion.subset import list_keys, match_key
 
 CSV_PATH = Path("data/raw/CUAD_v1/master_clauses.csv")
 OUT_PATH = Path("docs/evaluation/golden-set.jsonl")
@@ -317,7 +317,8 @@ def write_jsonl(questions: list[Question], path: Path) -> None:
 def subset_rows(csv_path: Path = CSV_PATH) -> list[dict[str, str]]:
     """The CUAD rows of the 30 subset contracts."""
     with csv_path.open(encoding="utf-8-sig", newline="") as handle:
-        return [row for row in csv.DictReader(handle) if _matches(row)]
+        first = list_keys("dev_first")
+        return [row for row in csv.DictReader(handle) if match_key(row["Filename"]) in first]
 
 
 def main() -> None:

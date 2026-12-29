@@ -3,13 +3,36 @@
 import pytest
 from paths import CUAD_DIR
 
-from contract_graphrag.ingestion.subset import select_subset
+from contract_graphrag.ingestion.subset import match_key, select_subset
 
 # The dataset is not in Git; skip these tests instead of failing on machines
 # (such as CI) where it was not downloaded.
-pytestmark = pytest.mark.skipif(not CUAD_DIR.exists(), reason="CUAD dataset not downloaded")
+needs_cuad = pytest.mark.skipif(not CUAD_DIR.exists(), reason="CUAD dataset not downloaded")
 
 
+@pytest.mark.parametrize(
+    "in_table, in_folder",
+    [
+        ("MACY'S,INC_05_11_2020-EX-99.4.PDF", "MACY_S,INC_05_11_2020-EX-99.4.pdf"),
+        ("LECLANCHE\u0301 S.A. - AGREEMENT.PDF", "LECLANCH\u00c9 S.A. - AGREEMENT.pdf"),
+        ("KALLOINC_11_03_2011-EX-10.1.PDF'", "KALLOINC_11_03_2011-EX-10.1.PDF"),
+    ],
+)
+def test_the_name_in_the_cuad_table_matches_its_pdf(in_table, in_folder):
+    assert match_key(in_table) == match_key(in_folder)
+
+
+@needs_cuad
+def test_every_list_has_its_pdfs():
+    assert [len(select_subset(CUAD_DIR, name)) for name in ("heldout", "dev_first", "dev_new", "reserve")] == [
+        30,
+        30,
+        70,
+        380,
+    ]
+
+
+@needs_cuad
 def test_subset_has_the_seven_groups():
     pdfs = select_subset(CUAD_DIR)
     names = [p.name.upper() for p in pdfs]
@@ -22,6 +45,7 @@ def test_subset_has_the_seven_groups():
     assert sum("CARDLYTICS" in n for n in names) == 4
 
 
+@needs_cuad
 def test_subset_is_sorted_and_unique():
     # Same order on every run, and no contract listed twice.
     pdfs = select_subset(CUAD_DIR)

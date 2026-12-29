@@ -50,7 +50,7 @@ _BARE_TERM = re.compile(r'["“][^"“”]*["”]')
 _TERM_LIST = re.compile(r"^(?:party\s+\w+[\s,]*(?:and\s+)?)+$", re.I)
 
 
-def _cuad_parties(text: str) -> set[str]:
+def cuad_parties(text: str) -> set[str]:
     """Party keys from 'Excite, Inc. ("Excite"); Vitamin ... ("Client")'.
 
     Defined terms are removed before splitting on ";", because CUAD sometimes
@@ -67,7 +67,7 @@ def truth_for(row: dict[str, str]) -> dict[str, set[str]]:
     """The facts CUAD annotates for one contract, per field."""
     law = row.get("Governing Law-Answer", "").strip()
     return {
-        "parties": _cuad_parties(row.get("Parties-Answer", "")),
+        "parties": cuad_parties(row.get("Parties-Answer", "")),
         **{field: _cuad_date(row.get(column, "")) for field, column in _DATE_COLUMNS.items()},
         "governing_law": {jurisdiction_name(law)} if law else set(),
         "clauses": {c for c in CLAUSE_CATEGORIES if row.get(f"{c}-Answer", "").strip() == "Yes"},
