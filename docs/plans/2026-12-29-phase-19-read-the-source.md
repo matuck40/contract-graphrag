@@ -75,4 +75,4 @@ contracts/ router ─► service ─► OpenArch: file name + every chunk of the
   3. A quote taller than the panel opened at its middle; it opens at its beginning.
   4. Where the panel lies over the page, Tab went to buttons behind it. They are `inert` while it is open.
   5. The PDF link stayed for a contract that does not exist; it is hidden.
-  6. `docs/ui-screenshot-top.png` is no longer used. Left for the user to decide.
+  6. `docs/ui-screenshot-top.png` was no longer used; removed with the user's yes.
