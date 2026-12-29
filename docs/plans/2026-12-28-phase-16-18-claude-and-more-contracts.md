@@ -180,15 +180,15 @@ The 510 CUAD contracts are split once, before any new one is read:
 
 - [x] Generate 20 single-passage and 20 cross-document questions from the CUAD annotations, only about the held-out contracts. The names in `CONTRACT_NAMES` are written by hand: draft them from the contracts and let the user check them.
 - [x] If the 30 contracts cannot give 20 cross-document questions, report the number they give; do not swap contracts.
-- [ ] Ingest them into a separate Compose project with its own volumes, so the counts cover only these 30 contracts and the current data stays intact.
-- [ ] **Review:** the user checks five answers against the CUAD file.
+- [x] Ingest them into a separate Compose project with its own volumes, so the counts cover only these 30 contracts and the current data stays intact.
+- [x] **Review:** the user checks five answers against the CUAD file.
 
 ### Task 11: The honest measure (paid, ask first)
 
-- [ ] Extraction, clause check, load, then three runs of each system.
-- [ ] Write `docs/evaluation/phase-18-heldout.md` with all scores and the cause of each wrong answer.
-- [ ] Update the README: held-out scores first, dev scores labelled as dev.
-- [ ] **Review:** publish the result even if it is lower than the dev score. If something is fixed afterwards, these 30 contracts become dev data too, and the next test set comes from `reserve`.
+- [x] Extraction, clause check, load, then three runs of each system.
+- [x] Write `docs/evaluation/phase-18-heldout.md` with all scores and the cause of each wrong answer.
+- [x] Update the README: held-out scores first, dev scores labelled as dev.
+- [x] **Review:** publish the result even if it is lower than the dev score. If something is fixed afterwards, these 30 contracts become dev data too, and the next test set comes from `reserve`.
 
 ## References
 
@@ -290,3 +290,6 @@ The 510 CUAD contracts are split once, before any new one is read:
 - Task 10, 2026-12-29, the freeze. The extraction, the clause check, the normalization, the agent's prompt and its tools stay as they are at `00e5e3e`, before any held-out answer or name was read. Until Task 11 is measured, only the code that builds the questions and points the commands at the held-out list may change.
 - Task 10, 2026-12-29, the held-out questions: 39, in `docs/evaluation/golden-set-heldout.jsonl` (20 single, 19 cross-document), made with `CONTRACT_LIST=heldout`. No company signs two of these contracts, so two of the four kinds of cross-document question do not exist here: what is left is 11 counts by law and 8 lists of parties by clause. Eight of the 11 laws govern one contract only, so these counts are easier than the ones of the first 30; the two sets are not compared question by question. Rules set before any answer of the agent was seen: a redacted law, a party list with one side blank and a party list of more than 8 names make no question. The names were written from CUAD's table, without opening the contracts.
 - Task 10, 2026-12-29, the first question file stays as it was. Made again today it would swap one question (the corrected reading of CUAD's parties gives one more candidate), and every score so far was measured on the saved file.
+- Task 10, 2026-12-29: the user checked five answers and kept the doubtful Non-Disparagement one. The held-out contracts run in a Compose project of their own (`infra/docker-compose.heldout.yml`); the usual one is stopped, its volumes untouched.
+- Task 11, 2026-12-29, measured once: GraphRAG 29, 29, 29 of 39; plain RAG 28, 29, 29. A tie; the development lead did not carry over. Clauses 81% / 81%, as on the development contracts. US$ 0.70. Results, causes and what to read with care in `docs/evaluation/phase-18-heldout.md`.
+- Task 11, 2026-12-29: two corrections to the scoring after the answers were seen, both in favor of plain RAG (short names; a company named only to be excluded). Like answers judged differently were read again by one new judge. Without either change it is a tie too: 29, 28, 27 against 27, 28, 28.

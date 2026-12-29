@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Ask questions across 30 commercial contracts and get answers that quote the contract text.</b><br>
-  On questions that span several contracts, a knowledge graph built from them answers 9 of 20 where plain RAG answers 4.
+  On contracts it had never seen, a knowledge graph built from them answers as well as plain RAG, for half the cost and half the wait.
 </p>
 
 <p align="center">
@@ -29,30 +29,40 @@
   <img src="docs/ui-screenshot-top.png" alt="The web page: a question about Excite's anti-assignment clauses, its answer, and the contract quotes behind it" width="100%">
 </p>
 
-| Cross-document questions | Cost of the 40 questions | Every quote checked | Delivery |
+| Unseen contracts | Cost and wait | Every quote checked | Delivery |
 |---|---|---|---|
-| **9 of 20** answered, against 4 of 20 for plain RAG (12 against 5 after two fixes) | **US$ 0.09**, against US$ 0.33 for plain RAG | a quote not copied word for word from a tool result is dropped; 83% of the kept ones support their claim | CI on every push, 449 offline tests, API image 495 MB, runs on local Kubernetes |
+| **29 of 39** questions right, level with plain RAG (28 to 29) | **US$ 0.03** for the 39 questions and 2.9 s for a typical one, against US$ 0.06 and 5.6 s for plain RAG | a quote not copied word for word from a tool result is dropped; 95% of the kept ones support their claim | CI on every push, 592 offline tests, API image 495 MB, runs on local Kubernetes |
 
 ## Results
 
-Forty questions with exact answers, computed from CUAD's human annotations,
-go to two agents that differ only in their tools: plain RAG searches the
-contract text; GraphRAG can also filter and walk a graph of the parties,
-laws and clauses extracted from it. Same model (`gpt-5.4-mini`), same limits,
-same source check.
+Questions with exact answers, computed from CUAD's human annotations, go to
+two agents that differ only in their tools: plain RAG searches the contract
+text; GraphRAG can also filter and walk a graph of the parties, laws and
+clauses extracted from it. Same model (Claude Haiku 5.5), same limits, same
+source check, three rounds each.
 
-| Run | System | Single-passage | Cross-document | All | Sources supported | Cost |
-|---|---|---|---|---|---|---|
-| 1 | Plain RAG | 19 of 20 | 4 of 20 | 23 of 40 | 75% | US$ 0.33 |
-| 1 | GraphRAG | 17 of 20 | 9 of 20 | 26 of 40 | 83% | US$ 0.09 |
-| 2 | Plain RAG | 18 of 20 | 5 of 20 | 23 of 40 | 69% | US$ 0.29 |
-| 2 | GraphRAG | 19 of 20 | 12 of 20 | **31 of 40** | 84% | US$ 0.09 |
+**Held-out: 30 contracts sealed until everything was frozen, measured once.**
 
-Run 1 is the honest score, taken before any change; run 2 follows two fixes
-chosen on the same questions, so they now work as a dev set. Plain RAG's code
-did not change between runs: its swing is the run-to-run noise of an LLM
-agent. Every answer, its score and the cause of each wrong one are in
-[the results report](docs/evaluation/phase-6-results.md). To run it again
+| System | Single-passage | Cross-document | All | Sources supported | Cost per round |
+|---|---|---|---|---|---|
+| Plain RAG | 18 of 20 | 10 to 11 of 19 | 28 to 29 of 39 | 91 to 98% | US$ 0.06 |
+| GraphRAG | 19 of 20 | 10 of 19 | **29 of 39** | 94 to 95% | US$ 0.03 |
+
+**Development: the 30 contracts and 40 questions the fixes were chosen on.**
+
+| System | Single-passage | Cross-document | All |
+|---|---|---|---|
+| Plain RAG | 19 to 20 of 20 | 9 to 10 of 20 | 28 to 29 of 40 |
+| GraphRAG | 20 of 20 | 14 of 20 | 34 of 40 |
+
+The lead of the graph on the development questions did not carry over. Part of
+it may be the questions: in the first set the same companies sign several
+contracts, and the graph joins them; in the held-out set no company signs two.
+Part is the graph: a list is right only if complete, and the graph holds 81% of
+the clauses. The cause of each wrong answer is in
+[the held-out report](docs/evaluation/phase-18-heldout.md); the development
+scores are in [phase 17](docs/evaluation/phase-17-claude.md), and the first
+evaluation in [phase 6](docs/evaluation/phase-6-results.md). To run it again
 (paid: the costs above, and a LangSmith key for the experiments):
 
 ```bash
@@ -182,22 +192,19 @@ docs/              spec, how-it-works, running, results, plans, figures
 
 ## Status and limits
 
-All 15 phases of [the plan](docs/spec.md#9-development-phases) are done. Since
-then the project is moving to Claude
-([phases 16 to 18](docs/plans/2026-12-28-phase-16-18-claude-and-more-contracts.md)):
-the agent and the extraction run on Claude Haiku 5.5, and their scores are in
-[phase 17](docs/evaluation/phase-17-claude.md). The scores on this page are
-those of phase 6, measured with `gpt-5.4-mini`. What it does not do, or not yet:
+All 15 phases of [the plan](docs/spec.md#9-development-phases) are done, and so
+is the move to Claude and to unseen contracts
+([phases 16 to 18](docs/plans/2026-12-28-phase-16-18-claude-and-more-contracts.md)).
+What it does not do, or not yet:
 
-- **The scores come from a dev set.** The fixes of run 2 were chosen on the
-  same 40 questions; an honest next measure needs questions on contracts the
-  system has never seen.
-- **The extraction is the main source of error.** Seven of GraphRAG's nine
-  wrong answers in run 2 are clauses the graph lacks or has in excess.
+- **The graph does not beat plain RAG on unseen contracts.** It ties, for half
+  the cost. 39 questions are few, and none of them joins several contracts of
+  one company.
+- **The extraction is the main source of error.** Eight of GraphRAG's ten wrong
+  answers are laws or clauses the graph lacks, has wrong or has in excess.
 - **A checked quote is a real quote, not proof of the claim.** The source
   check proves the text exists in the contract; whether it supports the
-  answer was judged by Claude subagents (83% in run 1, 84% in run 2), not by
-  people.
+  answer was judged by Claude subagents (94 to 95%), not by people.
 - **Local only.** One API replica on a local kind cluster; the images are not
   pushed to a registry, and a conversation's busy lock (409) lives in one
   process.
