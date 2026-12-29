@@ -50,7 +50,7 @@ only the facts it can prove and merges them into one graph per contract.
   dates and parties with their aliases ("Client" is Vitamin Shoppe). Pass 2
   reads every chunk, given that party list, for clauses (the 33 CUAD
   categories, sent with CUAD's own definitions), the governing law and the
-  term. Both use OpenAI structured output (`gpt-5.4-mini`, `temperature=0`):
+  term. Both use structured output (Claude Haiku 5.5):
   the answer must fit a Pydantic model.
 - **Every fact carries a quote, and is kept only if the quote proves it.**
   The quote must be written in its own chunk, word for word, and the value

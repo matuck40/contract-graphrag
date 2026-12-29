@@ -71,7 +71,7 @@ What already works: `anthropic` uses the same `httpx2` client, so the shared HTT
 | Variable | Default | Notes |
 |---|---|---|
 | `LLM_MODEL` | `claude-haiku-5-5` from phase 17 | The provider follows from the name |
-| `EXTRACTION_MODEL` | `claude-haiku-5-5` once its graph is measured (Task 7) | Also names the output folder of the graphs |
+| `EXTRACTION_MODEL` | `claude-haiku-5-5` from phase 17 | Also names the output folder of the graphs |
 | `LLM_EFFORT` | `low` | Claude only |
 | `LLM_MAX_TOKENS` | `16000` | Claude only |
 | `ANTHROPIC_API_KEY` | not set | Commented out in `.env.example`, with both ways to sign in explained |
@@ -143,8 +143,8 @@ The extraction row is the measured cost of one contract (31 calls) scaled to the
 ### Task 7: The extraction
 
 - [x] Extract and check the 30 contracts with Haiku 5.5; report precision and recall against CUAD per field.
-- [ ] If they are good enough, load the graph and repeat the evaluation three times. If not, fix what the errors show first.
-- [ ] **Review:** finish `docs/evaluation/phase-17-claude.md`. Then make Haiku the default of `EXTRACTION_MODEL`.
+- [x] If they are good enough, load the graph and repeat the evaluation three times. If not, fix what the errors show first.
+- [x] **Review:** finish `docs/evaluation/phase-17-claude.md`. Then make Haiku the default of `EXTRACTION_MODEL`.
 
 The judges are Claude, and now the agent is too. Report the answers scored by Python separately from those scored by the judges, and have the user read ten judged answers by hand.
 
@@ -220,3 +220,4 @@ The 510 CUAD contracts are split once, before any new one is read:
 - Left as it is: a refusal, or an answer Claude did not finish, is a 500 in `POST /ask`.
 - Task 6, 2026-12-29: three rounds of both systems, US$ 0.32 with an 8-question rehearsal. Results in `docs/evaluation/phase-17-claude.md`. Three of 240 questions were lost to a reused connection the server had already closed. A dropped connection is now tried once more (`retry_dropped`); a timeout is not, so a hung call still cannot outlast the limit.
 - 2026-12-29: phase 17 was first planned as a comparison of LLMs, and trials with other models were run. The user dropped it: the project does not compare LLMs. This plan was rewritten, and those trials are not part of the results.
+- Task 7, 2026-12-29: extraction and check US$ 0.21, three GraphRAG rounds US$ 0.08. The bar was set before the scores: a mean of 31 of 40 keeps the new graph. It got 32 in every round. Plain RAG was not repeated, since it does not read the graph. Open: the scoring does not accept "VerticalNet Enterprises LLC", the name in the contract; and the user still has to read ten judged answers by hand.

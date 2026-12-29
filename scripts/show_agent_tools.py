@@ -70,7 +70,7 @@ def show(title: str, model_name: str) -> None:
 
 def main() -> None:
     args = argparse.ArgumentParser(description="Print what the agent sends to the LLM on every step.")
-    args.add_argument("--model", default="gpt-5.4-mini")
+    args.add_argument("--model", default="claude-haiku-5-5")
     name = args.parse_args().model
     show("Defaults", name)
     register_harness_profile(f"{provider(name)}:{name}", HarnessProfile(excluded_tools=BUILT_IN))

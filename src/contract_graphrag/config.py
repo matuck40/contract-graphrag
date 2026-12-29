@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     # checks the clauses. Two settings with no fallback between them: the
     # second also names the folder of the graphs (ingestion/extraction/run_dirs.py).
     llm_model: str = Field(default="claude-haiku-5-5", min_length=1)
-    extraction_model: str = Field(default="gpt-5.4-mini", min_length=1)
+    extraction_model: str = Field(default="claude-haiku-5-5", min_length=1)
     # Claude only: how much it thinks, and the most it may write in one answer
     # (its thinking counts towards the limit).
     llm_effort: Effort = "low"

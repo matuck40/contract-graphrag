@@ -15,9 +15,9 @@ key and the passwords you choose). `.env` is ignored by Git.
 cp .env.example .env
 ```
 
-The OpenAI key is always needed, for the embeddings. The agent runs on Claude
-by default (`LLM_MODEL`), so sign in to Anthropic too, as for any `claude-*`
-model in `EXTRACTION_MODEL`: `ant auth login` on your own machine
+The OpenAI key is always needed, for the embeddings. The agent
+(`LLM_MODEL`) and the extraction (`EXTRACTION_MODEL`) run on Claude by default,
+so sign in to Anthropic too: `ant auth login` on your own machine
 ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)),
 or `ANTHROPIC_API_KEY` in `.env` for containers and Kubernetes. On Kubernetes
 the two model names are set in `k8s/config.yaml`, which wins over `.env`.
@@ -99,7 +99,7 @@ uv run python -m contract_graphrag.ingestion.extraction.clause_check
 Why a second pass: [docs/evaluation/clause-check.md](evaluation/clause-check.md).
 
 **8. Evaluate against CUAD.** No LLM call. Writes `evaluation.md` in the
-model's folder; the one of `gpt-5.4-mini` is published as
+model's folder; the one of phase 3 is published as
 [docs/evaluation/phase-3-extraction.md](evaluation/phase-3-extraction.md):
 
 ```bash

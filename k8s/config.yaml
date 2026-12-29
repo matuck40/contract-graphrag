@@ -13,7 +13,7 @@ data:
   EMBEDDING_MODEL: "text-embedding-3-small"
   EMBEDDING_DIMENSIONS: "1024"
   LLM_MODEL: "claude-haiku-5-5"
-  EXTRACTION_MODEL: "gpt-5.4-mini"  # also the folder of the graphs the Job loads
+  EXTRACTION_MODEL: "claude-haiku-5-5"  # also the folder of the graphs the Job loads
   LLM_EFFORT: "low"
   LLM_MAX_TOKENS: "16000"
   AGENT_RECURSION_LIMIT: "12"
