@@ -4,6 +4,7 @@ HTTP transport, so the requests checked here are the ones it really sends."""
 import json
 from itertools import pairwise
 
+import anthropic
 import httpx2
 import pytest
 from api_fakes import client
@@ -117,6 +118,24 @@ def test_a_claude_timeout_is_504_and_a_lost_connection_503(error, status):
     agent = agent_on(Server(error))
     api = client(lambda question, thread_id: ask(agent, question, thread_id, DEFAULT_LIMITS))
     assert api.post("/ask", json={"question": "Which contracts?"}).status_code == status
+
+
+def test_a_dropped_connection_is_tried_once_more():
+    # A reused connection the server had already closed: 3 of 240 questions
+    # were lost to it in the first Haiku rounds (phase 17).
+    dropped = httpx2.RemoteProtocolError("Server disconnected without sending a response.")
+    server = Server(dropped, claude_reply(ANSWER))
+    assert ask(agent_on(server), "How many?", "t1", DEFAULT_LIMITS).answer == "Three contracts."
+    assert len(server.bodies) == 2
+
+
+@pytest.mark.parametrize("error, calls", [(httpx2.ConnectError("down"), 2), (httpx2.ReadTimeout("slow"), 1)])
+def test_a_service_down_fails_after_two_calls_and_a_timeout_after_one(error, calls):
+    # A timeout tried again would last twice the time limit.
+    server = Server(error)
+    with pytest.raises(anthropic.APIConnectionError):
+        ask(agent_on(server), "How many?", "t1", DEFAULT_LIMITS)
+    assert len(server.bodies) == calls
 
 
 @pytest.mark.parametrize("stop", ["max_tokens", "schema_enforcement_failed", "model_context_window_exceeded"])

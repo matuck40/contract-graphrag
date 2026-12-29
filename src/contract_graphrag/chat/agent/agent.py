@@ -9,9 +9,11 @@ graph once for one question and returns what the API needs.
 import time
 from collections.abc import Callable
 
+import anthropic
 import httpx2
+import openai
 from deepagents import HarnessProfile, create_deep_agent, register_harness_profile
-from langchain.agents.middleware import ModelRequest, ModelResponse, wrap_model_call
+from langchain.agents.middleware import ModelRequest, ModelResponse, ModelRetryMiddleware, wrap_model_call
 from langchain.agents.structured_output import ProviderStrategy
 from langchain_anthropic import ChatAnthropic
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -70,7 +72,7 @@ def chat_model(settings: Settings, timeout_s: float, http: httpx2.Client) -> Cha
     """The chat model of LLM_MODEL, on the shared HTTP client `http`: OpenAI
     or Claude, by the model's name. One call may last at most the time limit
     (`timeout_s`): the client's own retries (two by default) would make a hung
-    call last three times as long, so there are none."""
+    call last three times as long, so there are none (see retry_dropped)."""
     if provider(settings.llm_model) == "openai":
         return ChatOpenAI(
             model=settings.llm_model,
@@ -106,6 +108,18 @@ def complete_answers_only(request: ModelRequest, handler: Callable[[ModelRequest
     return response
 
 
+def connection_dropped(error: Exception) -> bool:
+    """A call that failed at once because its connection was gone, often one
+    kept open that the server had closed. A timeout is also a connection
+    error for both SDKs, but it has already used the question's time."""
+    dropped = isinstance(error, (openai.APIConnectionError, anthropic.APIConnectionError))
+    return dropped and not isinstance(error, (openai.APITimeoutError, anthropic.APITimeoutError))
+
+
+# One more call after a dropped connection, with no wait; then the error goes on (503).
+retry_dropped = ModelRetryMiddleware(max_retries=1, retry_on=connection_dropped, on_failure="error", initial_delay=0)
+
+
 def build_agent(
     tools: list[BaseTool],
     settings: Settings,
@@ -128,7 +142,7 @@ def build_agent(
         system_prompt=system_prompt,
         # The last reply must be JSON in this shape, enforced by the provider itself.
         response_format=ProviderStrategy(FinalAnswer),
-        middleware=[complete_answers_only],
+        middleware=[retry_dropped, complete_answers_only],
         checkpointer=checkpointer,
     )
 
