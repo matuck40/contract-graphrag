@@ -2,6 +2,8 @@
 
 from api_fakes import client
 
+from contract_graphrag.contracts.exceptions import ContractNotFound
+
 
 def test_the_page_is_served_at_the_root():
     response = client().get("/")
@@ -42,3 +44,8 @@ def test_a_source_opens_its_contract():
     # The routes the page calls exist, by these names.
     paths = client().get("/openapi.json").json()["paths"]
     assert {"/contracts/{doc_id}/passage", "/contracts/{doc_id}/pdf"} <= set(paths)
+
+
+def test_the_page_knows_the_message_of_an_unknown_contract():
+    # It hides the PDF link by this text: the two must not drift apart.
+    assert ContractNotFound().detail in client().get("/").text

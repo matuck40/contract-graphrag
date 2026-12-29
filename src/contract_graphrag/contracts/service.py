@@ -22,7 +22,9 @@ class ContractText:
 
 
 def join_chunks(contract_key: str, chunks: dict[str, str]) -> ContractText:
-    """The whole text, from the chunks by id, in any order."""
+    """The whole text, from the chunks by id, in any order. A gap is an error.
+    Chunks missing at the end cannot be told: nothing stored says how many
+    there should be (the ingestion checks that all were indexed)."""
     if not chunks:
         raise MissingChunk(f"{contract_key}: no chunks")
     text, previous = "", ""

@@ -539,7 +539,8 @@ click ─► GET /contracts/{doc_id}/passage?chunk_id&quote
 - **Nothing was ingested again.** OpenArch gives the chunks back in no useful
   order, but a chunk's id is computed from the file name and the position
   (`chunks.py`, shared with the ingestion), so the order can be worked out. A
-  missing chunk is an error, not a silent gap.
+  gap is an error; only chunks missing at the very end would go unseen, and
+  the ingestion already checks that all of them were indexed.
 - **The server finds the quote,** not the page: the page's JavaScript has no
   unit tests, and Python's logic does.
 

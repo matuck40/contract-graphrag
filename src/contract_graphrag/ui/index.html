@@ -183,33 +183,51 @@
   // close, and a late answer for another one is thrown away.
   let opened = null;
 
+  // Where the panel lies over the page (the CSS above puts it beside from
+  // 1200px on), what it hides must not get the focus or a click.
+  const beside = matchMedia("(min-width: 1200px)");
+  function setBehind() {
+    for (const node of document.querySelectorAll("main, form")) node.inert = opened !== null && !beside.matches;
+  }
+  beside.addEventListener("change", setBehind);
+
   async function openSource(source, button) {
-    closePanel();
+    // The focus stays with the new source: giving it back to the last one
+    // would scroll the page away from the click.
+    opened?.setAttribute("aria-expanded", "false");
     opened = button;
     button.setAttribute("aria-expanded", "true");
+    setBehind();
     const contract = `/contracts/${encodeURIComponent(source.doc_id)}`;
     document.getElementById("panel-title").textContent = source.title || "Contract";
     document.getElementById("panel-parties").textContent = source.parties.join(" · ");
-    document.getElementById("panel-pdf").href = `${contract}/pdf`;
+    const pdf = document.getElementById("panel-pdf");
+    pdf.href = `${contract}/pdf`;
+    pdf.hidden = false;
     document.getElementById("panel-ids").textContent = `contract ${source.doc_id} · chunk ${source.chunk_id}`;
     text.replaceChildren(el("p", "none", "Opening the contract…"));
     panel.hidden = false;
     document.body.classList.add("reading");
     closeButton.focus();
 
-    let shown;
+    let shown, unknown = false;
     try {
       const query = new URLSearchParams({ chunk_id: source.chunk_id, quote: source.quote });
       const response = await fetch(`${contract}/passage?${query}`);
       const body = await response.json().catch(() => null);
       if (response.ok) shown = [body.before, el("mark", "", body.quote), body.after];
       else shown = [el("p", "error", passageError(response.status, body))];
+      unknown = response.status === 404 && body?.detail === "No contract has this id.";
     } catch {
       shown = [el("p", "error", "The server could not be reached.")];
     }
     if (opened !== button) return;
     text.replaceChildren(...shown); // a string becomes a text node, never markup
-    text.querySelector("mark")?.scrollIntoView({ block: "center" });
+    pdf.hidden = unknown; // no contract, no PDF
+    const mark = text.querySelector("mark");
+    // A quote taller than the panel is read from its beginning.
+    const tall = mark && mark.getBoundingClientRect().height > text.clientHeight;
+    mark?.scrollIntoView({ block: tall ? "start" : "center" });
   }
 
   function passageError(status, body) {
@@ -220,9 +238,11 @@
 
   function closePanel() {
     if (!opened) return;
-    opened.setAttribute("aria-expanded", "false");
-    opened.focus();
+    const button = opened;
     opened = null;
+    setBehind(); // first: what is inert cannot take the focus
+    button.setAttribute("aria-expanded", "false");
+    button.focus();
     panel.hidden = true;
     document.body.classList.remove("reading");
     text.replaceChildren();

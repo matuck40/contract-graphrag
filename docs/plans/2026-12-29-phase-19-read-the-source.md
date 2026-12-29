@@ -62,10 +62,17 @@ contracts/ router ─► service ─► OpenArch: file name + every chunk of the
 ### Task 4: Docs and PR
 
 - [x] README and `how-it-works.md` with a screenshot; the spec lists the endpoints.
-- [ ] `dev-com-lucca:revisor`, then the findings go to the user.
+- [x] `dev-com-lucca:revisor`, then the findings go to the user.
 - [ ] Push and PR, only with a yes.
 
 ## Deviations and review notes
 
 - 2026-12-29, tasks 1 to 3: the 618 chunks of the 30 contracts each in their place; the quotes of the graph's 194 clauses all found. In the browser everything listed in Task 3 holds. The text of the panel was first a live region: a screen reader would have read the whole contract aloud. It is not one now.
 - The quote goes in the query string. The API's log line holds the path only, so no contract text reaches the logs.
+- 2026-12-29, review of the branch by a fresh reader: 6 findings (0 critical, 1 important, 5 minor). Each fix was checked in headless Chrome the way the reviewer reproduced it.
+  1. **Important.** Opening a second source gave the focus back to the first, and the page scrolled away from the click. The focus goes back only when the reader closes the panel.
+  2. Chunks missing at the very end of a contract go unseen: nothing stored says how many there should be. The docs promised more than that; corrected.
+  3. A quote taller than the panel opened at its middle; it opens at its beginning.
+  4. Where the panel lies over the page, Tab went to buttons behind it. They are `inert` while it is open.
+  5. The PDF link stayed for a contract that does not exist; it is hidden.
+  6. `docs/ui-screenshot-top.png` is no longer used. Left for the user to decide.
