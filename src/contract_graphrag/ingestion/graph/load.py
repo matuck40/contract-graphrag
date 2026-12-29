@@ -2,8 +2,8 @@
 
 Run: uv run python -m contract_graphrag.ingestion.graph.load [--only TEXT] [--reset]
 
-What: read every contract graph (data/interim/facts_checked: extracted in
-phase 2, clauses checked in Task 6b), give party and jurisdiction names one
+What: read every contract graph of the extraction model (facts_checked/ in
+its folder, run_dirs.py: extracted in phase 2, clauses checked in Task 6b), give party and jurisdiction names one
 spelling across contracts, replace each contract's
 placeholder doc_id (its file name) with its OpenArch document id, write the
 contracts to Neo4j (each law and party edge with the sentence that names it),
@@ -19,11 +19,13 @@ import sys
 
 from neo4j import GraphDatabase
 
+from contract_graphrag.config import get_settings
 from contract_graphrag.graph_model.normalize import normalize_graphs
 from contract_graphrag.graph_model.schema import ContractGraph, Relationship
 from contract_graphrag.http_client import open_http_client
-from contract_graphrag.ingestion.extraction.clause_check import CHECKED_DIR, stale_checks
+from contract_graphrag.ingestion.extraction.clause_check import stale_checks
 from contract_graphrag.ingestion.extraction.extract import CHUNKS_DIR, load_chunks
+from contract_graphrag.ingestion.extraction.run_dirs import run_dirs
 from contract_graphrag.ingestion.graph.amends import amendment_links
 from contract_graphrag.ingestion.graph.evidence import edge_texts
 from contract_graphrag.ingestion.graph.neo4j_load import (
@@ -127,15 +129,16 @@ def main() -> None:
 
     # 1. Every checked graph (one JSON per contract), even with --only: names
     #    are made to match across all of them (see load_plan).
-    stale = stale_checks()
+    dirs = run_dirs(get_settings().extraction_model)
+    stale = stale_checks(dirs.facts, dirs.checked)
     if stale:
         raise SystemExit(
             "Nothing loaded: these checked graphs do not match the extraction, "
             "run clause_check again: " + "; ".join(stale)
         )
-    paths = sorted(CHECKED_DIR.glob("*.json"))
+    paths = sorted(dirs.checked.glob("*.json"))
     if not paths:
-        raise SystemExit(f"No checked contract graphs in {CHECKED_DIR}")
+        raise SystemExit(f"No checked contract graphs in {dirs.checked}")
     graphs = {p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8")) for p in paths}
 
     # 2. OpenArch ids for all of them before writing anything.

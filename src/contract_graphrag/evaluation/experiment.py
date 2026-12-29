@@ -13,13 +13,29 @@ the ones the user would see.
 import random
 from collections.abc import Callable
 
-from openai import APIStatusError, APITimeoutError
+import anthropic
+import openai
+from langchain.agents.structured_output import StructuredOutputValidationError
+from langchain_core.exceptions import ModelRefusalError
 
-from contract_graphrag.chat.agent.agent import AgentAnswer, AgentLimitError
+from contract_graphrag.chat.agent.agent import AgentAnswer, AgentLimitError, IncompleteAnswerError
 from contract_graphrag.chat.agent.sources import check_sources
 from contract_graphrag.exceptions import SERVICE_ERRORS
 
 DATASET_NAME = "contract-graphrag-golden"
+
+# How a question can fail without an answer: a limit, a service down or a
+# timeout, an error status of the LLM's API (429 rate limit, 5xx), a refusal,
+# or a last reply that is cut off or does not fit FinalAnswer.
+FAILURES = (
+    AgentLimitError,
+    *SERVICE_ERRORS,
+    openai.APIStatusError,
+    anthropic.APIStatusError,
+    ModelRefusalError,
+    IncompleteAnswerError,
+    StructuredOutputValidationError,
+)
 
 
 def examples(golden: list[dict]) -> list[dict]:
@@ -55,12 +71,11 @@ def failed_answer(error: str) -> dict:
 
 
 def run_question(ask: Callable[[str], AgentAnswer], question: str) -> dict:
-    """One question through one agent. A limit, a timeout, a service down or
-    an OpenAI error status (429 rate limit, 5xx) is an answer of None with
-    the error: scored wrong, never retried."""
+    """One question through one agent. A failure is an answer of None with the
+    error: scored wrong, never retried."""
     try:
         result = ask(question)
-    except (AgentLimitError, APITimeoutError, APIStatusError, *SERVICE_ERRORS) as error:
+    except FAILURES as error:
         return failed_answer(f"{type(error).__name__}: {error}")
     kept, dropped = check_sources(result.sources, result.tool_results)
     return {

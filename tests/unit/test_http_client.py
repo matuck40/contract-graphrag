@@ -5,6 +5,7 @@ from contextlib import contextmanager, nullcontext
 import anyio
 import anyio.to_thread
 import httpx2
+from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import SecretStr
 
@@ -30,7 +31,8 @@ def test_the_client_closes_when_the_block_ends():
 def test_the_openai_clients_use_the_given_http_client():
     http = httpx2.Client()
     assert embeddings_client(SETTINGS, 7, http)._client is http
-    assert chat_model(SETTINGS, 7, http).root_client._client is http
+    model = chat_model(SETTINGS, 7, http)
+    assert isinstance(model, ChatOpenAI) and model.root_client._client is http
 
 
 class FakeSaver(InMemorySaver):

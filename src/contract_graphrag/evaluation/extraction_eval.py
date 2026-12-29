@@ -2,14 +2,15 @@
 
 Run: uv run python -m contract_graphrag.evaluation.extraction_eval
 
-What: for every checked contract graph (data/interim/facts_checked), normalized as the load
+What: for every checked contract graph (facts_checked/ of the extraction model), normalized as the load
 writes it to Neo4j, compare its facts with the CUAD annotations
 (master_clauses.csv) field by field, and report precision and recall per
 field, the duplicate entity rate, and the share of extracted facts the quote
 check discarded. Clauses are also scored before the clause check (Task 6b),
 from the extraction's own graphs, to show what the check changed. Writes
-data/interim/evaluation.json and the committed report
-docs/evaluation/phase-3-extraction.md.
+evaluation.json and the report evaluation.md in the model's folder
+(run_dirs.py). The report of phase 3, docs/evaluation/phase-3-extraction.md,
+is a copy of the one of gpt-5.4-mini and is not written again.
 
 Why: the phase 3 "done when" asks for these numbers; they say where the
 extraction is weak before the agent is built on top of it. No server is
@@ -28,13 +29,11 @@ from contract_graphrag.config import get_settings
 from contract_graphrag.evaluation.cuad_truth import FIELDS, facts_for, truth_for
 from contract_graphrag.graph_model.normalize import normalize_graphs, party_key
 from contract_graphrag.graph_model.schema import ContractGraph
-from contract_graphrag.ingestion.extraction.clause_check import CHECKED_DIR, stale_checks
-from contract_graphrag.ingestion.extraction.extract import FACTS_DIR, REPORTS_DIR
+from contract_graphrag.ingestion.extraction.clause_check import stale_checks
+from contract_graphrag.ingestion.extraction.run_dirs import run_dirs
 from contract_graphrag.ingestion.ingest import CUAD_DIR
 
 CSV_PATH = CUAD_DIR / "master_clauses.csv"
-JSON_OUT = Path("data/interim/evaluation.json")
-REPORT_OUT = Path("docs/evaluation/phase-3-extraction.md")
 SIMILAR = 0.85  # decision D4: names at least this similar are duplicate candidates
 
 Facts = dict[str, set[str]]
@@ -107,7 +106,7 @@ def _read_graphs(folder: Path) -> dict[str, ContractGraph]:
 
 
 def _markdown(scores, per_contract, parties, dupes, dropped, total, model, unchecked) -> str:
-    """The committed report, written for a reader of the repository."""
+    """The report, written for a reader of the repository."""
     lines = [
         "# Phase 3: extraction evaluation against CUAD",
         "",
@@ -167,14 +166,16 @@ def _markdown(scores, per_contract, parties, dupes, dropped, total, model, unche
 
 def main() -> None:
     # 1. Graphs as the load sees them (names normalized across contracts).
-    stale = stale_checks()
+    model = get_settings().extraction_model
+    dirs = run_dirs(model)
+    stale = stale_checks(dirs.facts, dirs.checked)
     if stale:
         raise SystemExit(
             "These checked graphs do not match the extraction, run clause_check again: " + "; ".join(stale)
         )
-    graphs = _read_graphs(CHECKED_DIR)
+    graphs = _read_graphs(dirs.checked)
     if not graphs:
-        raise SystemExit(f"No checked contract graphs in {CHECKED_DIR}: run the extraction and clause_check first")
+        raise SystemExit(f"No checked contract graphs in {dirs.checked}: run the extraction and clause_check first")
     graphs = normalize_graphs(graphs)
 
     # 2. The CUAD row of each contract (file names differ in case and extension).
@@ -188,15 +189,14 @@ def main() -> None:
     scores = score(list(per_contract.values()))
     parties = sorted({p.name for g in graphs.values() for p in g.parties})
     dupes = duplicate_candidates(parties)
-    dropped, total = _discard_share(REPORTS_DIR)
+    dropped, total = _discard_share(dirs.reports)
     # Clauses as extracted (before the check): only clauses, so no need to normalize.
     unchecked = score(
-        [(facts_for(g), truth_for(rows[key.lower()])) for key, g in _read_graphs(FACTS_DIR).items() if key in graphs]
+        [(facts_for(g), truth_for(rows[key.lower()])) for key, g in _read_graphs(dirs.facts).items() if key in graphs]
     )["clauses"]
 
-    # 4. Outputs: numbers for later comparison, and the report for the repository.
-    model = get_settings().llm_model
-    JSON_OUT.write_text(
+    # 4. Outputs: numbers for later comparison, and a report to read.
+    dirs.scores.write_text(
         json.dumps(
             {
                 "model": model,
@@ -210,15 +210,14 @@ def main() -> None:
             indent=2,
         )
     )
-    REPORT_OUT.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_OUT.write_text(
+    dirs.report.write_text(
         _markdown(scores, per_contract, parties, dupes, dropped, total, model, unchecked), encoding="utf-8"
     )
 
     for field in FIELDS:
         s = scores[field]
         print(f"{field:16} precision {_pct(s['precision']):>4}  recall {_pct(s['recall']):>4}")
-    print(f"duplicate candidates {len(dupes)}; dropped {dropped}/{total}; written {REPORT_OUT}")
+    print(f"duplicate candidates {len(dupes)}; dropped {dropped}/{total}; written {dirs.report}")
 
 
 if __name__ == "__main__":

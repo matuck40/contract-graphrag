@@ -1,5 +1,6 @@
 """The one HTTP client of the API (phase 11), shared by everything it calls
-over HTTP: OpenArch and the OpenAI API (chat model and embeddings).
+over HTTP: OpenArch, the OpenAI API (embeddings, chat model) and the Anthropic API
+(chat model, when LLM_MODEL is a claude-* model).
 
 The API runs as a long-lived pod in Kubernetes. One client means one pool of
 connections, reused between requests, with one limit on how many sockets the
@@ -20,7 +21,7 @@ import httpx2
 SERVER_THREADS = 40
 CALLS_PER_QUESTION = 4
 LIMITS = httpx2.Limits(max_connections=SERVER_THREADS * CALLS_PER_QUESTION, max_keepalive_connections=SERVER_THREADS)
-TIMEOUT_S = 60.0  # for a request that sets none; OpenArch and OpenAI set their own
+TIMEOUT_S = 60.0  # for a request that sets none; OpenArch and the LLM clients set their own
 
 
 @contextmanager

@@ -2,7 +2,7 @@
 
 Run:
     uv run python -m contract_graphrag.evaluation.clause_audit sample
-    (give data/interim/audit/blind.json to independent judges; save their
+    (give audit/blind.json, in the folder of the extraction model, to independent judges; save their
     answers as {"A00": "yes" | "no" | "unclear", ...})
     uv run python -m contract_graphrag.evaluation.clause_audit score VERDICTS.json
 
@@ -24,13 +24,14 @@ import random
 from collections import Counter
 from pathlib import Path
 
+from contract_graphrag.config import get_settings
 from contract_graphrag.evaluation.cuad_truth import truth_for
 from contract_graphrag.evaluation.extraction_eval import cuad_rows
 from contract_graphrag.graph_model.schema import ContractGraph
-from contract_graphrag.ingestion.extraction.extract import CHUNKS_DIR, FACTS_DIR, load_chunks
+from contract_graphrag.ingestion.extraction.extract import CHUNKS_DIR, load_chunks
 from contract_graphrag.ingestion.extraction.prompt import CATEGORY_DEFINITIONS
+from contract_graphrag.ingestion.extraction.run_dirs import RunDirs, run_dirs
 
-AUDIT_DIR = Path("data/interim/audit")
 # The six categories with the most extras in the first evaluation (Task 6).
 AUDIT_CATEGORIES = [
     "Termination For Convenience",
@@ -92,24 +93,24 @@ def tally(items: list[dict], verdicts: dict[str, str]) -> dict[str, dict[str, di
     return {cat: {label: dict(c) for label, c in labels.items()} for cat, labels in result.items()}
 
 
-def _sample() -> None:
+def _sample(dirs: RunDirs) -> None:
     graphs = {
         p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8"))
-        for p in sorted(FACTS_DIR.glob("*.json"))
+        for p in sorted(dirs.facts.glob("*.json"))
     }
     rows = cuad_rows()
     truths = {key: truth_for(rows[key.lower()])["clauses"] for key in graphs}
     passages = {c["id"]: c["text"] for key in graphs for c in load_chunks(CHUNKS_DIR / f"{key}.json")}
     items = audit_items(graphs, truths, passages, AUDIT_CATEGORIES)
-    AUDIT_DIR.mkdir(parents=True, exist_ok=True)
-    (AUDIT_DIR / "items.json").write_text(json.dumps(items, indent=2), encoding="utf-8")
-    (AUDIT_DIR / "blind.json").write_text(json.dumps(blind(items), indent=2), encoding="utf-8")
+    dirs.audit.mkdir(parents=True, exist_ok=True)
+    (dirs.audit / "items.json").write_text(json.dumps(items, indent=2), encoding="utf-8")
+    (dirs.audit / "blind.json").write_text(json.dumps(blind(items), indent=2), encoding="utf-8")
     labels = Counter(i["label"] for i in items)
-    print(f"{len(items)} items ({labels['extra']} extra, {labels['control']} control) written to {AUDIT_DIR}")
+    print(f"{len(items)} items ({labels['extra']} extra, {labels['control']} control) written to {dirs.audit}")
 
 
-def _score(verdicts_path: Path) -> None:
-    items = json.loads((AUDIT_DIR / "items.json").read_text(encoding="utf-8"))
+def _score(dirs: RunDirs, verdicts_path: Path) -> None:
+    items = json.loads((dirs.audit / "items.json").read_text(encoding="utf-8"))
     verdicts = json.loads(verdicts_path.read_text(encoding="utf-8"))
     for category, labels in tally(items, verdicts).items():
         print(f"{category:30} " + "  ".join(f"{label}: {counts}" for label, counts in sorted(labels.items())))
@@ -122,10 +123,11 @@ def main() -> None:
     score = sub.add_parser("score", help="cross the judges' verdicts with the labels")
     score.add_argument("verdicts", type=Path, help='JSON object {"A00": "yes" | "no" | "unclear", ...}')
     opts = args.parse_args()
+    dirs = run_dirs(get_settings().extraction_model)
     if opts.command == "sample":
-        _sample()
+        _sample(dirs)
     else:
-        _score(opts.verdicts)
+        _score(dirs, opts.verdicts)
 
 
 if __name__ == "__main__":

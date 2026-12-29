@@ -6,9 +6,12 @@ value is only read with .get_secret_value() where it is needed.
 """
 
 from functools import lru_cache
+from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
 
 class Settings(BaseSettings):
@@ -24,9 +27,29 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr
     embedding_model: str = "text-embedding-3-small"
     embedding_dimensions: int = 1024  # the OpenArch index is fixed at 1024
-    # Chat model that extracts graph facts from chunks (phase 2). Chosen at the
-    # Task 4 review: it follows the structured output and accepts temperature=0.
-    llm_model: str = "gpt-5.4-mini"
+    # The model of the agent, and the model that extracts the graph facts and
+    # checks the clauses. Two settings with no fallback between them: the
+    # second also names the folder of the graphs (ingestion/extraction/run_dirs.py).
+    llm_model: str = Field(default="gpt-5.4-mini", min_length=1)
+    extraction_model: str = Field(default="gpt-5.4-mini", min_length=1)
+    # Claude only: how much it thinks, and the most it may write in one answer
+    # (its thinking counts towards the limit).
+    llm_effort: Effort = "low"
+    llm_max_tokens: int = Field(default=16000, gt=0)
+    # None: pass no key, and the SDK looks for an `ant auth login` sign-in.
+    anthropic_api_key: SecretStr | None = None
+
+    @field_validator("anthropic_api_key", mode="before")
+    @classmethod
+    def _empty_key_is_none(cls, value: object) -> object:
+        """An empty ANTHROPIC_API_KEY= line in .env means the same as no line."""
+        return None if value == "" else value
+
+
+def provider(model: str) -> Literal["anthropic", "openai"]:
+    """Who serves a model, read from its name (phase 16, D1): the one place
+    where this is decided."""
+    return "anthropic" if model.startswith("claude-") else "openai"
 
 
 @lru_cache
