@@ -61,4 +61,5 @@ Experiments in LangSmith:
 - **The scoring was corrected after the results were seen.** It only knew a company by CUAD's misspelling, "Vertical Enterprises", and marked wrong the name in the contract, "VerticalNet Enterprises LLC". Two questions turned right in each GraphRAG round (32 to 34). The same correction was applied to every saved run: plain RAG and the four runs of phase 6 keep their scores.
 - **The one error of plain RAG is a dropped connection,** before the agent tried those once more.
 - **The judges are Claude, and so is the agent.** Python alone, with no judge, scored 23 of 29, 23 of 29 and 23 of 28 GraphRAG answers right.
+- **No person has checked the judges yet.** Ten of the 11 answers of round 1 whose correctness the judges decided, drawn at random, were checked again by Claude against the text of the contracts: all ten verdicts hold. One right answer carries a wrong detail that the judge did not mention: it says Bank of America signed on both 11/4/10 and 11/8/10, and the second signature is Cardlytics'.
 - **"Sources supported" is the softest number:** the judges worked in parallel and did not treat cut-off quotes the same way.
