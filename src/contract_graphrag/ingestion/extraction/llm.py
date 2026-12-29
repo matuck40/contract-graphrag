@@ -11,10 +11,17 @@ silently (plan, Review Focus 5).
 """
 
 from contract_graphrag.graph_model.schema import ClauseNode
-from contract_graphrag.ingestion.extraction.facts import ChunkFacts, ClauseVerdict, ContractHeader, PartyFact
+from contract_graphrag.ingestion.extraction.facts import (
+    ChunkFacts,
+    ClauseVerdict,
+    ContractDates,
+    ContractHeader,
+    PartyFact,
+)
 from contract_graphrag.ingestion.extraction.prompt import (
     CHECK_INSTRUCTIONS,
     CHUNK_INSTRUCTIONS,
+    DATES_INSTRUCTIONS,
     HEADER_INSTRUCTIONS,
     check_input,
     chunk_input,
@@ -29,6 +36,16 @@ def extract_header(chunk: dict, llm: StructuredLLM) -> ContractHeader:
         text=chunk["text"],
         shape=ContractHeader,
         what=f"chunk {chunk['id']}",
+    )
+
+
+def extract_dates(chunks: list[dict], llm: StructuredLLM) -> ContractDates:
+    """The agreement and effective dates, from the chunks of dates.date_chunks."""
+    return llm.parse(
+        instructions=DATES_INSTRUCTIONS,
+        text="\n\n".join(chunk["text"] for chunk in chunks),
+        shape=ContractDates,
+        what=f"dates, chunk {chunks[0]['id']}",
     )
 
 

@@ -8,6 +8,7 @@ answers reach the graph. The real calls are tested in test_structured.py.
 
 import json
 import sys
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -18,6 +19,7 @@ from contract_graphrag.ingestion.extraction.extract import extract_contract, ext
 from contract_graphrag.ingestion.extraction.facts import (
     ChunkFacts,
     ClauseFact,
+    ContractDates,
     ContractHeader,
     JurisdictionFact,
     PartyFact,
@@ -77,6 +79,7 @@ class FakeLLM:
     otherwise the facts of the chunk whose text is in the input."""
 
     effort = None
+    dates = ContractDates(agreement_date=None, agreement_quote=None, effective_date=None, effective_quote=None)
 
     def __init__(self, model="m"):
         self.model, self.usage = model, TokenUsage()
@@ -86,6 +89,8 @@ class FakeLLM:
         self.calls.append((shape, text))
         if shape is ContractHeader:
             return HEADER
+        if shape is ContractDates:
+            return self.dates
         return CHUNK_1_FACTS if CHUNKS[1]["text"] in text else NO_FACTS
 
 
@@ -105,12 +110,12 @@ def write_chunks(tmp_path):
     return path
 
 
-def test_header_first_then_every_chunk(tmp_path):
+def test_header_and_dates_first_then_every_chunk(tmp_path):
     llm = FakeLLM()
     extract_contract(write_chunks(tmp_path), llm)
 
     shapes = [shape for shape, _ in llm.calls]
-    assert shapes == [ContractHeader, ChunkFacts, ChunkFacts]  # 1 header + 2 chunks
+    assert shapes == [ContractHeader, ContractDates, ChunkFacts, ChunkFacts]
     assert CHUNKS[0]["text"] in llm.calls[0][1]  # the header reads the first chunk
 
 
@@ -122,6 +127,20 @@ def test_answers_reach_the_graph(tmp_path):
     assert [c.category for c in graph.clauses] == ["Anti-Assignment"]
     assert [j.name for j in graph.jurisdictions] == ["California"]
     assert report.discarded_quotes == [] and report.value_mismatches == []
+
+
+def test_the_dates_read_on_their_own_reach_the_graph(tmp_path):
+    chunks = [*CHUNKS, {"id": "c2", "index": 2, "section": None, "text": "EXCITE, INC.\nBy: ____ Date: 9/23/98"}]
+    path = tmp_path / f"{KEY}.json"
+    path.write_text(json.dumps(chunks), encoding="utf-8")
+    llm = FakeLLM()
+    llm.dates = ContractDates(
+        agreement_date=date(1998, 9, 23), agreement_quote="Date: 9/23/98", effective_date=None, effective_quote=None
+    )
+    graph, _ = extract_contract(path, llm)
+
+    assert graph.contracts[0].agreement_date == date(1998, 9, 23)
+    assert "Date: 9/23/98" in llm.calls[1][1]  # the signature page was read
 
 
 def test_failed_contract_removes_its_old_output(tmp_path):

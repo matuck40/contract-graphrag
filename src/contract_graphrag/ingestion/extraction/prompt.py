@@ -38,6 +38,21 @@ You read the first part of a commercial contract and return its header.
 
 {_QUOTE_RULES}"""
 
+DATES_INSTRUCTIONS = f"""\
+You read the opening of a commercial contract, followed by its signature pages, and
+return two dates (YYYY-MM-DD), each with the passage that gives it.
+
+- agreement_date: the date of the agreement, as its opening gives it ("made as of
+  May 1, 2010"). When the opening gives none, the date written beside the signatures;
+  the last one, if they differ.
+- effective_date: the date the agreement takes effect, only if the text speaks of it
+  ("effective as of", "Effective Date", "shall commence on"). If the text says that it
+  is the date of the agreement or of the signatures, give that date. If the text does
+  not speak of it, null: never copy the agreement date.
+- A date with a part left blank or redacted is null. So is its quote.
+
+{_QUOTE_RULES}"""
+
 # What each category means, as CUAD's annotators defined it (CUAD_v1_README.txt,
 # "Category List"; CUAD is CC BY 4.0). Sent with the names because a bare name
 # let the model guess: on the first Vitamin Shoppe run it filed "Client will

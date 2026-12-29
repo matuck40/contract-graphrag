@@ -25,7 +25,8 @@ from pydantic import ValidationError
 from contract_graphrag.config import get_settings
 from contract_graphrag.graph_model.schema import ContractGraph
 from contract_graphrag.ingestion.extraction.build import BuildReport, build_contract_graph, preamble
-from contract_graphrag.ingestion.extraction.llm import extract_chunk, extract_header
+from contract_graphrag.ingestion.extraction.dates import date_chunks, with_dates
+from contract_graphrag.ingestion.extraction.llm import extract_chunk, extract_dates, extract_header
 from contract_graphrag.ingestion.extraction.run_dirs import run_dirs
 from contract_graphrag.ingestion.extraction.structured import ExtractionError, RunStopped, StructuredLLM, extraction_llm
 from contract_graphrag.ingestion.subset import saved_files
@@ -54,6 +55,8 @@ def extract_contract(chunks_path: Path, llm: StructuredLLM) -> tuple[ContractGra
     pre = preamble(chunks)
     header_chunk = {"id": pre[0]["id"], "text": "\n\n".join(c["text"] for c in pre)}
     header = extract_header(header_chunk, llm)
+    # The two start dates are asked apart, with more text and the signature pages.
+    header = with_dates(header, extract_dates(date_chunks(chunks), llm), chunks)
     # Pass 2: every chunk, the first one included, told who the parties are.
     facts = {chunk["id"]: extract_chunk(chunk, header.parties, llm) for chunk in chunks}
     try:
