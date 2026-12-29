@@ -178,8 +178,8 @@ The 510 CUAD contracts are split once, before any new one is read:
 
 ### Task 10: Golden set and separate data for the test set
 
-- [ ] Generate 20 single-passage and 20 cross-document questions from the CUAD annotations, only about the held-out contracts. The names in `CONTRACT_NAMES` are written by hand: draft them from the contracts and let the user check them.
-- [ ] If the 30 contracts cannot give 20 cross-document questions, report the number they give; do not swap contracts.
+- [x] Generate 20 single-passage and 20 cross-document questions from the CUAD annotations, only about the held-out contracts. The names in `CONTRACT_NAMES` are written by hand: draft them from the contracts and let the user check them.
+- [x] If the 30 contracts cannot give 20 cross-document questions, report the number they give; do not swap contracts.
 - [ ] Ingest them into a separate Compose project with its own volumes, so the counts cover only these 30 contracts and the current data stays intact.
 - [ ] **Review:** the user checks five answers against the CUAD file.
 
@@ -288,3 +288,5 @@ The 510 CUAD contracts are split once, before any new one is read:
 - Task 9, 2026-12-29, the final extraction adopted, and the 40 questions asked three times on it. The earlier results are kept in `data/interim/phase-18-run/results-before-clauses/`. The local graph was reloaded: 194 clauses, from 176. Score: 34, 34, 34, the same as before, judged blind for the answers Python cannot score. Two questions are now right (contracts under the law of Pennsylvania, Warranty Duration) and two now wrong (Audit Rights of Federated, Unlimited/All-You-Can-Eat-License): the extraction did not propose those two clauses this time, though earlier runs did. The other four wrong are the same. NetGrocer's end date is counted as right, as before. Cost: US$ 0.085.
 - Task 9, 2026-12-29, two extractions joined, simulated on the saved graphs at no cost: on the 70 new, recall 85% to 87% and precision 77% to 73%. Not worth paying twice. The extraction stays as it is for the held-out test.
 - Task 10, 2026-12-29, the freeze. The extraction, the clause check, the normalization, the agent's prompt and its tools stay as they are at `00e5e3e`, before any held-out answer or name was read. Until Task 11 is measured, only the code that builds the questions and points the commands at the held-out list may change.
+- Task 10, 2026-12-29, the held-out questions: 39, in `docs/evaluation/golden-set-heldout.jsonl` (20 single, 19 cross-document), made with `CONTRACT_LIST=heldout`. No company signs two of these contracts, so two of the four kinds of cross-document question do not exist here: what is left is 11 counts by law and 8 lists of parties by clause. Eight of the 11 laws govern one contract only, so these counts are easier than the ones of the first 30; the two sets are not compared question by question. Rules set before any answer of the agent was seen: a redacted law, a party list with one side blank and a party list of more than 8 names make no question. The names were written from CUAD's table, without opening the contracts.
+- Task 10, 2026-12-29, the first question file stays as it was. Made again today it would swap one question (the corrected reading of CUAD's parties gives one more candidate), and every score so far was measured on the saved file.

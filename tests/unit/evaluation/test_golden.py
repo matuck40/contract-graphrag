@@ -1,6 +1,7 @@
 """The golden set: questions and answers built from CUAD rows (spec 8.3)."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -13,7 +14,9 @@ from contract_graphrag.evaluation.golden import (
     single_questions,
     write_jsonl,
 )
+from contract_graphrag.evaluation.heldout_names import HELDOUT_CONTRACT_NAMES, HELDOUT_PARTY_NAMES
 from contract_graphrag.graph_model.schema import CLAUSE_CATEGORIES
+from contract_graphrag.ingestion.subset import list_keys, match_key
 
 VITAMIN = "VITAMINSHOPPECOMINC_09_13_1999-EX-10.26-SPONSORSHIP AGREEMENT.PDF"
 NETGROCER = "NETGROCERINC_07_31_1998-EX-10.15-SPONSORSHIP AGREEMENT.PDF"
@@ -275,3 +278,41 @@ def test_excluded_questions_are_never_picked_and_say_why():
         assert dropped not in {q.id for q in select(questions, per_group=50, seed=6)}
     finally:
         del EXCLUDED[dropped]
+
+
+# --- The held-out set (phase 18, Task 10) -------------------------------------
+
+
+def test_the_heldout_contracts_have_their_own_names():
+    assert len(HELDOUT_CONTRACT_NAMES) == len(set(HELDOUT_CONTRACT_NAMES.values())) == 30
+    assert {match_key(key) for key in HELDOUT_CONTRACT_NAMES} == list_keys("heldout")
+    assert not HELDOUT_CONTRACT_NAMES.keys() & CONTRACT_NAMES.keys()
+    assert not HELDOUT_PARTY_NAMES.keys() & PARTY_NAMES.keys()
+
+
+def test_each_list_has_its_own_question_file():
+    assert golden.golden_path("dev_first") == Path("docs/evaluation/golden-set.jsonl")
+    assert golden.golden_path("heldout") == Path("docs/evaluation/golden-set-heldout.jsonl")
+    with pytest.raises(ValueError, match="dev_new"):  # its contracts have no readable names
+        golden.golden_path("dev_new")
+
+
+def test_a_party_list_with_one_known_side_or_too_many_names_makes_no_question():
+    # A form contract with a blank side: "who are the parties" has half an answer.
+    assert by_type(single_questions(row(NETGROCER, "Excite, Inc.")), "parties") == []
+    many = "; ".join(list(PARTY_NAMES)[: golden.MAX_LIST_PARTIES + 1])
+    assert by_type(single_questions(row(NETGROCER, many)), "parties") == []
+
+
+@pytest.mark.parametrize("name", ["dev_first", "heldout"])
+def test_the_saved_questions_are_about_their_own_list(name):
+    lines = [json.loads(line) for line in golden.golden_path(name).read_text().splitlines()]
+    # The held-out contracts give 11 + 8 cross-document questions, not 20.
+    assert len(lines) == len({q["id"] for q in lines}) == {"dev_first": 40, "heldout": 39}[name]
+    assert {match_key(key) for q in lines for key in q["contracts"]} <= list_keys(name)
+
+
+def test_a_redacted_law_makes_no_question():
+    hidden = row(VITAMIN, "Excite, Inc.", "[* * *]")
+    assert by_type(single_questions(hidden), "governing_law") == []
+    assert by_type(cross_questions([hidden]), "count_by_law") == []

@@ -35,7 +35,7 @@ from contract_graphrag.chat.config import get_chat_settings
 from contract_graphrag.clients import embeddings_client
 from contract_graphrag.config import get_settings
 from contract_graphrag.evaluation.experiment import (
-    DATASET_NAME,
+    dataset_name,
     examples,
     experiment_prefix,
     failed_answer,
@@ -48,7 +48,7 @@ from contract_graphrag.evaluation.experiment import (
     run_question,
     subagent_items,
 )
-from contract_graphrag.evaluation.golden import OUT_PATH as GOLDEN_PATH
+from contract_graphrag.evaluation.golden import golden_path
 from contract_graphrag.evaluation.scoring import answer_evaluator
 from contract_graphrag.http_client import open_http_client
 from contract_graphrag.neo4j_db.config import get_neo4j_settings
@@ -65,16 +65,16 @@ COST_PER_QUESTION = {
 RUN_TITLES = {"run1": "Run 1: before any fix", "run2": "Run 2: after the fixes"}
 
 
-def upload_dataset(client: Client, golden: list[dict]) -> None:
+def upload_dataset(client: Client, dataset: str, golden: list[dict]) -> None:
     """Create the dataset, or add the questions it lacks: running twice
     never duplicates an example."""
-    if not client.has_dataset(dataset_name=DATASET_NAME):
-        client.create_dataset(DATASET_NAME, description="Phase 6 golden set, built from the CUAD annotations")
-    have = {(e.metadata or {}).get("id") for e in client.list_examples(dataset_name=DATASET_NAME)}
+    if not client.has_dataset(dataset_name=dataset):
+        client.create_dataset(dataset, description="Phase 6 golden set, built from the CUAD annotations")
+    have = {(e.metadata or {}).get("id") for e in client.list_examples(dataset_name=dataset)}
     missing = [e for e in examples(golden) if e["metadata"]["id"] not in have]
     if missing:
-        client.create_examples(dataset_name=DATASET_NAME, examples=missing)
-    print(f"dataset {DATASET_NAME}: {len(have) + len(missing)} examples ({len(missing)} added)")
+        client.create_examples(dataset_name=dataset, examples=missing)
+    print(f"dataset {dataset}: {len(have) + len(missing)} examples ({len(missing)} added)")
 
 
 def commit() -> str:
@@ -90,9 +90,10 @@ def run(system: str, limit: int | None) -> None:
     limits = get_chat_settings()
     neo4j = get_neo4j_settings()
     client = Client()
-    golden = [json.loads(line) for line in GOLDEN_PATH.read_text().splitlines()]
-    upload_dataset(client, golden)
-    every = list(client.list_examples(dataset_name=DATASET_NAME))
+    golden = [json.loads(line) for line in golden_path(settings.contract_list).read_text().splitlines()]
+    dataset = dataset_name(settings.contract_list)
+    upload_dataset(client, dataset, golden)
+    every = list(client.list_examples(dataset_name=dataset))
     data = pick(every, [q["id"] for q in golden], limit)
 
     with (
@@ -125,7 +126,12 @@ def run(system: str, limit: int | None) -> None:
             data=data,
             evaluators=[answer_evaluator],
             experiment_prefix=experiment_prefix(system, settings.llm_model, commit()),
-            metadata={"system": system, "model": settings.llm_model, "commit": commit()},
+            metadata={
+                "system": system,
+                "model": settings.llm_model,
+                "commit": commit(),
+                "contracts": settings.contract_list,
+            },
             max_concurrency=2,
         )
         rows: list[dict[str, Any]] = []

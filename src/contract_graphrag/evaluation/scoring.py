@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
-from contract_graphrag.evaluation.golden import PARTY_NAMES
+from contract_graphrag.evaluation.golden import ALL_PARTY_NAMES
 from contract_graphrag.graph_model.normalize import LAW_ALIASES, US_STATES, party_key
 
 
@@ -193,9 +193,22 @@ _SHORT_FORMS = {
     "verticalnet enterprises": "Vertical Enterprises (VerticalNet Solutions)",
     "vertical enterprises": "Vertical Enterprises (VerticalNet Solutions)",
     "verticalnet solutions": "Vertical Enterprises (VerticalNet Solutions)",
+    # The held-out companies, written before any answer about them was seen.
+    "at t": "AT&T Mobility",
+    "chongqing zongshen": "Chongqing Zongshen Automobile Industry",
+    "deutsche bank trust company americas": "Deutsche Bank Trust Company America",
+    "forty niners sc": "Forty Niners SC Stadium",
+    "honeywell": "Honeywell International",
+    "rubios": "Rubio's Fresh Mexican Grill",
+    "sap africa": "Systems Applications Products (Africa)",
+    "sparkling spring water": "Sparkling Spring Water Group",
+    "stw resources": "STW Resources Holding",
+    "ubs": "UBS AG",
+    "valeant pharmaceuticals": "Valeant Pharmaceuticals North America",
+    "wells fargo bank": "Wells Fargo Bank",
 }
 _PARTY_FORMS = sorted(
-    {(form, display) for key, display in PARTY_NAMES.items() for form in (key, party_key(display))}
+    {(form, display) for key, display in ALL_PARTY_NAMES.items() for form in (key, party_key(display))}
     | set(_SHORT_FORMS.items()),
     key=lambda pair: len(pair[0]),
     reverse=True,

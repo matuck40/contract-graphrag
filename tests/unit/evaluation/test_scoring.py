@@ -155,13 +155,14 @@ def test_langsmith_evaluator_shape():
     assert pending["score"] is None  # the subagents' feedback fills it later
 
 
-def test_every_golden_answer_written_plainly_is_scored_correct():
+@pytest.mark.parametrize("name", ["golden-set", "golden-set-heldout"])
+def test_every_golden_answer_written_plainly_is_scored_correct(name):
     # The scorer against the real frozen set: if it cannot read the golden
     # answer itself, it would mark a right agent wrong.
     import json
     from pathlib import Path
 
-    for line in Path("docs/evaluation/golden-set.jsonl").read_text().splitlines():
+    for line in Path(f"docs/evaluation/{name}.jsonl").read_text().splitlines():
         question = json.loads(line)
         golden, kind = question["answer"], question["answer_kind"]
         if kind == "contracts":

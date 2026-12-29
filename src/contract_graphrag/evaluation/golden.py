@@ -1,7 +1,7 @@
 """The golden set: questions with known answers, built from CUAD (spec 8.3).
 
-What: reads the CUAD annotations (master_clauses.csv) of the 30 subset
-contracts and writes questions in two groups. "single" questions ask about
+What: reads the CUAD annotations (master_clauses.csv) of the 30 contracts of
+one list (CONTRACT_LIST: dev_first or heldout) and writes questions in two groups. "single" questions ask about
 one named contract (its law, a date, its parties, whether it has a clause);
 "cross" questions need several contracts (how many are governed by a law,
 which contracts a company signed, which parties share a clause).
@@ -16,17 +16,24 @@ so counts and lists are exact. Run it with:
 import csv
 import json
 import random
+import re
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
 
+from contract_graphrag.config import ListName, get_settings
 from contract_graphrag.evaluation.cuad_truth import truth_for
+from contract_graphrag.evaluation.heldout_names import HELDOUT_CONTRACT_NAMES, HELDOUT_PARTY_NAMES
 from contract_graphrag.graph_model.schema import CLAUSE_CATEGORIES
 from contract_graphrag.ingestion.subset import list_keys, match_key
 
 CSV_PATH = Path("data/raw/CUAD_v1/master_clauses.csv")
-OUT_PATH = Path("docs/evaluation/golden-set.jsonl")
+# The lists that have questions, and the file of each.
+_PATHS: dict[str, Path] = {
+    "dev_first": Path("docs/evaluation/golden-set.jsonl"),
+    "heldout": Path("docs/evaluation/golden-set-heldout.jsonl"),
+}
 PER_GROUP = 20
 SEED = 6
 # A list of more names than this is luck to get exactly right, for any system.
@@ -109,6 +116,10 @@ PARTY_NAMES: dict[str, str] = {
     "vitamin shoppe industries": "Vitamin Shoppe Industries",
 }
 
+# Both lists in one table: a question or an answer can be about either.
+ALL_CONTRACT_NAMES = CONTRACT_NAMES | HELDOUT_CONTRACT_NAMES
+ALL_PARTY_NAMES = PARTY_NAMES | HELDOUT_PARTY_NAMES
+
 # "list" holds company names, which Python can match; "contracts" holds our
 # contract names, which the agent cites by document title: those answers are
 # judged by the subagents.
@@ -136,9 +147,16 @@ class Question:
     contracts: list[str]
 
 
+def golden_path(name: ListName) -> Path:
+    """The question file of one list of contracts."""
+    if name not in _PATHS:
+        raise ValueError(f"No questions for the list {name!r}: its contracts have no readable names")
+    return _PATHS[name]
+
+
 def contract_key(filename: str) -> str:
     """'NETGROCERINC_...AGREEMENT.PDF' -> 'netgrocerinc_...agreement'."""
-    return filename.rsplit(".", 1)[0].lower()
+    return filename.rsplit(".", 1)[0].lower().strip()
 
 
 def _possessive(name: str) -> str:
@@ -151,14 +169,20 @@ def _a(word: str) -> str:
     return f"{'an' if word[0].lower() in 'aeiou' else 'a'} {word}"
 
 
+def _written(laws: set[str]) -> set[str]:
+    """The laws without the redacted ones ("[* * *]")."""
+    return {law for law in laws if re.search(r"[^\W_]", law)}
+
+
 def single_questions(row: dict[str, str]) -> list[Question]:
     """The questions about one contract that CUAD answers.
 
     A field CUAD leaves empty makes no question; a party list with a name
-    that is not a company (PARTY_NAMES) makes no parties question.
+    that is not a company (PARTY_NAMES), with one side only (a form with the
+    other left blank) or with more than MAX_LIST_PARTIES makes no parties question.
     """
     key = contract_key(row["Filename"])
-    name = CONTRACT_NAMES[key]  # KeyError: a contract outside the subset
+    name = ALL_CONTRACT_NAMES[key]  # KeyError: a contract of another list
     truth = truth_for(row)
     questions = []
 
@@ -166,8 +190,8 @@ def single_questions(row: dict[str, str]) -> list[Question]:
         id_ = f"{type_}:{key}" + (f":{suffix}" if suffix else "")
         questions.append(Question(id_, "single", type_, text, answer, kind, [key]))
 
-    if truth["governing_law"]:
-        add("governing_law", f"What law governs {name}?", min(truth["governing_law"]), "law")
+    if laws := _written(truth["governing_law"]):
+        add("governing_law", f"What law governs {name}?", min(laws), "law")
     texts = {
         "agreement_date": f"What is the agreement date of {name}?",
         "effective_date": f"What is the effective date of {name}?",
@@ -176,8 +200,8 @@ def single_questions(row: dict[str, str]) -> list[Question]:
     for field, text in texts.items():
         if truth[field]:
             add(field, text, min(truth[field]), "date")
-    if truth["parties"] and truth["parties"] <= PARTY_NAMES.keys():
-        parties = sorted(PARTY_NAMES[p] for p in truth["parties"])
+    if 2 <= len(truth["parties"]) <= MAX_LIST_PARTIES and truth["parties"] <= ALL_PARTY_NAMES.keys():
+        parties = sorted(ALL_PARTY_NAMES[p] for p in truth["parties"])
         add("parties", f"Who are the parties to {name}?", parties, "list")
     for category in CLAUSE_CATEGORIES:
         answer = "yes" if category in truth["clauses"] else "no"
@@ -193,7 +217,7 @@ def cross_questions(rows: list[dict[str, str]]) -> list[Question]:
     # Laws: how many contracts each one governs.
     by_law = defaultdict(list)
     for key, truth in truths.items():
-        for law in truth["governing_law"]:
+        for law in _written(truth["governing_law"]):
             by_law[law].append(key)
     for law, keys in sorted(by_law.items()):
         questions.append(
@@ -214,16 +238,16 @@ def cross_questions(rows: list[dict[str, str]]) -> list[Question]:
         for party in truth["parties"]:
             by_party[party].append(key)
     for party, keys in sorted(by_party.items()):
-        if party not in PARTY_NAMES or len(keys) < 2:
+        if party not in ALL_PARTY_NAMES or len(keys) < 2:
             continue
-        display = PARTY_NAMES[party]
+        display = ALL_PARTY_NAMES[party]
         questions.append(
             Question(
                 f"contracts_of_party:{party}",
                 "cross",
                 "contracts_of_party",
                 f"Which contracts is {display} a party to?",
-                sorted(CONTRACT_NAMES[k] for k in keys),
+                sorted(ALL_CONTRACT_NAMES[k] for k in keys),
                 "contracts",
                 sorted(keys),
             )
@@ -247,7 +271,7 @@ def cross_questions(rows: list[dict[str, str]]) -> list[Question]:
     for category in CLAUSE_CATEGORIES:
         keys = sorted(k for k, t in truths.items() if category in t["clauses"])
         parties = set().union(*(truths[k]["parties"] for k in keys)) if keys else set()
-        if not keys or not parties <= PARTY_NAMES.keys() or len(parties) > MAX_LIST_PARTIES:
+        if not keys or not parties <= ALL_PARTY_NAMES.keys() or len(parties) > MAX_LIST_PARTIES:
             continue
         questions.append(
             Question(
@@ -255,7 +279,7 @@ def cross_questions(rows: list[dict[str, str]]) -> list[Question]:
                 "cross",
                 "parties_with_clause",
                 f"Which parties are in a contract with {_a(category)} clause?",
-                sorted(PARTY_NAMES[p] for p in parties),
+                sorted(ALL_PARTY_NAMES[p] for p in parties),
                 "list",
                 keys,
             )
@@ -314,22 +338,24 @@ def write_jsonl(questions: list[Question], path: Path) -> None:
             handle.write(json.dumps(asdict(q), ensure_ascii=False) + "\n")
 
 
-def subset_rows(csv_path: Path = CSV_PATH) -> list[dict[str, str]]:
-    """The CUAD rows of the 30 subset contracts."""
+def subset_rows(name: ListName, csv_path: Path = CSV_PATH) -> list[dict[str, str]]:
+    """The CUAD rows of the contracts in one list."""
     with csv_path.open(encoding="utf-8-sig", newline="") as handle:
-        first = list_keys("dev_first")
-        return [row for row in csv.DictReader(handle) if match_key(row["Filename"]) in first]
+        keys = list_keys(name)
+        return [row for row in csv.DictReader(handle) if match_key(row["Filename"]) in keys]
 
 
 def main() -> None:
-    rows = subset_rows()
+    contract_list = get_settings().contract_list
+    out_path = golden_path(contract_list)
+    rows = subset_rows(contract_list)
     candidates = [q for r in rows for q in single_questions(r)] + cross_questions(rows)
     chosen = select(candidates)
-    write_jsonl(chosen, OUT_PATH)
+    write_jsonl(chosen, out_path)
     counts = defaultdict(int)
     for q in chosen:
         counts[(q.group, q.type)] += 1
-    print(f"{len(candidates)} candidate questions, {len(chosen)} written to {OUT_PATH}")
+    print(f"{len(candidates)} candidate questions, {len(chosen)} written to {out_path}")
     for (group, type_), n in sorted(counts.items()):
         print(f"  {group:6} {type_:20} {n}")
 
