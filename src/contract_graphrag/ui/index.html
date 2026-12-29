@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!-- The web page of phase 14: one file, no build step. It asks through
-     POST /ask (spec 6.2) and shows the answer with its sources; a click on a
-     source opens its contract at the quote (phase 19). Text from the
+     POST /ask/stream (spec 6.8), shows each step of the agent as it happens
+     (phase 20), then the answer with its sources; a click on a source opens
+     its contract at the quote (phase 19). Text from the
      model and from the contracts is always set with textContent, never as
      markup (decision D3 of the phase 14 plan). -->
 <html lang="en">
@@ -33,7 +34,17 @@
   button:disabled { opacity: .5; cursor: default; }
   button.primary { background: #238636; border-color: #2ea043; }
   .turn { border-top: 1px solid var(--line); padding: 20px 0; }
+  /* Room to scroll the last question to the top, so its steps are not born
+     behind the question bar (main keeps 160px for the bar). */
+  .turn:last-child { min-height: calc(100vh - 160px); }
   .question { font-weight: 600; margin: 0 0 8px; }
+  /* The steps of the agent: open while it works, folded with the answer. */
+  .steps { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+  .steps summary { cursor: pointer; }
+  .steps ol { margin: 6px 0 0; padding-left: 24px; }
+  .steps li { overflow-wrap: anywhere; }
+  .steps.working li:last-child { color: var(--text); }
+  .steps.working li:last-child::after { content: " …"; color: var(--accent); }
   .answer { white-space: pre-wrap; margin: 0; }
   .error { color: var(--error); }
   .sources { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
@@ -156,6 +167,64 @@
     return `The server answered ${status}.`;
   }
 
+  // One step in words, from the tool's name and its input (decision D6 of
+  // phase 20). The input comes from the model: any part may be missing.
+  function stepText({ tool, input }) {
+    if (tool === "search_chunks") {
+      return `Searching the text${input.doc_id ? " of one contract" : ""}: “${input.query}”`;
+    }
+    if (tool === "filter_contracts") {
+      const side = { BINDS: "bound by it", BENEFITS: "benefits from it" }[input.side];
+      const filters = [
+        input.party, input.clause_category, side,
+        input.jurisdiction && `law of ${input.jurisdiction}`,
+        input.expires_after && `expires after ${input.expires_after}`,
+        input.expires_before && `expires before ${input.expires_before}`,
+      ].filter(Boolean);
+      return `Filtering the contracts in the graph: ${filters.join(" · ") || "all"}`;
+    }
+    if (tool === "get_contract_details") return "Reading the details of one contract in the graph";
+    if (tool === "get_graph_context") return "Following the graph around the passages found";
+    return tool;
+  }
+
+  // The list of steps of one question: `add` while the agent works, `end`
+  // when it is done. An answer folds the list; an error leaves it open.
+  function stepList(turn) {
+    const box = el("details", "steps working");
+    const summary = el("summary", "", "Working on it");
+    const list = el("ol");
+    list.setAttribute("aria-live", "polite");
+    box.append(summary, list);
+    box.open = true;
+    turn.append(box);
+    return {
+      add: (step) => list.append(el("li", "", stepText(step))),
+      end(answered) {
+        const count = list.children.length;
+        box.classList.remove("working");
+        if (count === 0) return box.remove();
+        const steps = count === 1 ? "1 step" : `${count} steps`;
+        summary.textContent = answered ? `How it was found: ${steps}` : `Stopped after ${steps}`;
+        box.open = !answered;
+      },
+    };
+  }
+
+  // The values of a response with one JSON per line, each as it arrives. A
+  // piece from the network may end in the middle of a line.
+  async function* jsonLines(response) {
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let rest = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      const lines = (rest + value).split("\n");
+      rest = lines.pop();
+      for (const line of lines) yield JSON.parse(line);
+    }
+  }
+
   function showSources(turn, sources) {
     if (sources.length === 0) {
       turn.append(el("p", "none", "No source could be verified for this answer."));
@@ -261,26 +330,38 @@
 
     setBusy(true);
     status.textContent = "The agent is working; an answer can take up to a minute.";
+    const steps = stepList(turn);
+    let answer = null, error = "The server could not be reached.";
     try {
-      const response = await fetch("/ask", {
+      const response = await fetch("/ask/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question, thread_id: threadId }),
       });
-      const body = await response.json().catch(() => null);
       if (response.ok) {
-        threadId = body.thread_id;
-        turn.append(el("p", "answer", body.answer));
-        showSources(turn, body.sources);
+        // Until the last line comes, the end of the stream is a lost connection.
+        error = "The connection was lost before the answer. Try again.";
+        for await (const event of jsonLines(response)) {
+          if (event.type === "step") steps.add(event);
+          else if (event.type === "answer") answer = event;
+          else error = errorText(event.status, event);
+        }
       } else {
-        turn.append(el("p", "answer error", errorText(response.status, body)));
+        error = errorText(response.status, await response.json().catch(() => null));
       }
     } catch {
-      turn.append(el("p", "answer error", "The server could not be reached."));
-    } finally {
-      setBusy(false);
-      status.textContent = threadId ? "Follow-up questions continue this conversation." : "";
+      // Not reached, or lost in the middle: `error` already says which.
     }
+    steps.end(answer !== null);
+    if (answer) {
+      threadId = answer.thread_id;
+      turn.append(el("p", "answer", answer.answer));
+      showSources(turn, answer.sources);
+    } else {
+      turn.append(el("p", "answer error", error));
+    }
+    setBusy(false);
+    status.textContent = threadId ? "Follow-up questions continue this conversation." : "";
   }
 
   form.addEventListener("submit", (event) => {
