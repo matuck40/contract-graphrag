@@ -64,7 +64,7 @@
       "name": "API pod · POST /ask",
       "what": "through kubectl port-forward svc/api 8000:8000",
       "uses": ["chat/router.py", "chat/agent/agent.py"],
-      "api": "OpenAI",
+      "api": "Claude · OpenAI",
       "side": [["db", "Postgres"]]
     },
     {

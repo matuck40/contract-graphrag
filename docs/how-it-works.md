@@ -61,14 +61,14 @@ only the facts it can prove and merges them into one graph per contract.
   labels, 6 relationship types, and only the 6 allowed triples. Every edge
   keeps the id of the chunk that proves it.
 
-**Result on the test contract (Vitamin Shoppe).** Every fact of the
-hand-written ground truth is found (4 clauses, 23 relationships) in each of
-the three integration-test runs. The model also returns extra clauses;
+**Result on the test contract (Vitamin Shoppe).** The hand-written ground
+truth has 4 clauses and 23 relationships. The extraction finds all of it but
+one clause, Uncapped Liability, and its 5 relationships. The model also returns extra clauses;
 judged one by one against CUAD's own definitions, several are real clauses
 that CUAD's annotators marked "No", and the rest are wrong, a few per run
 with the current prompt. Precision is measured over all 30 contracts in
 phase 3. A run makes 31 LLM calls and costs about
-US$ 0.075 per contract.
+US$ 0.01.
 
 More diagrams: [the three checks](extraction-flow.svg) and
 [what each fact becomes, on real data](build-example.svg).

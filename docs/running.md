@@ -6,7 +6,7 @@ pages that show the data.
 
 ## The steps
 
-Requirements: [uv](https://docs.astral.sh/uv/), Docker, and an OpenAI API key.
+Requirements: [uv](https://docs.astral.sh/uv/), Docker, an OpenAI API key and access to the Claude API.
 
 **1. Settings.** Copy the template and fill in the empty values (the OpenAI
 key and the passwords you choose). `.env` is ignored by Git.
@@ -131,7 +131,7 @@ uv run python -m contract_graphrag.chat.tools.check
 
 **11. Ask the agent.** Starts the API on port 8000: open
 `http://localhost:8000/` to ask from the browser, or
-`http://localhost:8000/docs` for Swagger. Each question costs a fraction of a cent (US$ 0.09 for the 40 of the evaluation):
+`http://localhost:8000/docs` for Swagger. Each question costs a fraction of a cent (US$ 0.03 for the 40 of the evaluation):
 
 ```bash
 uv run uvicorn contract_graphrag.main:app --env-file .env
@@ -182,14 +182,14 @@ else is plain code.
 
 | Step | LLM calls (30 contracts) | Cost |
 |---|---|---|
-| 6. Extract | about 650, one per chunk plus one per contract | about US$ 2.25 (US$ 0.075 per contract) |
-| 7. Check | about 250, one per clause | far less: about 290k input and 13k output tokens |
+| 6. Extract | about 650, one per chunk plus one per contract | about US$ 0.22 with step 7 |
+| 7. Check | about 250, one per clause | in the line above |
 | 8, 9 | none | free |
 
 Both LLM steps save their output, so a rerun is cheap. `extract --skip-existing`
 leaves out contracts that already have a graph. `clause_check` reuses a
 verdict while the quote and the check prompt are unchanged, so a rerun makes
-no call. Answers vary a little between runs even at `temperature=0`, so a
+no call. Answers vary a little between runs, so a
 fresh run should land near the published numbers, not on them.
 
 ## Looking at the results

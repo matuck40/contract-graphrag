@@ -56,9 +56,13 @@ Experiments in LangSmith:
   | Competitive Restriction Exception | missing in N2K and e-centives, one too many in Vitamin Shoppe |
   | Warranty Duration | missing in two Cardlytics contracts |
 
+### The graph before this one
+
+The same agent first answered three rounds on the earlier graph: 32, 33 and 32 of 40, with two answers lost to dropped connections. When the new graph was kept, it scored 32, 32 and 32: level with the earlier one, not better. The plan said to keep the earlier graph if the new one was worse; that rule was replaced, before the new scores were seen, by a bar of 31. The lead of the new graph, 34 in each round, appeared only with the correction described below.
+
 ### Read with care
 
-- **The scoring was corrected after the results were seen.** It only knew a company by CUAD's misspelling, "Vertical Enterprises", and marked wrong the name in the contract, "VerticalNet Enterprises LLC". Two questions turned right in each GraphRAG round (32 to 34). The same correction was applied to every saved run: plain RAG and the four runs of phase 6 keep their scores.
+- **The scoring was corrected after the results were seen.** It only knew a company by CUAD's misspelling, "Vertical Enterprises", and marked wrong the name in the contract, "VerticalNet Enterprises LLC". Two questions turned right in each GraphRAG round (32 to 34). The same correction was applied to the saved runs of plain RAG, of phase 6 and of the earlier graph: none of their scores changed. The saved files and LangSmith keep the scores from before it.
 - **The one error of plain RAG is a dropped connection,** before the agent tried those once more.
 - **The judges are Claude, and so is the agent.** Python alone, with no judge, scored 23 of 29, 23 of 29 and 23 of 28 GraphRAG answers right.
 - **No person has checked the judges yet.** Ten of the 11 answers of round 1 whose correctness the judges decided, drawn at random, were checked again by Claude against the text of the contracts: all ten verdicts hold. One right answer carries a wrong detail that the judge did not mention: it says Bank of America signed on both 11/4/10 and 11/8/10, and the second signature is Cardlytics'.

@@ -5,7 +5,7 @@
   "flow": [
     {"kind": "start", "type": "file", "title": "one graph per contract, as extracted", "example": "extractions/<model>/facts/<contract>.json · written by phase 2"},
     {"kind": "step", "name": "clause_check.py · check_file() × 30", "what": "the LLM checks each clause: does it fit its category?",
-     "uses": ["llm.py", "prompt.py", "extract.py", "schema.py"], "api": "OpenAI, once per clause", "note": "verdicts cached in clause_checks/"},
+     "uses": ["llm.py", "prompt.py", "extract.py", "schema.py"], "api": "Claude, once per clause", "note": "verdicts cached in clause_checks/"},
     {"kind": "data", "type": "file", "title": "facts_checked/<contract>.json · 30 graphs", "example": "Vitamin Shoppe: 11 clauses → 7 kept · all 30: 250 → 175"},
     {"kind": "step", "name": "load.py · prepare()", "what": "one spelling per party and law; the OpenArch id per contract",
      "uses": ["normalize.py"], "side": [["py", "doc_ids · 30"]],
