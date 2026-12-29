@@ -9,7 +9,8 @@ import random
 import pyarrow.parquet as pq
 import pytest
 
-from contract_graphrag.ingestion.chunking import Chunk, chunk_id
+from contract_graphrag.chunks import chunk_id
+from contract_graphrag.ingestion.chunking import Chunk
 from contract_graphrag.ingestion.parquet import write_embeddings_parquet
 
 

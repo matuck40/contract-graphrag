@@ -6,11 +6,8 @@ search. Cutting by contract section keeps each chunk about one subject.
 
 import re
 from dataclasses import dataclass
-from uuid import NAMESPACE_URL, uuid5
 
-# Fixed namespace for chunk ids: the same (contract, position) always gives
-# the same UUID, so ids stay stable across runs (the graph links facts to them).
-CHUNK_NAMESPACE = uuid5(NAMESPACE_URL, "contract-graphrag/chunks")
+from contract_graphrag.chunks import CHUNK_OVERLAP, chunk_id
 
 # A Markdown heading: "# ARTICLE VIII INDEMNIFICATION" (one to six "#").
 _MARKDOWN_HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$")
@@ -56,11 +53,6 @@ class Chunk:
     index: int  # position in the contract: 0, 1, 2, ...
     section: str | None  # section title, or None for text before the first one
     text: str
-
-
-def chunk_id(contract_key: str, index: int) -> str:
-    """Return the stable UUID of the chunk at this position of this contract."""
-    return str(uuid5(CHUNK_NAMESPACE, f"{contract_key}:{index}"))
 
 
 def _section_title(line: str) -> str | None:
@@ -125,7 +117,9 @@ def _split_long_text(text: str, max_chars: int, overlap: int) -> list[str]:
         start = end - overlap
 
 
-def split_into_chunks(markdown: str, contract_key: str, max_chars: int = 3000, overlap: int = 300) -> list[Chunk]:
+def split_into_chunks(
+    markdown: str, contract_key: str, max_chars: int = 3000, overlap: int = CHUNK_OVERLAP
+) -> list[Chunk]:
     """Cut a cleaned contract into chunks: one per section, long sections
     split into overlapping windows of at most max_chars characters."""
     # Each window advances by at least max_chars // 2 - overlap characters;

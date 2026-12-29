@@ -42,10 +42,10 @@ contracts/ router ─► service ─► OpenArch: file name + every chunk of the
 
 ### Task 1: The contract's text, put together
 
-- [ ] Test first: chunks out of order come back in order; repeated text appears once; a missing chunk is an error, not a silent gap.
-- [ ] Move `chunk_id` out of `ingestion/`, which the API never imports, so both sides use the same function.
-- [ ] `OpenArchClient` reads a contract's file name, its chunks and its PDF.
-- [ ] **Review:** the 30 real contracts put together and compared with the saved chunks (free).
+- [x] Test first: chunks out of order come back in order; repeated text appears once; a missing chunk is an error, not a silent gap.
+- [x] Move `chunk_id` out of `ingestion/`, which the API never imports, so both sides use the same function.
+- [x] `OpenArchClient` reads a contract's file name, its chunks and its PDF.
+- [x] **Review:** the 30 real contracts put together and compared with the saved chunks (free).
 
 ### Task 2: The two endpoints
 
