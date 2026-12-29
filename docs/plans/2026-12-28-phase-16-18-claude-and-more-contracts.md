@@ -254,6 +254,20 @@ The 510 CUAD contracts are split once, before any new one is read:
   | expiration_date (computed) | 62% / 42% | 67% / 50% twice | 94% / 39% | 94% / 41% twice |
 
   Companies do not change. Cost: US$ 0.10 for the version dropped, US$ 0.08 for the one kept. The dates of the first round, not the better one, are now in the saved graphs of the 100 dev contracts, and the local Neo4j is reloaded with the first 30: contracts with an agreement date 19 to 23, an effective date 20 to 23, an end date 3 to 9 (6 computed). The rest of the graph is the same, and the 30 free integration tests pass.
+- Task 9, 2026-12-29, headers with fewer than two parties, and the final code measured whole. In 12 of the 100 development contracts the first text was a cover page, or the companies are named only where they sign. The header is now asked once more with the opening and the signature pages, and the answer with more proven parties is kept. Tried on the 12: two came back right at the first question, six at the second, four stay incomplete (two are templates with a blank side).
+
+  All 100 extracted and checked again with the final code, in a folder apart (`data/interim/phase-18-run/final/`). Precision / recall:
+
+  | Field | first 30, before | first 30, now | 70 new, before | 70 new, now |
+  |---|---|---|---|---|
+  | parties | 95% / 95% | 95% / 95% | 90% / 78% | 90% / 83% |
+  | agreement date | 87% / 83% | 87% / 83% | 90% / 87% | 91% / 87% |
+  | effective date | 96% / 96% | 96% / 100% | 92% / 76% | 92% / 73% |
+  | expiration date | 67% / 50% | 62% / 42% | 94% / 41% | 86% / 44% |
+  | governing law | 100% / 92% | 100% / 100% | 100% / 90% | 98% / 90% |
+  | clauses | 76% / 74% | 77% / 82% | 77% / 75% | 77% / 85% |
+
+  Clauses gain recall at the same precision on both lists; Uncapped Liability goes from 7 found and 4 extra to 22 and 9. The dates move a little both ways: their code did not change, the model's answers vary between runs. These are development contracts, whose errors were read to write the fixes: the held-out 30 give the number to report. Not adopted yet. Cost: US$ 0.94, and US$ 0.01 for the 12 headers.
 - Task 9, 2026-12-29, the 40 questions asked three times on the reloaded graph: 34, 34, 34, the same as before, with the same six wrong (five about clauses, one about a law). The new dates change no verdict: the date questions were already right on the earlier graph. A blind judge marked the NetGrocer end date wrong ("no fixed date, the later of December 15, 1999 or ..."); the judge of the earlier rounds had accepted the same words, so both sets are counted the same way: 34, or 33 for both with the stricter reading. Cost: US$ 0.08 for the three rounds.
 - Task 9, 2026-12-29, why clauses are missed, read on the 70 new contracts. Of 128 missed, 88 were never proposed by the extraction, 36 were rejected by the clause check, 4 had a quote that is not in the text. Two causes with a fix:
   1. One quote was kept per category, the first in the contract. In 28 of the 36 rejections it was not the passage CUAD marks ("Time is of the essence" as Anti-Assignment). The later quotes are now kept in the extraction's report and checked in order while the ones before them do not fit.
