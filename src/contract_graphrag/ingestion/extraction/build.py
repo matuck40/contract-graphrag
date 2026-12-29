@@ -318,19 +318,29 @@ class _Merger:
         )
 
 
+def proven_parties(header: ContractHeader, read: list[dict]) -> int:
+    """How many parties of a header read from these chunks pass the checks."""
+    merger = _Merger("", header)
+    merger.add_parties(read)
+    return len(merger.parties)
+
+
 def build_contract_graph(
     contract_key: str,
     chunks: list[dict],
     header: ContractHeader,
     facts: dict[str, ChunkFacts],
+    *,
+    header_chunks: list[dict] | None = None,
 ) -> tuple[ContractGraph, BuildReport]:
     """The checked graph of one contract and a report of what was dropped.
 
-    `chunks` in contract order (the header was read from preamble(chunks));
+    `chunks` in contract order (the header was read from
+    `header_chunks`, by default preamble(chunks));
     `facts` maps each chunk id to what pass 2 returned for it.
     """
     merger = _Merger(contract_key, header)
-    pre = preamble(chunks)
+    pre = header_chunks or preamble(chunks)
     merger.check_header(pre)
     merger.add_parties(pre)
     for chunk in chunks:

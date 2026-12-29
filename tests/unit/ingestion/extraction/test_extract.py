@@ -167,7 +167,7 @@ def test_successful_contract_writes_its_graph(tmp_path):
 def test_invalid_graph_fails_only_that_contract(tmp_path, monkeypatch):
     # Any graph the schema rejects must become an ExtractionError naming the
     # contract, so the batch run reports it and goes on (findings 1 and 6).
-    def invalid_build(*args):
+    def invalid_build(*args, **kwargs):
         ContractGraph.model_validate({"contracts": "not a list"})
 
     monkeypatch.setattr(extract, "build_contract_graph", invalid_build)
@@ -214,6 +214,52 @@ def test_header_reads_the_whole_preamble(tmp_path):
 
     header_input = llm.calls[0][1]
     assert "# EXHIBIT 10.1" in header_input and CHUNKS[0]["text"] in header_input
+
+
+class CoverPageLLM(FakeLLM):
+    """Sees one party, or none, in a cover page; both once it reads the text that names them."""
+
+    def __init__(self, first: list[PartyFact], second: list[PartyFact]):
+        super().__init__()
+        self.answers = [first, second]
+
+    def parse(self, *, instructions, text, shape, what):
+        answer = super().parse(instructions=instructions, text=text, shape=shape, what=what)
+        return answer.model_copy(update={"parties": self.answers.pop(0)}) if shape is ContractHeader else answer
+
+
+def _cover_page(tmp_path):
+    """A cover long enough to be the whole preamble, then the contract."""
+    cover = {"id": "h0", "index": 0, "section": None, "text": "# EXHIBIT 10.1 " + "Text omitted and filed apart. " * 12}
+    path = tmp_path / f"{KEY}.json"
+    path.write_text(json.dumps([cover, *[{**c, "index": c["index"] + 1} for c in CHUNKS]]), encoding="utf-8")
+    return path
+
+
+def test_a_header_with_fewer_than_two_parties_is_asked_again_with_more_text(tmp_path):
+    # 12 of the 100 development contracts had fewer than two parties: the
+    # preamble was a cover page, or the companies are named where they sign.
+    llm = CoverPageLLM([], HEADER.parties)
+    graph, _ = extract_contract(_cover_page(tmp_path), llm)
+    headers = [text for shape, text in llm.calls if shape is ContractHeader]
+    assert len(headers) == 2
+    assert CHUNKS[0]["text"] not in headers[0] and CHUNKS[0]["text"] in headers[1]
+    assert {p.name for p in graph.parties} == {"Excite, Inc.", "Vitamin Shoppe Industries Inc."}
+    # The chunks are read with the parties of the second answer.
+    assert all("Vitamin Shoppe Industries Inc." in text for shape, text in llm.calls if shape is ChunkFacts)
+
+
+def test_parties_the_checks_would_drop_do_not_count_as_found(tmp_path):
+    # The cover names neither company: two parties returned, none proven.
+    llm = CoverPageLLM(HEADER.parties, HEADER.parties)
+    graph, _ = extract_contract(_cover_page(tmp_path), llm)
+    assert len(graph.parties) == 2
+
+
+def test_the_first_header_stays_when_the_second_finds_no_more_parties(tmp_path):
+    first = [HEADER.parties[0].model_copy(update={"name": "EXHIBIT 10.1", "quote": "# EXHIBIT 10.1"})]
+    graph, _ = extract_contract(_cover_page(tmp_path), CoverPageLLM(first, [HEADER.parties[1]]))
+    assert [p.name for p in graph.parties] == ["EXHIBIT 10.1"]
 
 
 def _run_extract(monkeypatch, llm) -> str | int | None:

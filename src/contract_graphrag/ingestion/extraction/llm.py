@@ -29,18 +29,18 @@ from contract_graphrag.ingestion.extraction.prompt import (
 from contract_graphrag.ingestion.extraction.structured import StructuredLLM
 
 
-def extract_header(chunk: dict, llm: StructuredLLM) -> ContractHeader:
-    """Pass 1: title, dates and parties from the first chunk (the preamble)."""
+def extract_header(chunks: list[dict], llm: StructuredLLM) -> ContractHeader:
+    """Pass 1: title, dates and parties from these chunks (the preamble)."""
     return llm.parse(
         instructions=HEADER_INSTRUCTIONS,
-        text=chunk["text"],
+        text="\n\n".join(chunk["text"] for chunk in chunks),
         shape=ContractHeader,
-        what=f"chunk {chunk['id']}",
+        what=f"chunk {chunks[0]['id']}",
     )
 
 
 def extract_dates(chunks: list[dict], llm: StructuredLLM) -> ContractDates:
-    """The agreement and effective dates, from the chunks of dates.date_chunks."""
+    """The agreement and effective dates, from the chunks of dates.opening_and_signatures."""
     return llm.parse(
         instructions=DATES_INSTRUCTIONS,
         text="\n\n".join(chunk["text"] for chunk in chunks),

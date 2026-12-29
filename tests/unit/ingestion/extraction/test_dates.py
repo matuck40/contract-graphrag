@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from contract_graphrag.ingestion.extraction.dates import date_chunks, with_dates
+from contract_graphrag.ingestion.extraction.dates import opening_and_signatures, with_dates
 from contract_graphrag.ingestion.extraction.facts import ContractDates, ContractHeader
 
 OPENING = {"id": "o", "text": "Endorsement Agreement, effective as of the date of the last signature. " + "x" * 5000}
@@ -26,11 +26,11 @@ def result(agreement=None, a_quote=None, effective=None, e_quote=None, own=None)
 
 
 def test_the_text_is_the_opening_and_the_signature_pages():
-    assert [c["id"] for c in date_chunks(CHUNKS)] == ["o", "s", "n"]
+    assert [c["id"] for c in opening_and_signatures(CHUNKS)] == ["o", "s", "n"]
     # Only the last signature pages, and no chunk twice.
     pages = [{"id": f"s{i}", "text": f"By: ________ {i}"} for i in range(6)]
-    assert [c["id"] for c in date_chunks([OPENING, *pages])] == ["o", "s3", "s4", "s5"]
-    assert [c["id"] for c in date_chunks([NAMES])] == ["n"]
+    assert [c["id"] for c in opening_and_signatures([OPENING, *pages])] == ["o", "s3", "s4", "s5"]
+    assert [c["id"] for c in opening_and_signatures([NAMES])] == ["n"]
 
 
 def test_a_date_by_the_signatures_is_found():

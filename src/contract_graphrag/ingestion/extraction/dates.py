@@ -1,6 +1,6 @@
 """The agreement date and the effective date, read on their own.
 
-What: dates_text picks the opening of the contract and its signature pages,
+What: opening_and_signatures picks the opening of the contract and its signature pages,
 and with_dates puts the dates read there into the header, each only if the
 passage that gives it is in that text and shows its year.
 
@@ -23,7 +23,7 @@ _SIGNATURE = re.compile(r"in witness whereof|\bby:|/s/|authori[sz]ed (?:signator
 _START_WORDS = re.compile(r"\b(?:effective|effect|force|commenc\w*|begin\w*|start\w*|as of)\b", re.I)
 
 
-def date_chunks(chunks: list[dict]) -> list[dict]:
+def opening_and_signatures(chunks: list[dict]) -> list[dict]:
     """The first chunks, until they hold OPENING_MIN_CHARS, then the last
     chunks after them that hold signatures."""
     size, end = 0, 0
@@ -45,7 +45,7 @@ def _proven(day: date | None, quote: str | None, read: list[dict]) -> bool:
 def with_dates(header: ContractHeader, dates: ContractDates, chunks: list[dict]) -> ContractHeader:
     """The header with the dates that are proven; a date not proven leaves
     the header's own as it is."""
-    read = date_chunks(chunks)
+    read = opening_and_signatures(chunks)
     found: dict[str, date | None] = {}
     if _proven(dates.agreement_date, dates.agreement_quote, read):
         found["agreement_date"] = dates.agreement_date

@@ -56,7 +56,7 @@ def test_header_is_returned_parsed():
         quote="SPONSORSHIP AGREEMENT",
     )
     llm = FakeLLM(header)
-    assert extract_header(CHUNK, llm) == header
+    assert extract_header([CHUNK], llm) == header
     assert llm.calls[0]["shape"] is ContractHeader
 
 
