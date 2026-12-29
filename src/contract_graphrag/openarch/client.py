@@ -19,6 +19,9 @@ hand in the Swagger page (http://localhost:8080/swagger-ui/index.html):
                     or PUT /api/documents/{child id}   (replace its Parquet)
     wait_for_indexing  GET /api/query/waitForFullTextSearchIndexing
     vector_search   POST   /api/query/embeddings
+    file_name       GET    /api/documents/{id}                        (404 = none)
+    chunks          vector_search, for every chunk of one contract
+    pdf             GET    /api/download/{id}/sysfile_blob/{file name}
 
 How one contract goes in: folder and SysFile record (MongoDB) -> upload the
 PDF and attach it -> mixin SysHasEmbeddings -> upload the Parquet and attach
@@ -37,6 +40,9 @@ import httpx2
 from contract_graphrag.openarch.config import OpenArchSettings
 from contract_graphrag.openarch.constants import EMBEDDING_TYPE, EMBEDDINGS_DOC_NAME, MAX_NAME_LENGTH
 from contract_graphrag.openarch.exceptions import OpenArchError
+
+# More than any contract has (the longest of the 130 used so far: 235).
+MAX_CHUNKS = 1000
 
 
 def document_name(name: str) -> str:
@@ -240,3 +246,29 @@ class OpenArchClient:
             doc_id = str(uuid.UUID(doc_id))
             body["query"] = f"SELECT * FROM SysContent WHERE sys_id = '{doc_id}'"  # noqa: S608 (a UUID, checked above)
         return self._call("POST", "/api/query/embeddings", json=body).json()["embeddings"]
+
+    # --- Reading a contract back -------------------------------------------
+
+    def file_name(self, doc_id: str) -> str | None:
+        """The name of the file attached to a document, or None if there is no
+        such document or it has no file. sys_name can be a shortened one
+        (document_name); this is the original."""
+        url = f"/api/documents/{doc_id}"
+        response = self._send("GET", url)
+        if response.status_code == 404:
+            return None
+        if response.status_code >= 400:
+            raise OpenArchError(f"GET {url} -> {response.status_code}: {response.text[:500]}")
+        return (response.json().get("sysfile_blob") or {}).get("filename")
+
+    def chunks(self, doc_id: str, dimensions: int) -> dict[str, str]:
+        """Every chunk of a contract, id → text, in no useful order."""
+        # Any non-zero vector works: the limit is above the number of chunks,
+        # so how close each one is does not matter.
+        probe = [0.0] * (dimensions - 1) + [1.0]
+        hits = self.vector_search(probe, limit=MAX_CHUNKS, doc_id=doc_id)
+        return {hit["sysembed_id"]: hit["sysembed_text"] for hit in hits}
+
+    def pdf(self, doc_id: str, file_name: str) -> bytes:
+        """The bytes of the contract's PDF."""
+        return self._call("GET", f"/api/download/{doc_id}/sysfile_blob/{quote(file_name, safe='')}").content

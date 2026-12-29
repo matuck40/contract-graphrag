@@ -19,7 +19,8 @@ import httpx2
 import pytest
 from pydantic import ValidationError
 
-from contract_graphrag.ingestion.chunking import Chunk, chunk_id
+from contract_graphrag.chunks import chunk_id
+from contract_graphrag.ingestion.chunking import Chunk
 from contract_graphrag.ingestion.parquet import write_embeddings_parquet
 from contract_graphrag.openarch.client import OpenArchClient
 from contract_graphrag.openarch.config import get_openarch_settings

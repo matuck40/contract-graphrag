@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!-- The web page of phase 14: one file, no build step. It asks through
-     POST /ask (spec 6.2) and shows the answer with its sources. Text from the
+     POST /ask (spec 6.2) and shows the answer with its sources; a click on a
+     source opens its contract at the quote (phase 19). Text from the
      model and from the contracts is always set with textContent, never as
      markup (decision D3 of the phase 14 plan). -->
 <html lang="en">
@@ -36,11 +37,15 @@
   .answer { white-space: pre-wrap; margin: 0; }
   .error { color: var(--error); }
   .sources { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
-  .source { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+  /* A whole source is one button, so its parts are spans shown as blocks. */
+  .source { display: block; width: 100%; text-align: left; padding: 10px 12px; }
+  .source > span { display: block; }
+  .source[aria-expanded="true"] { border-color: var(--quote); }
   .contract { font-weight: 600; }
   .parties { color: var(--muted); font-size: 14px; }
-  .where { font: 11px/1.4 Menlo, Consolas, monospace; color: var(--muted); margin-top: 8px; overflow-wrap: anywhere; }
-  blockquote { margin: 6px 0 0; padding-left: 10px; border-left: 3px solid var(--quote); }
+  .where { font: 11px/1.4 Menlo, Consolas, monospace; color: var(--muted); margin: 0; overflow-wrap: anywhere; }
+  .quote { margin-top: 6px; padding-left: 10px; border-left: 3px solid var(--quote); }
+  .open { margin-top: 8px; color: var(--accent); font-size: 14px; }
   .none { color: var(--muted); margin: 12px 0 0; font-size: 14px; }
   form {
     position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg);
@@ -53,6 +58,24 @@
   }
   textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   .actions { display: flex; gap: 8px; align-items: start; }
+  /* The contract, beside the answer; over it when the screen has no room. */
+  #panel {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(640px, 100%); z-index: 1;
+    display: flex; flex-direction: column; background: var(--bg); border-left: 1px solid var(--line);
+  }
+  #panel[hidden] { display: none; }
+  #panel header, #panel footer { padding: 12px 20px; }
+  #panel header { border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: start; }
+  #panel header > div { flex: 1; min-width: 0; }
+  #panel footer { border-top: 1px solid var(--line); }
+  #panel h2 { font-size: 16px; margin: 0; }
+  #panel a { color: var(--accent); font-size: 14px; }
+  #text { flex: 1; overflow-y: auto; margin: 0; padding: 20px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
+  mark { background: #5a3d12; color: var(--text); border-radius: 2px; box-shadow: 0 0 0 3px #5a3d12; }
+  @media (min-width: 1200px) {
+    body.reading main { margin-right: 640px; margin-left: auto; }
+    body.reading form { right: 640px; }
+  }
   .status { max-width: 760px; margin: 6px auto 0; color: var(--muted); font-size: 13px; min-height: 1.2em; }
 </style>
 </head>
@@ -82,6 +105,19 @@
   <p class="status" id="status" role="status" aria-live="polite"></p>
 </form>
 
+<aside id="panel" aria-labelledby="panel-title" hidden>
+  <header>
+    <div>
+      <h2 id="panel-title"></h2>
+      <div class="parties" id="panel-parties"></div>
+      <a id="panel-pdf" target="_blank" rel="noopener">Original PDF</a>
+    </div>
+    <button type="button" id="close">Close</button>
+  </header>
+  <div id="text" tabindex="0" role="region" aria-label="Text of the contract"></div>
+  <footer><p class="where" id="panel-ids"></p></footer>
+</aside>
+
 <script>
   // The conversation lives here: the thread_id of the last answer goes with
   // the next question, so a follow-up continues it (decision D4).
@@ -92,7 +128,10 @@
   const send = document.getElementById("send");
   const turns = document.getElementById("turns");
   const status = document.getElementById("status");
-  const buttons = document.querySelectorAll("button");
+  const panel = document.getElementById("panel");
+  const text = document.getElementById("text");
+  const closeButton = document.getElementById("close");
+  const buttons = document.querySelectorAll("main button, form button");
 
   // While an answer is pending, every button waits too: "New conversation"
   // would be undone by the late answer's thread_id, and an example would
@@ -124,16 +163,95 @@
     }
     const list = el("ol", "sources");
     for (const source of sources) {
-      const item = el("li", "source");
+      const item = el("button", "source");
+      item.type = "button";
+      item.setAttribute("aria-expanded", "false");
       // Several contracts share a title, so the parties are shown with it.
-      if (source.title) item.append(el("div", "contract", source.title));
-      if (source.parties.length) item.append(el("div", "parties", source.parties.join(" · ")));
-      item.append(el("blockquote", "", source.quote));
-      item.append(el("div", "where", `${source.doc_id} · ${source.chunk_id}`));
-      list.append(item);
+      if (source.title) item.append(el("span", "contract", source.title));
+      if (source.parties.length) item.append(el("span", "parties", source.parties.join(" · ")));
+      item.append(el("span", "quote", source.quote));
+      item.append(el("span", "open", "Read it in the contract"));
+      item.addEventListener("click", () => openSource(source, item));
+      const line = el("li");
+      line.append(item);
+      list.append(line);
     }
     turn.append(list);
   }
+
+  // The source whose contract is open: its button gets the focus back on
+  // close, and a late answer for another one is thrown away.
+  let opened = null;
+
+  // Where the panel lies over the page (the CSS above puts it beside from
+  // 1200px on), what it hides must not get the focus or a click.
+  const beside = matchMedia("(min-width: 1200px)");
+  function setBehind() {
+    for (const node of document.querySelectorAll("main, form")) node.inert = opened !== null && !beside.matches;
+  }
+  beside.addEventListener("change", setBehind);
+
+  async function openSource(source, button) {
+    // The focus stays with the new source: giving it back to the last one
+    // would scroll the page away from the click.
+    opened?.setAttribute("aria-expanded", "false");
+    opened = button;
+    button.setAttribute("aria-expanded", "true");
+    setBehind();
+    const contract = `/contracts/${encodeURIComponent(source.doc_id)}`;
+    document.getElementById("panel-title").textContent = source.title || "Contract";
+    document.getElementById("panel-parties").textContent = source.parties.join(" · ");
+    const pdf = document.getElementById("panel-pdf");
+    pdf.href = `${contract}/pdf`;
+    pdf.hidden = false;
+    document.getElementById("panel-ids").textContent = `contract ${source.doc_id} · chunk ${source.chunk_id}`;
+    text.replaceChildren(el("p", "none", "Opening the contract…"));
+    panel.hidden = false;
+    document.body.classList.add("reading");
+    closeButton.focus();
+
+    let shown, unknown = false;
+    try {
+      const query = new URLSearchParams({ chunk_id: source.chunk_id, quote: source.quote });
+      const response = await fetch(`${contract}/passage?${query}`);
+      const body = await response.json().catch(() => null);
+      if (response.ok) shown = [body.before, el("mark", "", body.quote), body.after];
+      else shown = [el("p", "error", passageError(response.status, body))];
+      unknown = response.status === 404 && body?.detail === "No contract has this id.";
+    } catch {
+      shown = [el("p", "error", "The server could not be reached.")];
+    }
+    if (opened !== button) return;
+    text.replaceChildren(...shown); // a string becomes a text node, never markup
+    pdf.hidden = unknown; // no contract, no PDF
+    const mark = text.querySelector("mark");
+    // A quote taller than the panel is read from its beginning.
+    const tall = mark && mark.getBoundingClientRect().height > text.clientHeight;
+    mark?.scrollIntoView({ block: tall ? "start" : "center" });
+  }
+
+  function passageError(status, body) {
+    if (status === 503) return "The contracts cannot be read right now. Try again later.";
+    if (status === 404 && body) return body.detail;
+    return "This passage could not be opened.";
+  }
+
+  function closePanel() {
+    if (!opened) return;
+    const button = opened;
+    opened = null;
+    setBehind(); // first: what is inert cannot take the focus
+    button.setAttribute("aria-expanded", "false");
+    button.focus();
+    panel.hidden = true;
+    document.body.classList.remove("reading");
+    text.replaceChildren();
+  }
+
+  closeButton.addEventListener("click", closePanel);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closePanel();
+  });
 
   async function ask(question) {
     const turn = el("section", "turn");
@@ -184,6 +302,7 @@
 
   document.getElementById("new").addEventListener("click", () => {
     threadId = null;
+    closePanel();
     turns.replaceChildren();
     status.textContent = "";
     input.focus();

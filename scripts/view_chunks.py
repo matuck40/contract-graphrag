@@ -17,12 +17,12 @@ import json
 from html import escape
 from pathlib import Path
 
+from contract_graphrag.chunks import CHUNK_OVERLAP as OVERLAP
 from contract_graphrag.config import get_settings
 from contract_graphrag.ingestion.subset import saved_files
 
 CHUNKS_DIR = Path("data/interim/chunks")
 OUTPUT = Path("data/interim/chunks.html")
-OVERLAP = 300  # must match split_into_chunks' default overlap
 
 # Dark theme; the overlap is shown in amber so it stands out from the text.
 STYLE = """
