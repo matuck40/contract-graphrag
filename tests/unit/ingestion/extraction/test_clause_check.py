@@ -264,6 +264,72 @@ def test_a_stopped_run_keeps_the_paid_verdicts_and_the_checked_graph(tmp_path):
     assert (dirs["out_dir"] / "X.json").read_text() == "the last good check"
 
 
+# A second quote of the same category, found later in the contract, that
+# concerns A Inc. only.
+OTHER = {
+    "category": "Third Party Beneficiary",
+    "quote": "Affiliates of A Inc. may enforce this Agreement",
+    "chunk_id": "c3",
+    "binds": [],
+    "benefits": ["A Inc."],
+}
+CHUNKS_4 = [*CHUNKS, {"id": "c3", "index": 3, "section": None, "text": OTHER["quote"] + "."}]
+
+
+def test_when_the_first_quote_is_rejected_the_next_one_is_checked():
+    # 28 of the 36 clauses the check lost on the 70 new contracts had a wrong
+    # passage as their first quote ("Time is of the essence" as Anti-Assignment).
+    graph, verdicts = check_contract(_graph(), CHUNKS_4, ScriptedLLM({PASSAGE_1}), others=[OTHER])
+    (tpb,) = [c for c in graph.clauses if c.category == "Third Party Beneficiary"]
+    assert (tpb.text, tpb.chunk_id) == (OTHER["quote"], "c3")
+    assert [(v["quote"], v["fits"]) for v in verdicts] == [
+        (PASSAGE_1, False),
+        (OTHER["quote"], True),
+        (PASSAGE_2, True),
+    ]
+    # Every edge comes from a quote that was not rejected.
+    edges = {
+        (r.type, r.target if r.source == TPB else r.source, r.chunk_id)
+        for r in graph.relationships
+        if TPB in (r.source, r.target)
+    }
+    assert edges == {("HAS_CLAUSE", KEY, "c3"), ("BENEFITS", "A Inc.", "c3")}
+
+
+def test_the_other_quotes_cost_nothing_when_the_first_one_fits():
+    llm = ScriptedLLM()
+    graph, _ = check_contract(_graph(), CHUNKS_4, llm, others=[OTHER])
+    assert graph == _graph()
+    assert len(llm.calls) == 2
+
+
+def test_a_clause_with_every_quote_rejected_is_dropped():
+    graph, verdicts = check_contract(_graph(), CHUNKS_4, ScriptedLLM({"Third Party Beneficiary"}), others=[OTHER])
+    assert [c.category for c in graph.clauses] == ["Termination For Convenience"]
+    assert [v["fits"] for v in verdicts] == [False, False, True]
+
+
+def test_check_file_takes_the_other_quotes_from_the_extraction_report(tmp_path):
+    dirs = _dirs(tmp_path)
+    (dirs["chunks_dir"] / "X.json").write_text(json.dumps(CHUNKS_4))
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "X.json").write_text(json.dumps({"other_quotes": [OTHER]}))
+    check_file("X.json", ScriptedLLM({PASSAGE_1}), reports_dir=reports, **dirs)
+    graph = ContractGraph.model_validate_json((dirs["out_dir"] / "X.json").read_text())
+    assert OTHER["quote"] in [c.text for c in graph.clauses]
+
+
+def test_a_report_without_other_quotes_still_checks(tmp_path):
+    # Reports written before the other quotes were kept, or no report at all.
+    dirs = _dirs(tmp_path)
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    assert len(check_file("X.json", ScriptedLLM(), reports_dir=reports, **dirs)) == 2
+    (reports / "X.json").write_text(json.dumps({"kept": 3}))
+    assert len(check_file("X.json", ScriptedLLM(), reports_dir=reports, **dirs)) == 2
+
+
 def test_the_extraction_and_the_check_read_the_categories_the_same_way():
     # The check knew that excluding consequential damages is a Cap On
     # Liability; the extraction did not, and never proposed those clauses.

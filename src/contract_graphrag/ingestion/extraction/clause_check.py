@@ -5,8 +5,10 @@ Run (after the extraction, before the load and the evaluation):
 
 What: for each clause in a contract graph, the LLM is asked whether the
 passage it came from answers its CUAD category's question with yes. A clause
-that does not fit is dropped from the graph with its HAS_CLAUSE, BINDS and
-BENEFITS edges. In the folder of the extraction model (run_dirs.py), reads
+that does not fit gives its place to the next quote of its category in the
+contract, if there is one (`other_quotes` in the extraction's report), and
+that one is checked too. When none fits, the clause is dropped with its
+HAS_CLAUSE, BINDS and BENEFITS edges. In the folder of the extraction model (run_dirs.py), reads
 the graphs of the extraction (facts/), writes the checked graphs to
 facts_checked/ (what the load and the evaluation read) and every verdict,
 with its quote and reason, to clause_checks/. The extraction's own output is never changed,
@@ -28,7 +30,7 @@ import sys
 from pathlib import Path
 
 from contract_graphrag.config import get_settings
-from contract_graphrag.graph_model.schema import ContractGraph
+from contract_graphrag.graph_model.schema import ClauseNode, ContractGraph
 from contract_graphrag.ingestion.extraction.extract import CHUNKS_DIR, load_chunks
 from contract_graphrag.ingestion.extraction.llm import check_clause
 from contract_graphrag.ingestion.extraction.prompt import CHECK_INSTRUCTIONS
@@ -59,10 +61,49 @@ def drop_clauses(graph: ContractGraph, clause_ids: set[str]) -> ContractGraph:
     return ContractGraph.model_validate(data)
 
 
+def replace_quote(graph: ContractGraph, clause: ClauseNode, rejected: list[str], fitting: list[dict]) -> ContractGraph:
+    """The graph with the clause resting on fitting[0], after its earlier quotes were rejected.
+
+    rejected: the chunks of the rejected quotes, whose BINDS and BENEFITS edges
+    go. fitting: the accepted quote and the ones after it, which bring theirs.
+    """
+    chosen = fitting[0]
+    data = graph.model_dump()
+    for node in data["clauses"]:
+        if node["clause_id"] == clause.clause_id:
+            node.update(text=chosen["quote"], chunk_id=chosen["chunk_id"])
+
+    kept, edges = [], {}
+    for rel in data["relationships"]:
+        if rel["type"] == "HAS_CLAUSE" and rel["target"] == clause.clause_id:
+            kept.append({**rel, "chunk_id": chosen["chunk_id"]})
+        elif rel["source"] != clause.clause_id:
+            kept.append(rel)
+        elif rel["chunk_id"] not in rejected:
+            edges[rel["type"], rel["target"]] = rel["chunk_id"]
+    for other in fitting:
+        for rel_type, names in (("BINDS", other["binds"]), ("BENEFITS", other["benefits"])):
+            for name in names:
+                edges.setdefault((rel_type, name), other["chunk_id"])
+    data["relationships"] = kept + [
+        {"type": rel_type, "source": clause.clause_id, "target": name, "chunk_id": chunk_id}
+        for (rel_type, name), chunk_id in edges.items()
+    ]
+    return ContractGraph.model_validate(data)
+
+
 def check_contract(
-    graph: ContractGraph, chunks: list[dict], llm: StructuredLLM, *, saved: list[dict] | None = None
+    graph: ContractGraph,
+    chunks: list[dict],
+    llm: StructuredLLM,
+    *,
+    saved: list[dict] | None = None,
+    others: list[dict] | None = None,
 ) -> tuple[ContractGraph, list[dict]]:
-    """(the graph without the clauses that do not fit, one verdict per clause).
+    """(the graph without the clauses that do not fit, one verdict per quote asked about).
+
+    others: the later quotes of each category (BuildReport.other_quotes). They
+    are asked about, in order, only while the ones before them do not fit.
 
     A saved verdict is reused when its clause has the same id and quote and
     it came from the same instructions, model and effort; otherwise the clause is
@@ -74,8 +115,10 @@ def check_contract(
         for v in saved or []
         if v.get("prompt") == CHECK_PROMPT_ID and v.get("model") == llm.model and v.get("effort") == llm.effort
     }
-    verdicts = []
-    for clause in graph.clauses:
+    verdicts: list[dict] = []
+
+    def fits(clause: ClauseNode) -> bool:
+        """The verdict on one quote, saved or asked now; recorded in verdicts."""
         verdict = known.get((clause.clause_id, clause.text))
         if verdict is None:
             try:
@@ -94,8 +137,23 @@ def check_contract(
                 "effort": llm.effort,
             }
         verdicts.append(verdict)
-    rejected = {str(v["clause_id"]) for v in verdicts if not v["fits"]}
-    return drop_clauses(graph, rejected), verdicts
+        return bool(verdict["fits"])
+
+    checked = graph
+    for clause in graph.clauses:
+        if fits(clause):
+            continue
+        # The first quote does not fit: try the next ones of its category.
+        rejected = [clause.chunk_id]
+        later = [other for other in others or [] if other["category"] == clause.category]
+        for n, other in enumerate(later):
+            if fits(clause.model_copy(update={"text": other["quote"], "chunk_id": other["chunk_id"]})):
+                checked = replace_quote(checked, clause, rejected, later[n:])
+                break
+            rejected.append(other["chunk_id"])
+        else:
+            checked = drop_clauses(checked, {clause.clause_id})
+    return checked, verdicts
 
 
 def stale_checks(facts_dir: Path, checked_paths: list[Path]) -> list[str]:
@@ -117,17 +175,21 @@ def check_file(
     facts_dir: Path,
     checks_dir: Path,
     out_dir: Path,
+    reports_dir: Path | None = None,
     chunks_dir: Path = CHUNKS_DIR,
 ) -> list[dict]:
     """Check one contract: facts_dir/name in, out_dir/name and checks_dir/name
-    out; returns the verdicts. If the LLM fails on a clause, the verdicts
+    out; returns the verdicts. The other quotes of each category come from
+    the extraction's report, reports_dir/name, if it has them. If the LLM fails on a clause, the verdicts
     already paid for are saved, no checked graph is written, and the
     error goes on to the caller: CheckFailed, or RunStopped as it came."""
     checks = checks_dir / name
     saved = json.loads(checks.read_text(encoding="utf-8")) if checks.exists() else []
     graph = ContractGraph.model_validate_json((facts_dir / name).read_text(encoding="utf-8"))
+    report = reports_dir / name if reports_dir else None
+    others = json.loads(report.read_text(encoding="utf-8")).get("other_quotes") if report and report.exists() else None
     try:
-        checked, verdicts = check_contract(graph, load_chunks(chunks_dir / name), llm, saved=saved)
+        checked, verdicts = check_contract(graph, load_chunks(chunks_dir / name), llm, saved=saved, others=others)
     except CheckFailed as failed:
         # Keep the new answers and the older ones for the clauses not reached.
         answered = {(v["clause_id"], v["quote"]) for v in failed.verdicts}
@@ -167,6 +229,7 @@ def main() -> None:
                 facts_dir=dirs.facts,
                 checks_dir=dirs.checks,
                 out_dir=dirs.checked,
+                reports_dir=dirs.reports,
             )
         except ExtractionError as error:
             # No checked graph for this contract: a stale one would look current.
@@ -179,11 +242,15 @@ def main() -> None:
                 f"{Path(name).stem}\n  STOPPED: {error}\n"
                 f"Verdicts already given are saved: run it again to go on. {llm.usage}"
             ) from error
-        rejected = [v for v in verdicts if not v["fits"]]
-        dropped, total = dropped + len(rejected), total + len(verdicts)
-        print(f"{Path(name).stem}: {len(verdicts) - len(rejected)} of {len(verdicts)} clauses kept")
-        for v in rejected:
-            print(f"  dropped {v['category']}: {v['reason']}")
+        # One clause can have several verdicts: it is kept if one of its quotes fits.
+        found = {v["clause_id"] for v in verdicts}
+        kept = {v["clause_id"] for v in verdicts if v["fits"]}
+        dropped, total = dropped + len(found - kept), total + len(found)
+        print(f"{Path(name).stem}: {len(kept)} of {len(found)} clauses kept")
+        for v in verdicts:
+            if not v["fits"]:
+                what = "another quote used for" if v["clause_id"] in kept else "dropped"
+                print(f"  {what} {v['category']}: {v['reason']}")
 
     print(f"\n{dropped} of {total} clauses dropped, {failures} contracts failed; model {llm.model}, {llm.usage}")
     sys.exit(1 if failures else 0)
