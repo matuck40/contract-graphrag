@@ -22,7 +22,12 @@ from contract_graphrag.ingestion.extraction.clause_check import (
 )
 from contract_graphrag.ingestion.extraction.facts import ClauseVerdict
 from contract_graphrag.ingestion.extraction.llm import check_clause
-from contract_graphrag.ingestion.extraction.prompt import CATEGORY_DEFINITIONS, CHECK_INSTRUCTIONS
+from contract_graphrag.ingestion.extraction.prompt import (
+    CATEGORY_DEFINITIONS,
+    CHECK_INSTRUCTIONS,
+    CHUNK_INSTRUCTIONS,
+    CUAD_READINGS,
+)
 from contract_graphrag.ingestion.extraction.structured import ExtractionError, RunStopped, TokenUsage
 
 KEY = "TEST_CONTRACT"
@@ -257,3 +262,16 @@ def test_a_stopped_run_keeps_the_paid_verdicts_and_the_checked_graph(tmp_path):
         check_file("X.json", ScriptedLLM(fail_on="Termination For Convenience", error=RunStopped), **dirs)
     assert len(json.loads((dirs["checks_dir"] / "X.json").read_text())) == 1
     assert (dirs["out_dir"] / "X.json").read_text() == "the last good check"
+
+
+def test_the_extraction_and_the_check_read_the_categories_the_same_way():
+    # The check knew that excluding consequential damages is a Cap On
+    # Liability; the extraction did not, and never proposed those clauses.
+    assert CUAD_READINGS in CHECK_INSTRUCTIONS
+    assert CUAD_READINGS in CHUNK_INSTRUCTIONS
+
+
+def test_a_plain_indemnity_is_not_uncapped_liability():
+    # Read as one, it gave 19 of the 33 extra Uncapped Liability clauses of the
+    # 100 development contracts.
+    assert "A plain promise to indemnify" in CUAD_READINGS
