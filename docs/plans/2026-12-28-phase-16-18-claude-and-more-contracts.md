@@ -230,3 +230,15 @@ The 510 CUAD contracts are split once, before any new one is read:
   6. The saved files keep the scores from before the correction; the results page says so.
 - Task 8, 2026-12-29: the lists are in `src/contract_graphrag/ingestion/contract_lists.json`, drawn once by `draw_lists.py` with seed 18, from file names and party names only. The plan said "at random"; the draw is by company instead: contracts that share a company, by its name in CUAD, go to the same side, or the test set could hold a sibling of a contract already tuned on. Three contracts share a company with the first 30 and are dev contracts for that reason. `dev` is saved as two lists, `dev_first` (the 30 the golden set is right for) and `dev_new` (70); every command still works on `dev_first`.
 - Found on the way, for Task 9: the reader of CUAD's dates fails on at least one contract outside the first 30, and the extraction evaluation matches contracts by a stricter name than `match_key`.
+- Task 9, 2026-12-29: the 70 `dev_new` contracts were extracted and checked with Haiku; none failed. The date reader and the name matching are fixed, and `CONTRACT_LIST` chooses the list. Cost: US$ 0.50 measured for 54 of them and two checks; the first 16 ran in a session that ended early and its log was lost, estimated at US$ 0.15 to 0.23.
+
+  | Field, precision / recall | first 30 | 70 new |
+  |---|---|---|
+  | parties | 95% / 94% | 87% / 70% |
+  | agreement_date | 84% / 67% | 93% / 66% |
+  | effective_date | 100% / 87% | 97% / 64% |
+  | expiration_date | 100% / 25% | 90% / 22% |
+  | governing_law | 100% / 92% | 89% / 82% |
+  | clauses | 76% / 74% | 77% / 75% |
+
+  The clause prompts were tuned on the first 30 and score the same on contracts they had never seen. Parties and law fall for two reasons. One is the reading of CUAD: a defined term read as a party ("Shareholder and PDMC"), a typo of the table ("Slicon Smelters"), "Ontario" against "Ontario, Canada". The other is real: contracts with many parties lose some of them (10 in the Tallgrass joint filing alone). Effective dates are missed more often, and that is real until each case is read.
