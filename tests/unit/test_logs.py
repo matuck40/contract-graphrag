@@ -8,7 +8,7 @@ import structlog
 from api_fakes import answer, client
 from neo4j.exceptions import ServiceUnavailable
 
-from contract_graphrag.chat.agent.agent import AgentLimitError, Source
+from contract_graphrag.chat.agent.agent import AgentLimitError, Source, Step
 from contract_graphrag.logs import _request_id, configure_logging
 
 
@@ -200,3 +200,22 @@ def test_a_sent_request_id_with_a_control_character_is_replaced():
     # Review finding 4: it would break the line it is written into.
     assert _request_id("ui\t42") != "ui\t42"
     assert _request_id("ui-42") == "ui-42"
+
+
+def test_a_streamed_question_keeps_its_ids_and_hides_the_tool_input(capfd):
+    # The agent runs in a thread of its own (phase 20): its lines must still
+    # carry the ids, and what the LLM asks a tool may hold client data.
+    step = Step(tool="search_chunks", input={"query": CLIENT_QUESTION})
+
+    def fails(question, thread_id):
+        raise KeyError("structured_response")
+
+    for ask in (None, fails):
+        response = client(ask, steps=[step]).post("/ask/stream", json={"question": CLIENT_QUESTION, "thread_id": "abc"})
+        output = capfd.readouterr().err
+        assert "SECRET CLIENT QUESTION" not in output
+        logged = lines(output)
+        assert {x["request_id"] for x in logged} == {response.headers["X-Request-ID"]}
+        assert all(x["thread_id"] == "abc" for x in logged if x["event"] != "request")
+        last = "unexpected_error" if ask else "ask_answered"
+        assert last in [x["event"] for x in logged]

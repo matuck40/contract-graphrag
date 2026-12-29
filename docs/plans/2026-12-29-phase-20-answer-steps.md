@@ -48,8 +48,8 @@ browser ── POST /ask/stream ──► worker thread: the same agent, the sam
 
 ### Task 2: `POST /ask/stream`
 
-- [ ] Test first: steps, then the answer, one JSON per line; 409, 503, 504 and 500 as an error line with the detail of `POST /ask`; 422 as a status; the conversation is freed after an error and when the reader leaves; the log lines keep their `request_id` and `thread_id`, and never hold the input of a tool.
-- [ ] **Review:** with a slow fake agent, the lines arrive one at a time.
+- [x] Test first: steps, then the answer, one JSON per line; 409, 503, 504 and 500 as an error line with the detail of `POST /ask`; 422 as a status; the conversation is freed after an error and when the reader leaves; the log lines keep their `request_id` and `thread_id`, and never hold the input of a tool.
+- [x] **Review:** with a slow fake agent, the lines arrive one at a time.
 
 ### Task 3: The page
 

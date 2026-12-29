@@ -23,8 +23,8 @@ class FakeSaver:
 def test_get_ask_creates_the_tables_and_hands_the_limits_to_the_agent(monkeypatch):
     seen = {}
 
-    def ask(agent, question, thread_id, limits):
-        seen.update(agent=agent, question=question, thread_id=thread_id, limits=limits)
+    def ask(agent, question, thread_id, limits, on_step):
+        seen.update(agent=agent, question=question, thread_id=thread_id, limits=limits, on_step=on_step)
         return "the answer"
 
     monkeypatch.setattr(dependencies, "ask", ask)
@@ -32,8 +32,14 @@ def test_get_ask_creates_the_tables_and_hands_the_limits_to_the_agent(monkeypatc
     agent = object()
     clients = cast(Clients, SimpleNamespace(saver=saver, agent=agent, limits=LIMITS))
 
-    result = dependencies.get_ask(clients)("Which contracts?", "t1")
+    result = dependencies.get_ask(clients)("Which contracts?", "t1", print)
 
     assert result == "the answer"
     assert saver.tables_ensured
-    assert seen == {"agent": agent, "question": "Which contracts?", "thread_id": "t1", "limits": LIMITS}
+    assert seen == {
+        "agent": agent,
+        "question": "Which contracts?",
+        "thread_id": "t1",
+        "limits": LIMITS,
+        "on_step": print,
+    }
