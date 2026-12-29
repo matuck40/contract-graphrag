@@ -23,6 +23,7 @@ from contract_graphrag.ingestion.extraction.facts import (
     PartyFact,
 )
 from contract_graphrag.ingestion.extraction.structured import ExtractionError, RunStopped, TokenUsage
+from contract_graphrag.ingestion.subset import match_key
 
 KEY = "vitaminshoppe-test"
 CHUNKS: list[dict] = [
@@ -198,7 +199,9 @@ def test_header_reads_the_whole_preamble(tmp_path):
 
 def _run_extract(monkeypatch, llm) -> str | int | None:
     """The extract command for one model, with a fake LLM; its exit code."""
-    settings = SimpleNamespace(extraction_model=llm.model)
+    settings = SimpleNamespace(extraction_model=llm.model, contract_list="dev_first")
+    # The made-up contract of these tests stands for the whole list.
+    monkeypatch.setattr("contract_graphrag.ingestion.subset.list_keys", lambda name: {match_key(KEY)})
     monkeypatch.setattr(extract, "get_settings", lambda: settings)
     monkeypatch.setattr(extract, "extraction_llm", lambda settings: llm)
     monkeypatch.setattr(sys, "argv", ["extract"])

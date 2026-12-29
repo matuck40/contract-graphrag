@@ -34,6 +34,7 @@ from contract_graphrag.ingestion.extraction.llm import check_clause
 from contract_graphrag.ingestion.extraction.prompt import CHECK_INSTRUCTIONS
 from contract_graphrag.ingestion.extraction.run_dirs import run_dirs
 from contract_graphrag.ingestion.extraction.structured import ExtractionError, RunStopped, StructuredLLM, extraction_llm
+from contract_graphrag.ingestion.subset import saved_files
 
 # Which instructions gave a verdict: a saved verdict is reused only under the
 # same instructions, since new ones can change the answer.
@@ -97,12 +98,12 @@ def check_contract(
     return drop_clauses(graph, rejected), verdicts
 
 
-def stale_checks(facts_dir: Path, out_dir: Path) -> list[str]:
+def stale_checks(facts_dir: Path, checked_paths: list[Path]) -> list[str]:
     """Checked graphs that do not match the extraction: no extracted graph
     any more (its re-extraction failed), or an older check than the
     extraction. The load and the evaluation refuse to read them."""
     stale = []
-    for checked in sorted(out_dir.glob("*.json")):
+    for checked in checked_paths:
         extracted = facts_dir / checked.name
         if not extracted.exists() or checked.stat().st_mtime < extracted.stat().st_mtime:
             stale.append(checked.name)
@@ -147,7 +148,7 @@ def main() -> None:
 
     settings = get_settings()
     dirs = run_dirs(settings.extraction_model)
-    names = sorted(p.name for p in dirs.facts.glob("*.json"))
+    names = [p.name for p in saved_files(dirs.facts, settings.contract_list)]
     if opts.only:
         names = [n for n in names if opts.only.upper() in n.upper()]
     if not names:

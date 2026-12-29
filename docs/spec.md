@@ -315,6 +315,7 @@ Keys never appear in code or in the repository.
 |---|---|
 | `LLM_MODEL` | Chat model of the agent; a `claude-*` model is called at Anthropic, any other at OpenAI |
 | `EXTRACTION_MODEL` | Model of the extraction and the clause check; also names the folder of the graphs |
+| `CONTRACT_LIST` | The list of contracts the ingestion works on (`ingestion/contract_lists.json`); `dev_first`, the 30 of the golden set, by default |
 | `LLM_EFFORT`, `LLM_MAX_TOKENS` | Claude only: how much it thinks, and the longest answer |
 | `ANTHROPIC_API_KEY` | Claude only; without it, the SDK uses an `ant auth login` sign-in |
 | `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` (1024), `OPENAI_API_KEY` | Embedding model for chunks (ingestion) and questions (query time); must be the same in both |

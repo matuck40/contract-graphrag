@@ -38,7 +38,10 @@ def _cuad_date(text: str) -> set[str]:
     month, day, year = (int(g) for g in match.groups())
     if year < 100:
         year += 2000 if year < 50 else 1900
-    return {date(year, month, day).isoformat()}
+    try:
+        return {date(year, month, day).isoformat()}
+    except ValueError:  # one row of CUAD has a date that does not exist
+        return set()
 
 
 # A parenthesis holding a defined term ("Client", "Party A"): CUAD's alias.

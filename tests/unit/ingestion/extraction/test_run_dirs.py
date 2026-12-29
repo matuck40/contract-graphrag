@@ -29,7 +29,7 @@ def test_the_command_reads_the_extraction_models_folder(command, folder, monkeyp
 
 def test_the_audit_works_in_the_extraction_models_folder(monkeypatch):
     used = []
-    monkeypatch.setattr(clause_audit, "_sample", used.append)
+    monkeypatch.setattr(clause_audit, "_sample", lambda dirs, contract_list: used.append(dirs))
     monkeypatch.setattr(sys, "argv", ["clause_audit", "sample"])
     clause_audit.main()
     assert used == [run_dirs("extract-m")]

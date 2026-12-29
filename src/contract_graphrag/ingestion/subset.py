@@ -9,13 +9,12 @@ import json
 import re
 import unicodedata
 from pathlib import Path
-from typing import Literal
+
+from contract_graphrag.config import ListName
 
 # heldout: the test set, measured once and never tuned on. dev_first: the 30
 # contracts of phases 1 to 17. dev_new: 70 more to read and tune on. reserve:
 # not touched, a second test set for when this one is spent.
-ListName = Literal["heldout", "dev_first", "dev_new", "reserve"]
-
 LISTS_PATH = Path(__file__).with_name("contract_lists.json")
 
 # One file whose name in CUAD's table lacks its last words.
@@ -39,7 +38,16 @@ def match_key(file_name: str) -> str:
 def list_keys(name: ListName) -> set[str]:
     """The keys of the contracts in one list."""
     lists = json.loads(LISTS_PATH.read_text(encoding="utf-8"))["lists"]
+    lists["dev"] = lists["dev_first"] + lists["dev_new"]
     return {match_key(file_name) for file_name in lists[name]}
+
+
+def saved_files(folder: Path, name: ListName) -> list[Path]:
+    """The JSON files of one list's contracts in a folder, sorted. Every list
+    is saved in the same folders, one file per contract, so a command that
+    read them all would mix the lists."""
+    keys = list_keys(name)
+    return sorted(p for p in folder.glob("*.json") if match_key(p.stem) in keys)
 
 
 def pdfs_by_key(cuad_dir: Path) -> dict[str, Path]:

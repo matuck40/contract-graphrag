@@ -28,6 +28,7 @@ from contract_graphrag.ingestion.extraction.build import BuildReport, build_cont
 from contract_graphrag.ingestion.extraction.llm import extract_chunk, extract_header
 from contract_graphrag.ingestion.extraction.run_dirs import run_dirs
 from contract_graphrag.ingestion.extraction.structured import ExtractionError, RunStopped, StructuredLLM, extraction_llm
+from contract_graphrag.ingestion.subset import saved_files
 
 CHUNKS_DIR = Path("data/interim/chunks")  # written by phase 1, the same for every model
 
@@ -120,14 +121,14 @@ def main() -> None:
     )
     opts = args.parse_args()
 
-    paths = sorted(CHUNKS_DIR.glob("*.json"))
+    settings = get_settings()
+    paths = saved_files(CHUNKS_DIR, settings.contract_list)
     if opts.only:
         paths = [p for p in paths if opts.only.upper() in p.name.upper()]
     if not paths:
         raise SystemExit(
             f"No chunks match {opts.only!r} in {CHUNKS_DIR}" if opts.only else f"No chunks in {CHUNKS_DIR}"
         )
-    settings = get_settings()
     dirs = run_dirs(settings.extraction_model)
     if opts.skip_existing:
         paths = pending(paths, dirs.facts)

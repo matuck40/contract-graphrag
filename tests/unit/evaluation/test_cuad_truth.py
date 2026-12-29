@@ -83,3 +83,8 @@ def test_ground_truth_graph_matches_its_cuad_row():
     # The hand-written graph of spec 4.6 was made from this row: same facts.
     graph = ContractGraph.model_validate_json(FIXTURE.read_text())
     assert facts_for(graph) == truth_for(VITAMIN_ROW)
+
+
+def test_a_date_that_does_not_exist_is_no_date():
+    # One of the 510 rows of CUAD holds one: it must not stop the evaluation.
+    assert truth_for({"Agreement Date-Answer": "31/31/2005"})["agreement_date"] == set()

@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from contract_graphrag.evaluation import extraction_eval
 from contract_graphrag.evaluation.extraction_eval import duplicate_candidates, score
 from contract_graphrag.graph_model.schema import ContractGraph
+from contract_graphrag.ingestion.subset import list_keys, match_key
 
 
 def test_score_counts():
@@ -48,6 +49,7 @@ def test_the_evaluation_writes_only_in_the_models_folder(tmp_path, monkeypatch):
     # the first one and over the committed phase 3 report.
     monkeypatch.chdir(tmp_path)
     run = tmp_path / "data/interim/extractions/model-b"
+    name = min(list_keys("dev_first"))
     graph = ContractGraph.model_validate(
         {
             "contracts": [{"doc_id": "X", "title": "T"}],
@@ -59,9 +61,11 @@ def test_the_evaluation_writes_only_in_the_models_folder(tmp_path, monkeypatch):
     )
     for folder in ("facts", "facts_checked"):
         (run / folder).mkdir(parents=True)
-        (run / folder / "X.json").write_text(graph.model_dump_json(), encoding="utf-8")
-    monkeypatch.setattr(extraction_eval, "get_settings", lambda: SimpleNamespace(extraction_model="model-b"))
-    monkeypatch.setattr(extraction_eval, "cuad_rows", lambda: {"x": {}})
+        (run / folder / f"{name}.json").write_text(graph.model_dump_json(), encoding="utf-8")
+    monkeypatch.setattr(
+        extraction_eval, "get_settings", lambda: SimpleNamespace(extraction_model="model-b", contract_list="dev_first")
+    )
+    monkeypatch.setattr(extraction_eval, "cuad_rows", lambda: {match_key(name): {}})
     monkeypatch.setattr(extraction_eval, "truth_for", lambda row: {field: set() for field in extraction_eval.FIELDS})
     before = set(tmp_path.rglob("*"))
 

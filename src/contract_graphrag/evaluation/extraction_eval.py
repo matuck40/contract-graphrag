@@ -32,6 +32,7 @@ from contract_graphrag.graph_model.schema import ContractGraph
 from contract_graphrag.ingestion.extraction.clause_check import stale_checks
 from contract_graphrag.ingestion.extraction.run_dirs import run_dirs
 from contract_graphrag.ingestion.ingest import CUAD_DIR
+from contract_graphrag.ingestion.subset import match_key, saved_files
 
 CSV_PATH = CUAD_DIR / "master_clauses.csv"
 SIMILAR = 0.85  # decision D4: names at least this similar are duplicate candidates
@@ -78,10 +79,10 @@ def duplicate_candidates(names: list[str]) -> list[tuple[str, str]]:
     return sorted(pairs)
 
 
-def _discard_share(report_dir: Path) -> tuple[int, int]:
+def _discard_share(reports: list[Path]) -> tuple[int, int]:
     """(facts dropped by the checks, facts looked at), summed over contracts."""
     dropped = kept = 0
-    for path in report_dir.glob("*.json"):
+    for path in reports:
         report = json.loads(path.read_text(encoding="utf-8"))
         kept += report["kept"]
         dropped += len(report["discarded_quotes"]) + len(report["unknown_parties"]) + len(report["value_mismatches"])
@@ -93,16 +94,13 @@ def _pct(value: float | None) -> str:
 
 
 def cuad_rows() -> dict[str, dict]:
-    """The CUAD row of each contract, by contract key in lower case (file
-    names differ in case and extension between the CSV and the chunks)."""
+    """The CUAD row of each contract, by its match_key."""
     with CSV_PATH.open(encoding="utf-8") as handle:
-        return {row["Filename"].rsplit(".", 1)[0].lower(): row for row in csv.DictReader(handle)}
+        return {match_key(row["Filename"]): row for row in csv.DictReader(handle)}
 
 
-def _read_graphs(folder: Path) -> dict[str, ContractGraph]:
-    return {
-        p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8")) for p in sorted(folder.glob("*.json"))
-    }
+def _read_graphs(paths: list[Path]) -> dict[str, ContractGraph]:
+    return {p.stem: ContractGraph.model_validate_json(p.read_text(encoding="utf-8")) for p in paths}
 
 
 def _markdown(scores, per_contract, parties, dupes, dropped, total, model, unchecked) -> str:
@@ -166,37 +164,47 @@ def _markdown(scores, per_contract, parties, dupes, dropped, total, model, unche
 
 def main() -> None:
     # 1. Graphs as the load sees them (names normalized across contracts).
-    model = get_settings().extraction_model
+    settings = get_settings()
+    model, contract_list = settings.extraction_model, settings.contract_list
     dirs = run_dirs(model)
-    stale = stale_checks(dirs.facts, dirs.checked)
+    checked = saved_files(dirs.checked, contract_list)
+    stale = stale_checks(dirs.facts, checked)
     if stale:
         raise SystemExit(
             "These checked graphs do not match the extraction, run clause_check again: " + "; ".join(stale)
         )
-    graphs = _read_graphs(dirs.checked)
+    graphs = _read_graphs(checked)
     if not graphs:
         raise SystemExit(f"No checked contract graphs in {dirs.checked}: run the extraction and clause_check first")
     graphs = normalize_graphs(graphs)
 
     # 2. The CUAD row of each contract (file names differ in case and extension).
     rows = cuad_rows()
-    missing = [key for key in graphs if key.lower() not in rows]
+    missing = [key for key in graphs if match_key(key) not in rows]
     if missing:
         raise SystemExit("No CUAD row for: " + "; ".join(missing))
 
     # 3. Scores, duplicates and the quote-check share.
-    per_contract = {key: (facts_for(g), truth_for(rows[key.lower()])) for key, g in graphs.items()}
+    per_contract = {key: (facts_for(g), truth_for(rows[match_key(key)])) for key, g in graphs.items()}
     scores = score(list(per_contract.values()))
     parties = sorted({p.name for g in graphs.values() for p in g.parties})
     dupes = duplicate_candidates(parties)
-    dropped, total = _discard_share(dirs.reports)
+    dropped, total = _discard_share(saved_files(dirs.reports, contract_list))
     # Clauses as extracted (before the check): only clauses, so no need to normalize.
     unchecked = score(
-        [(facts_for(g), truth_for(rows[key.lower()])) for key, g in _read_graphs(dirs.facts).items() if key in graphs]
+        [
+            (facts_for(g), truth_for(rows[match_key(key)]))
+            for key, g in _read_graphs(saved_files(dirs.facts, contract_list)).items()
+            if key in graphs
+        ]
     )["clauses"]
 
-    # 4. Outputs: numbers for later comparison, and a report to read.
-    dirs.scores.write_text(
+    # 4. Outputs: numbers for later comparison, and a report to read. Any
+    #    list but the first 30 has its name in the file's.
+    suffix = "" if contract_list == "dev_first" else f"-{contract_list}"
+    scores_path = dirs.scores.with_stem(dirs.scores.stem + suffix)
+    report_path = dirs.report.with_stem(dirs.report.stem + suffix)
+    scores_path.write_text(
         json.dumps(
             {
                 "model": model,
@@ -210,14 +218,14 @@ def main() -> None:
             indent=2,
         )
     )
-    dirs.report.write_text(
+    report_path.write_text(
         _markdown(scores, per_contract, parties, dupes, dropped, total, model, unchecked), encoding="utf-8"
     )
 
     for field in FIELDS:
         s = scores[field]
         print(f"{field:16} precision {_pct(s['precision']):>4}  recall {_pct(s['recall']):>4}")
-    print(f"duplicate candidates {len(dupes)}; dropped {dropped}/{total}; written {dirs.report}")
+    print(f"duplicate candidates {len(dupes)}; dropped {dropped}/{total}; written {report_path}")
 
 
 if __name__ == "__main__":

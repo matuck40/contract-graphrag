@@ -12,6 +12,9 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
+# The lists of CUAD contracts (ingestion/contract_lists.json); "dev" is
+# dev_first and dev_new together.
+ListName = Literal["heldout", "dev_first", "dev_new", "dev", "reserve"]
 
 
 class Settings(BaseSettings):
@@ -32,6 +35,9 @@ class Settings(BaseSettings):
     # second also names the folder of the graphs (ingestion/extraction/run_dirs.py).
     llm_model: str = Field(default="claude-haiku-5-5", min_length=1)
     extraction_model: str = Field(default="claude-haiku-5-5", min_length=1)
+    # The contracts the ingestion and the extraction evaluation work on. The
+    # default is the 30 the golden set was made for.
+    contract_list: ListName = "dev_first"
     # Claude only: how much it thinks, and the most it may write in one answer
     # (its thinking counts towards the limit).
     llm_effort: Effort = "low"

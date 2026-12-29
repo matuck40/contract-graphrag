@@ -16,6 +16,7 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
+from contract_graphrag.config import get_settings
 from contract_graphrag.ingestion.chunking import Chunk, split_into_chunks
 from contract_graphrag.ingestion.clean import clean_markdown
 from contract_graphrag.ingestion.parse import parse_pdf
@@ -61,13 +62,13 @@ def main() -> None:
     # Read the command-line arguments.
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("contract", nargs="?", help="part of the PDF file name, e.g. VITAMIN")
-    args.add_argument("--all", action="store_true", help="run on all 30 contracts")
+    args.add_argument("--all", action="store_true", help="run on every contract of CONTRACT_LIST")
     args.add_argument("--show", type=int, default=0, help="print the text of N chunks")
     args.add_argument("--save", action="store_true", help="write the chunks to JSON")
     opts = args.parse_args()
 
     # Pick the contracts: all of the subset, or the one matching the name.
-    subset = select_subset(CUAD_DIR)
+    subset = select_subset(CUAD_DIR, get_settings().contract_list)
     if opts.all:
         pdfs = subset
     elif opts.contract:

@@ -198,7 +198,7 @@ def test_stale_checks_names_checked_graphs_older_than_or_without_an_extraction(t
         (checked / name).write_text("{}")
     (checked / "orphan.json").write_text("{}")
     os.utime(checked / "old.json", (1, 1))  # checked long before its extraction
-    assert stale_checks(facts_dir=facts, out_dir=checked) == ["old.json", "orphan.json"]
+    assert stale_checks(facts, sorted(checked.glob("*.json"))) == ["old.json", "orphan.json"]
 
 
 def _dirs(tmp_path):
