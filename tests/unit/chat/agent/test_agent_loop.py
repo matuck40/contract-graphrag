@@ -5,12 +5,12 @@ import json
 
 from fake_clients import unused_clients
 from fake_llm import ScriptedLLM, call, final
-from langchain_core.messages import SystemMessage
+from langchain_core.messages import AIMessage, SystemMessage
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel
 
-from contract_graphrag.chat.agent.agent import ask, build_agent
+from contract_graphrag.chat.agent.agent import Step, ask, build_agent
 from contract_graphrag.chat.agent.prompt import SYSTEM_PROMPT
 from contract_graphrag.chat.agent.sources import check_sources
 from contract_graphrag.chat.agent.tools import as_json, build_tools
@@ -110,3 +110,39 @@ def test_a_follow_up_may_cite_a_tool_result_of_an_earlier_question():
     assert second.tool_calls == []  # nothing called in this question
     kept, dropped = check_sources(second.sources, second.tool_results)
     assert [(s.doc_id, s.chunk_id) for s in kept] == [("d1", "c1")] and dropped == []
+
+
+# --- Phase 20: the steps, told as they happen. ---
+
+
+def test_a_step_is_told_before_its_tool_runs():
+    events = []
+
+    @tool
+    def filter_contracts(party: str) -> str:
+        """Count the contracts of a party."""
+        events.append("tool runs")
+        return "{}"
+
+    _llm, agent = make([call("filter_contracts", party="Excite"), final("Three.")], tools=[filter_contracts])
+    ask(agent, "How many?", thread_id="t1", limits=DEFAULT_LIMITS, on_step=events.append)
+    assert events == [Step(tool="filter_contracts", input={"party": "Excite"}), "tool runs"]
+
+
+def test_every_tool_call_is_one_step_and_a_follow_up_tells_only_its_own():
+    two = AIMessage(
+        content="",
+        tool_calls=[
+            {"id": "a", "name": "filter_contracts", "args": {"party": "Excite"}},
+            {"id": "b", "name": "filter_contracts", "args": {"party": "N2K"}},
+        ],
+    )
+    _llm, agent = make(
+        [two, final("Three."), call("filter_contracts", party="VerticalNet"), final("One.")],
+        checkpointer=InMemorySaver(),
+    )
+    first, second = [], []
+    ask(agent, "How many?", thread_id="t1", limits=DEFAULT_LIMITS, on_step=first.append)
+    ask(agent, "And VerticalNet?", thread_id="t1", limits=DEFAULT_LIMITS, on_step=second.append)
+    assert [s.input["party"] for s in first] == ["Excite", "N2K"]
+    assert [s.input["party"] for s in second] == ["VerticalNet"]

@@ -43,8 +43,8 @@ browser ── POST /ask/stream ──► worker thread: the same agent, the sam
 
 ### Task 1: The agent tells its steps
 
-- [ ] Test first: `ask` calls `on_step` once per tool call, before the tool runs, with the tool's name and input; two calls in one step give two; a follow-up does not repeat the steps of the question before; without `on_step` nothing changes.
-- [ ] **Review:** the existing tests of `ask` pass untouched.
+- [x] Test first: `ask` calls `on_step` once per tool call, before the tool runs, with the tool's name and input; two calls in one step give two; a follow-up does not repeat the steps of the question before; without `on_step` nothing changes.
+- [x] **Review:** the existing tests of `ask` pass untouched.
 
 ### Task 2: `POST /ask/stream`
 

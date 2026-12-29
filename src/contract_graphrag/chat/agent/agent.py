@@ -8,6 +8,7 @@ graph once for one question and returns what the API needs.
 
 import time
 from collections.abc import Callable
+from typing import Any
 
 import anthropic
 import httpx2
@@ -66,6 +67,17 @@ class AgentAnswer(BaseModel):
     # Every tool result of the thread, earlier questions too: the LLM sees
     # them all and may cite any (the prompt says "in this conversation").
     tool_results: list[ToolResult]
+
+
+class Step(BaseModel):
+    """One tool call, as the LLM asked for it."""
+
+    tool: str
+    input: dict[str, Any]
+
+
+# Told of each step just before its tool runs.
+OnStep = Callable[[Step], None]
 
 
 def chat_model(settings: Settings, timeout_s: float, http: httpx2.Client) -> ChatOpenAI | ChatAnthropic:
@@ -162,13 +174,14 @@ def _answered(state: dict) -> bool:
     return isinstance(last, AIMessage) and not last.tool_calls and "structured_response" in state
 
 
-def ask(agent, question: str, thread_id: str, limits: ChatSettings) -> AgentAnswer:
+def ask(agent, question: str, thread_id: str, limits: ChatSettings, on_step: OnStep = lambda step: None) -> AgentAnswer:
     """Run the graph once (one question) in the conversation `thread_id`,
     within the step and time limits (spec 9.1)."""
     steps = limits.agent_recursion_limit
     seconds = limits.agent_timeout_s
     deadline = time.monotonic() + seconds
     state: dict = {}
+    told = None  # the last LLM message whose tool calls were told
     try:
         # stream() hands over the state after every graph step, so the clock is
         # checked between steps; a step itself is bounded by the LLM's timeout.
@@ -183,6 +196,13 @@ def ask(agent, question: str, thread_id: str, limits: ChatSettings) -> AgentAnsw
             # remembering a reply the user never saw.
             if time.monotonic() > deadline and not _answered(state):
                 raise AgentLimitError(f"no answer within {seconds:g} seconds")
+            # The graph hands over the LLM's tool calls before it runs them. A
+            # middleware's step gives the same last message again: told once.
+            last = state["messages"][-1]
+            if isinstance(last, AIMessage) and last.id != told:
+                told = last.id
+                for tool_call in last.tool_calls:
+                    on_step(Step(tool=tool_call["name"], input=tool_call["args"]))
     except GraphRecursionError as error:
         # The step limit can fire on a middleware's step after the final
         # answer: that answer is kept too, for the same reason.
