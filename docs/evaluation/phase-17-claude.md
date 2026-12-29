@@ -24,9 +24,11 @@ Three rounds of each system, with the tools, prompts and limits of phase 6; Grap
 
 | GraphRAG | Single-passage | Cross-document | All | Sources supported | Sources dropped | Errors | Cost | Median latency |
 |---|---|---|---|---|---|---|---|---|
-| Round 1 | 20 of 20 | 12 of 20 | 32 of 40 | 95% | 2 | 0 | US$ 0.03 | 4.7 s |
-| Round 2 | 20 | 12 | 32 | 94% | 1 | 0 | US$ 0.03 | 4.1 s |
-| Round 3 | 20 | 12 | 32 | 94% | 3 | 0 | US$ 0.03 | 4.5 s |
+| Round 1 | 20 of 20 | 14 of 20 | 34 of 40 | 95% | 2 | 0 | US$ 0.03 | 4.7 s |
+| Round 2 | 20 | 14 | 34 | 94% | 1 | 0 | US$ 0.03 | 4.1 s |
+| Round 3 | 20 | 14 | 34 | 94% | 3 | 0 | US$ 0.03 | 4.5 s |
+
+These scores are after one correction to the scoring; before it, every GraphRAG round had 32 (12 cross-document). See "Read with care".
 
 | Plain RAG | Single-passage | Cross-document | All | Sources supported | Sources dropped | Errors | Cost | Median latency |
 |---|---|---|---|---|---|---|---|---|
@@ -42,8 +44,8 @@ Experiments in LangSmith:
 
 ### What this shows
 
-- **GraphRAG answers 3 or 4 questions more than plain RAG,** nearly all of them cross-document, for less than half the cost.
-- **The same eight cross-document questions fail in every round.** Six come from the graph, two from the scoring:
+- **GraphRAG answers 5 or 6 questions more than plain RAG,** nearly all of them cross-document, for less than half the cost.
+- **The same six cross-document questions fail in every round, and all six come from the graph:**
 
   | Question about | Why it fails |
   |---|---|
@@ -53,11 +55,10 @@ Experiments in LangSmith:
   | No-Solicit Of Customers | clauses too many: Vitamin Shoppe, Bravatek, CyberShop |
   | Competitive Restriction Exception | missing in N2K and e-centives, one too many in Vitamin Shoppe |
   | Warranty Duration | missing in two Cardlytics contracts |
-  | Irrevocable Or Perpetual License; Unlimited/All-You-Can-Eat License | the right contracts are found; the answers write "VerticalNet Enterprises LLC", as the contract does, and the scoring only knows CUAD's "Vertical Enterprises" |
 
 ### Read with care
 
-- **The two answers lost to a name count as wrong here.** The scoring was not changed after seeing the results.
+- **The scoring was corrected after the results were seen.** It only knew a company by CUAD's misspelling, "Vertical Enterprises", and marked wrong the name in the contract, "VerticalNet Enterprises LLC". Two questions turned right in each GraphRAG round (32 to 34). The same correction was applied to every saved run: plain RAG and the four runs of phase 6 keep their scores.
 - **The one error of plain RAG is a dropped connection,** before the agent tried those once more.
-- **The judges are Claude, and so is the agent.** Python alone, with no judge, scored 21 of 29, 21 of 29 and 21 of 28 GraphRAG answers right.
+- **The judges are Claude, and so is the agent.** Python alone, with no judge, scored 23 of 29, 23 of 29 and 23 of 28 GraphRAG answers right.
 - **"Sources supported" is the softest number:** the judges worked in parallel and did not treat cut-off quotes the same way.
