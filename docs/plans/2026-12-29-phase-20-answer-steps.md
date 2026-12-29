@@ -1,0 +1,66 @@
+# Phase 20: Watch the Answer Being Built — Implementation Plan
+
+> Tasks are done one at a time, in order. Each ends with a **Review** step. Claude writes all code and tests (dev-com-lucca plugin: `modo-dev` + `professor`).
+
+**Goal:** while the agent works, the page shows each step as it happens ("Filtering contracts: Excite, Inc., Anti-Assignment"), and keeps the steps with the answer.
+
+**Why:** today the page says "the agent is working" and then the answer appears. That the system is an agent, choosing between a graph and a text search, cannot be seen; nor can a reader tell how an answer was reached.
+
+```
+browser ── POST /ask/stream ──► worker thread: the same agent, the same checks
+   ▲                                   │  on each step
+   │                                   ▼
+   └── one JSON line at a time ◄──── queue
+        {"type": "step", "tool": "filter_contracts", "input": {"party": "Excite, Inc."}}
+        {"type": "step", "tool": "search_chunks", "input": {"query": "..."}}
+        {"type": "answer", "answer": "...", "sources": [...], "thread_id": "..."}
+```
+
+## Global Constraints
+
+- **Done when:** in a real browser, each step shows before its tool finishes; the answer and its sources come as they do now; an error in the middle (504, 503, 500) shows its message after the steps already seen; `POST /ask` answers exactly as before; `make check` passes locally and in CI.
+- **No change to the prompt, the tools, the model or the limits,** so the measured scores stand.
+- **No new dependency.** Built and tested with a fake agent, at no cost. One real question at the end, about US$ 0.001, only with a yes.
+- Text from the model is shown with `textContent`, never `innerHTML` (phase 14, D3).
+- English only.
+
+## Checked before planning (2026-12-29)
+
+- The graph gives its state after each step, and the call of a tool shows before the tool runs: the loop in `ask` already receives it, and drops it.
+- The API sends pieces as they are made: three pieces 0.6 s apart arrived 0.6 s apart, through the logging middleware.
+- In the 601 saved GraphRAG answers on Haiku, a question takes 1 or 2 tool calls in 85% of the cases, and 6 at most: few lines to show.
+
+## Decisions
+
+- **D1. The steps are streamed, not the words of the answer.** The answer is JSON that is checked before it is shown: a source that cannot be proven is dropped, and the answer may then carry a warning. Showing words before the check would show what may be taken back.
+- **D2. A second endpoint, `POST /ask/stream`; `POST /ask` stays.** Scripts, the tests and any client of the API keep one plain JSON answer. Both call the same service function.
+- **D3. One JSON object per line (NDJSON), read with `fetch`.** *Alternative:* Server-Sent Events: the browser's `EventSource` cannot send a POST, so the page would read the stream by hand anyway, with a longer format.
+- **D4. The agent runs in a thread of its own and the steps go through a queue.** If the reader closes the page, the question still ends and is saved, and the conversation is freed, as today. *Alternative:* a generator that runs the agent while it is read: simpler, but a closed page could leave the conversation locked.
+- **D5. An error after the first byte cannot change the status, which is already 200.** It comes as a last line, `{"type": "error", "status": 504, "detail": "..."}`, with the text `POST /ask` gives. An invalid question is still a 422.
+- **D6. The page writes the sentence of each step,** from the tool's name and its input; the API sends data. A tool the page does not know is shown by its name.
+
+## Tasks
+
+### Task 1: The agent tells its steps
+
+- [ ] Test first: `ask` calls `on_step` once per tool call, before the tool runs, with the tool's name and input; two calls in one step give two; a follow-up does not repeat the steps of the question before; without `on_step` nothing changes.
+- [ ] **Review:** the existing tests of `ask` pass untouched.
+
+### Task 2: `POST /ask/stream`
+
+- [ ] Test first: steps, then the answer, one JSON per line; 409, 503, 504 and 500 as an error line with the detail of `POST /ask`; 422 as a status; the conversation is freed after an error and when the reader leaves; the log lines keep their `request_id` and `thread_id`, and never hold the input of a tool.
+- [ ] **Review:** with a slow fake agent, the lines arrive one at a time.
+
+### Task 3: The page
+
+- [ ] The steps appear under the question as they happen, the current one marked; with the answer they fold into "How it was found: 2 steps".
+- [ ] A connection lost in the middle says so.
+- [ ] **Review:** in headless Chrome with a slow fake agent: steps in order, an error after a step, a lost connection, HTML in a tool's input, a phone's width, a second question.
+
+### Task 4: Docs and PR
+
+- [ ] README, `how-it-works.md`, spec.
+- [ ] `dev-com-lucca:revisor`, then the findings go to the user.
+- [ ] One real question, push and PR: each only with a yes.
+
+## Deviations and review notes
