@@ -27,6 +27,10 @@ SERVICE_ERRORS = (
 )
 
 
+# All a client is told of an error nobody expected.
+INTERNAL_ERROR = "Internal error."
+
+
 class ServiceDown(HTTPException):
     def __init__(self) -> None:
         super().__init__(503, "A service the agent needs is unavailable; try again later.")
@@ -39,4 +43,4 @@ async def unexpected_error(request: Request, error: Exception) -> JSONResponse:
     # response, so the request id goes back here (it is still bound).
     request_id = structlog.contextvars.get_contextvars().get("request_id")
     headers = {REQUEST_ID_HEADER: request_id} if request_id else None
-    return JSONResponse({"detail": "Internal error."}, status_code=500, headers=headers)
+    return JSONResponse({"detail": INTERNAL_ERROR}, status_code=500, headers=headers)

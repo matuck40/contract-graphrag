@@ -1,6 +1,7 @@
-"""POST /ask: read the request, hand it to the service."""
+"""POST /ask and POST /ask/stream: read the request, hand it to the service."""
 
 import uuid
+from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
@@ -8,7 +9,7 @@ from fastapi import APIRouter, Depends
 from contract_graphrag.chat import service
 from contract_graphrag.chat.contract_names import Names
 from contract_graphrag.chat.dependencies import get_ask, get_busy, get_names
-from contract_graphrag.chat.schemas import AskRequest, AskResponse
+from contract_graphrag.chat.schemas import AskEvent, AskRequest, AskResponse
 from contract_graphrag.chat.service import Ask, BusyThreads
 
 router = APIRouter()
@@ -25,3 +26,15 @@ def post_ask(
 ) -> AskResponse:
     thread_id = body.thread_id or str(uuid.uuid4())
     return service.answer_question(ask, busy, names, body.question, thread_id)
+
+
+# FastAPI sends each value of a route that yields as one line of JSON.
+@router.post("/ask/stream")
+def post_ask_stream(
+    body: AskRequest,
+    ask: Annotated[Ask, Depends(get_ask)],
+    busy: Annotated[BusyThreads, Depends(get_busy)],
+    names: Annotated[Names, Depends(get_names)],
+) -> Iterator[AskEvent]:
+    thread_id = body.thread_id or str(uuid.uuid4())
+    yield from service.stream_answer(ask, busy, names, body.question, thread_id)

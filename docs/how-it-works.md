@@ -25,6 +25,7 @@ has the summary, the results and how to run it.
 | 14. UI | A small web page to ask questions | **Done** |
 | 15. Presentation | Results table, final README | **Done** |
 | 19. Read the source | A click on a source opens its contract at the quote | **Done** |
+| 20. Answer steps | The page shows each step of the agent as it happens | **Done** |
 
 ![Development phases](phases.svg)
 
@@ -481,7 +482,7 @@ imports the pipeline. `make check` passes with 440 offline tests.
 
 ## How phase 14 works
 
-A small web page, served by the API at `/`, asks through `POST /ask` and
+A small web page, served by the API at `/`, asks a question and
 shows each answer with its sources: the contract's title and parties, and the
 quote, which the API has already checked against the contract's text.
 
@@ -550,6 +551,45 @@ a fake agent and the real contracts: open, close with Escape, a second source,
 a passage that is not there, a phone's width, the keyboard alone, and HTML
 planted in a contract, shown as text. The screenshot shows a real answer, saved by
 a round of phase 18, through the page.
+
+## How phase 20 works
+
+While the agent works, the page shows each step: "Filtering the contracts in
+the graph: Excite, Inc. · Anti-Assignment". With the answer the steps fold
+into "How it was found: 2 steps". Before, the page only said that the agent
+was working, and nobody could see it choose between the graph and the text.
+
+![The page: a question, the one step that found its answer, the answer and its quotes](ui-steps.png)
+
+```
+browser ── POST /ask/stream ──► a thread of its own: the agent, then the source check
+   ▲                                   │  each tool call, before the tool runs
+   │                                   ▼
+   └── one JSON per line ◄─────────── queue
+        {"type": "step", "tool": "filter_contracts", "input": {...}}
+        {"type": "answer", "answer": "...", "sources": [...], "thread_id": "..."}
+```
+
+- **The steps are streamed, not the words of the answer.** The sources are
+  checked first; words shown before that might have to be taken back.
+- **The same answer as `POST /ask`,** which stays: both call one service
+  function, which now also takes `on_step`.
+- **The agent does not depend on the reader.** It runs in its own thread: if
+  the page is closed, the question ends, is saved and frees its conversation.
+  A shutdown of the API waits for it, up to the time limit of a question.
+- **An error after the first byte is a line,** because the status is already
+  sent: `{"type": "error", "status": 504, "detail": "..."}`.
+- **The logs hold no tool input:** it may repeat the question. The `request`
+  line of a stream is written when it starts, so it always says 200, and
+  `ask_answered` carries the time the answer took. Count the failures by
+  their events: `agent_stopped`, `service_down`, `ask_failed`.
+
+**Result.** In headless Chrome, with a slow fake agent: each step shows while
+its tool still runs, then the answer; an error after a step, a connection lost
+in the middle, no step at all, a phone's width, and HTML in a tool's input,
+shown as text. The screenshot is one real question to the agent: the step
+showed after 3 seconds, the answer after 8.5. The prompt, the tools and the
+model did not change.
 
 ## Design notes
 

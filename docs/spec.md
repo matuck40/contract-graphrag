@@ -200,9 +200,10 @@ FastAPI, which validates inputs from type hints and serves interactive docs
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/ask` | Ask a question; returns the answer and its sources |
+| `POST` | `/ask/stream` | The same, with each step of the agent as it happens (phase 20) |
 | `GET` | `/health` | Report whether the API and its dependencies are reachable |
 | `GET` | `/conversations/{thread_id}` | Read back a conversation: each question with the answer and sources it got |
-| `GET` | `/` | The web page: asks through `POST /ask` and shows the answer with its sources (phase 14; not in the OpenAPI schema) |
+| `GET` | `/` | The web page: asks through `POST /ask/stream` and shows the steps, then the answer with its sources (phase 14; not in the OpenAPI schema) |
 | `GET` | `/contracts/{doc_id}/passage` | A contract's text, cut at a quote (phase 19) |
 | `GET` | `/contracts/{doc_id}/pdf` | The contract's original PDF (phase 19) |
 
@@ -352,6 +353,28 @@ source of an answer gives them. Response `200`:
 - `pdf` sends the file as it was ingested, to be shown in the browser.
 - `404` when no contract has the id, or the chunk does not hold the quote.
 
+### 6.8 `POST /ask/stream`
+
+The request of `POST /ask`. Response `200`, `application/jsonl`: one JSON
+object per line, sent as it happens.
+
+```json
+{"type": "step", "tool": "filter_contracts", "input": {"party": "Excite, Inc.", "clause_category": "Anti-Assignment"}}
+{"type": "answer", "answer": "Three contracts...", "sources": [], "thread_id": "abc123"}
+```
+
+- One `step` for each tool call, sent before the tool runs: the tool's name
+  and the input the LLM wrote. There may be none.
+- The last line is one `answer`, the body of `POST /ask`, or one `error`:
+  `{"type": "error", "status": 504, "detail": "..."}`, with the status and the
+  detail `POST /ask` would have answered with (409, 500, 503, 504): the
+  response's own status is already sent. A stream that ends with neither was
+  cut. An invalid request is still a `422`.
+- The answer is not sent word by word: its sources are checked first.
+- A client that leaves does not stop the question: it ends and is saved, and
+  until then the conversation answers `409`. A shutdown of the API waits for
+  it, up to `AGENT_TIMEOUT_S`, unless the platform kills the process first.
+
 ## 7. Deployment
 
 ### 7.1 Two phases
@@ -473,6 +496,7 @@ still cheap. The API comes after the tools, when it has something real to call.
 | 14. UI | A small web page that calls `/ask` and shows the sources | A question can be asked and answered from the browser |
 | 15. Presentation | README with diagram, how to run and the results table | Repository ready to share |
 | 19. Read the source | Two endpoints that read a contract back; a panel on the web page | A click on a source shows its quote in the contract, highlighted |
+| 20. Answer steps | An endpoint that streams the agent's steps; the web page shows them | Each step shows in the browser before its tool finishes |
 
 ### 9.1 Defaults
 
