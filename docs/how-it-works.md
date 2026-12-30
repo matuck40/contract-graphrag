@@ -559,6 +559,8 @@ the graph: Excite, Inc. · Anti-Assignment". With the answer the steps fold
 into "How it was found: 2 steps". Before, the page only said that the agent
 was working, and nobody could see it choose between the graph and the text.
 
+![The page: a question, the one step that found its answer, the answer and its quotes](ui-steps.png)
+
 ```
 browser ── POST /ask/stream ──► a thread of its own: the agent, then the source check
    ▲                                   │  each tool call, before the tool runs
@@ -585,7 +587,9 @@ browser ── POST /ask/stream ──► a thread of its own: the agent, then t
 **Result.** In headless Chrome, with a slow fake agent: each step shows while
 its tool still runs, then the answer; an error after a step, a connection lost
 in the middle, no step at all, a phone's width, and HTML in a tool's input,
-shown as text. The prompt, the tools and the model did not change.
+shown as text. The screenshot is one real question to the agent: the step
+showed after 3 seconds, the answer after 8.5. The prompt, the tools and the
+model did not change.
 
 ## Design notes
 

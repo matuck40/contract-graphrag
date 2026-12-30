@@ -61,7 +61,7 @@ browser ── POST /ask/stream ──► worker thread: the same agent, the sam
 
 - [x] README, `how-it-works.md`, spec.
 - [x] `dev-com-lucca:revisor`, then the findings go to the user.
-- [ ] One real question, push and PR: each only with a yes.
+- [x] One real question, push and PR: each only with a yes.
 
 ## Deviations and review notes
 
@@ -74,3 +74,4 @@ browser ── POST /ask/stream ──► worker thread: the same agent, the sam
   3. The test of the reader who leaves did not check that the conversation is freed; it does.
   4. The docs did not say that the `request` log line of a stream is always a 200.
   5. Two sentences still said that the page asks through `POST /ask`, or left the new endpoint out.
+- 2026-12-29, one real question on the page: one step (`filter_contracts`) after 3 s, the answer with 4 checked sources after 8.5 s; the 4 contracts are the ones the graph holds.
